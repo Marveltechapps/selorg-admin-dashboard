@@ -1,0 +1,124 @@
+import { useMemo, useState } from "react";
+import { SEED_DARK_STORES } from "@/services/darkstore/storesSeed";
+import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
+import { KpiStrip } from "@/components/ui/KpiStrip";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import type { DarkStoreCard } from "@/types/darkstore";
+import styles from "./StoresPage.module.css";
+
+const CONFIG = DARKSTORE_CONFIGS.stores;
+const TABS = CONFIG?.tabs ?? [];
+
+export function StoresPage() {
+  const [tab, setTab] = useState(TABS[0] ?? "All stores");
+  const [selectedId, setSelectedId] = useState(SEED_DARK_STORES[0]?.id);
+
+  const stores = useMemo(() => {
+    if (tab === "At risk") return SEED_DARK_STORES.filter((s) => s.status.label === "At risk");
+    if (tab === "Low stock") return SEED_DARK_STORES.filter((s) => s.inventory.label === "Low stock");
+    return SEED_DARK_STORES;
+  }, [tab]);
+
+  const selected: DarkStoreCard | undefined =
+    stores.find((s) => s.id === selectedId) ?? stores[0] ?? SEED_DARK_STORES.find((s) => s.id === selectedId);
+
+  return (
+    <div className={styles.wrap}>
+      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="stores" /> : null}
+
+      <div className={styles.tabs}>
+        {TABS.map((t) => (
+          <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {stores.length === 0 ? (
+        <EmptyState title={`No stores in "${tab}"`} />
+      ) : (
+        <div className={styles.storeGrid}>
+          {stores.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={styles.storeCardBtn}
+              data-selected={s.id === selected?.id}
+              onClick={() => setSelectedId(s.id)}
+            >
+              <Card className={styles.storeCard}>
+                <div className={styles.cardTop}>
+                  <span className={styles.storeName}>{s.store}</span>
+                  <Badge label={s.status.label} tone={s.status.tone} />
+                </div>
+                <div className={styles.cardMeta}>{s.manager}</div>
+                <div className={styles.cardMeta}>{s.hours}</div>
+
+                <div className={styles.capRow}>
+                  <div className={styles.capBar}>
+                    <div className={styles.capBarFill} style={{ width: `${Math.min(s.capacityPct, 100)}%` }} />
+                  </div>
+                  <span className={styles.capLabel}>{s.capacityPct}%</span>
+                </div>
+
+                <div className={styles.statRow}>
+                  <div className={styles.statCell}>
+                    <span className={styles.statValue}>{s.activeOrders}</span>
+                    <span className={styles.statLabel}>Active orders</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statValue}>{s.pickers}</span>
+                    <span className={styles.statLabel}>Pickers</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <Badge label={s.inventory.label} tone={s.inventory.tone} />
+                    <span className={styles.statLabel}>Inventory</span>
+                  </div>
+                </div>
+              </Card>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {selected ? (
+        <Card className={styles.detailStrip}>
+          <div className={styles.detailHeader}>
+            <div className={styles.detailTitle}>{selected.store}</div>
+            <Badge label={selected.status.label} tone={selected.status.tone} />
+          </div>
+          <div className={styles.detailFields}>
+            <div className={styles.field}>
+              <span className={styles.fieldLabel}>Manager</span>
+              <span className={styles.fieldValue}>{selected.manager}</span>
+            </div>
+            <div className={styles.field}>
+              <span className={styles.fieldLabel}>Hours</span>
+              <span className={styles.fieldValue}>{selected.hours}</span>
+            </div>
+            <div className={styles.field}>
+              <span className={styles.fieldLabel}>Capacity</span>
+              <span className={styles.fieldValue}>{selected.capacityPct}%</span>
+            </div>
+            <div className={styles.field}>
+              <span className={styles.fieldLabel}>Active orders</span>
+              <span className={styles.fieldValue}>{selected.activeOrders}</span>
+            </div>
+            <div className={styles.field}>
+              <span className={styles.fieldLabel}>Pickers</span>
+              <span className={styles.fieldValue}>{selected.pickers}</span>
+            </div>
+            <div className={styles.field}>
+              <span className={styles.fieldLabel}>Inventory health</span>
+              <span className={styles.fieldValue}>
+                <Badge label={selected.inventory.label} tone={selected.inventory.tone} />
+              </span>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

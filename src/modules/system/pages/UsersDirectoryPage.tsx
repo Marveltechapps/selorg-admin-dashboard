@@ -1,0 +1,250 @@
+import { useMemo, useState } from "react";
+import { useSystemUsers, useSetUserActive } from "@/modules/system/hooks/useUsers";
+import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
+import { PurposeBanner } from "@/components/workspace/PurposeBanner";
+import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
+import { RecordsListTable } from "@/components/workspace/RecordsListTable";
+import { KpiStrip } from "@/components/ui/KpiStrip";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { CardSkeleton } from "@/components/ui/Skeleton";
+import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
+import { usePermission } from "@/hooks/usePermission";
+import { useUiStore } from "@/store/uiStore";
+import type { SystemUser } from "@/types/system";
+import type { WorkspaceRow } from "@/types/common";
+import styles from "./UsersDirectoryPage.module.css";
+
+const CONFIG = SYSTEM_CONFIGS.users;
+const TABS = CONFIG?.tabs ?? [];
+
+const FLOW = ["Invited", "Accepted", "Role assigned", "Scope set", "Active", "Reviewed", "Deactivated"].map(
+  (label) => ({ label, actor: "" })
+);
+const FLOW_AT = 4;
+
+const RECENT_ACTIVITY = [
+  { title: "Approved transfer TR-2293", meta: "Today 19:14 · Transfers" },
+  { title: "Adjusted stock for SEL-2214 (-12)", meta: "Today 18:02 · Inventory" },
+  { title: "Signed in from MacBook Pro · Chrome", meta: "Yesterday · Auth" },
+  { title: "Permission scope changed to all stores", meta: "24 Aug · Roles" },
+];
+
+function matchesTab(user: SystemUser, tab: string): boolean {
+  if (tab === "Admin users") return user.accountStatus === "active";
+  if (tab === "Invites") return user.accountStatus === "invited";
+  if (tab === "Access review") return user.flagged;
+  if (tab === "Deactivated") return user.accountStatus === "deactivated";
+  return true;
+}
+
+function initials(name: string): string {
+  return name
+    .split(" ")
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
+export function UsersDirectoryPage() {
+  const { data: users, isLoading, isError, refetch } = useSystemUsers();
+  const setActive = useSetUserActive();
+  const { can } = usePermission();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const [tab, setTab] = useState(TABS[0] ?? "Admin users");
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [view, setView] = useState<ViewMode>("workspace");
+
+  const filtered = useMemo(() => (users ?? []).filter((u) => matchesTab(u, tab)), [users, tab]);
+
+  if (isLoading) return <CardSkeleton />;
+  if (isError || !users) return <ErrorState message="Couldn't load admin users." onRetry={() => refetch()} />;
+
+  const canEdit = can("users", "edit");
+  const selected = filtered.find((u) => u.id === selectedId) ?? filtered[0];
+  const userRows: WorkspaceRow[] = filtered.map((u) => [
+    `${u.name} · ${u.role}`,
+    u.scope,
+    u.email,
+    u.moduleCount,
+    u.sensitiveRights,
+    u.lastLogin,
+    u.twoFactor,
+    u.status,
+  ]);
+
+  function toggleActive(user: SystemUser) {
+    const activating = user.accountStatus === "deactivated";
+    setActive.mutate(
+      { id: user.id, active: activating },
+      {
+        onSuccess: () => pushToast(`${user.name} — ${activating ? "reactivated" : "deactivated"}`, "success"),
+        onError: () => pushToast("Couldn't update the account", "error"),
+      }
+    );
+  }
+
+  return (
+    <div className={styles.wrap}>
+      <PurposeBanner moduleId="users" flow={FLOW} activeIndex={FLOW_AT} />
+
+      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="users" /> : null}
+
+      <div className={styles.tabs}>
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            className={styles.tabChip}
+            data-active={t === tab}
+            onClick={() => {
+              setTab(t);
+              setSelectedId(undefined);
+            }}
+          >
+            {t}
+          </button>
+        ))}
+        <div className={styles.tabsSpacer} />
+        <span className={styles.recordCount}>{filtered.length} records</span>
+        <ViewToggle view={view} onChange={setView} />
+        {canEdit ? (
+          <Button variant="primary" size="sm" onClick={() => pushToast("New admin user invite sent", "success")}>
+            + New admin user
+          </Button>
+        ) : null}
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState title={`Nobody in "${tab}"`} />
+      ) : view === "list" ? (
+        <RecordsListTable
+          columns={CONFIG?.columns ?? []}
+          rows={userRows}
+          onRowClick={(i) => {
+            setSelectedId(filtered[i]!.id);
+            setView("workspace");
+          }}
+        />
+      ) : (
+        <div className={styles.board}>
+          <Card className={styles.list}>
+            {filtered.map((user) => (
+              <button
+                key={user.id}
+                type="button"
+                className={styles.listRow}
+                data-selected={user.id === selected?.id}
+                onClick={() => setSelectedId(user.id)}
+              >
+                <span className={styles.avatar}>{initials(user.name)}</span>
+                <div className={styles.listBody}>
+                  <div className={styles.listName}>{user.name}</div>
+                  <div className={styles.listRole}>{user.role}</div>
+                </div>
+              </button>
+            ))}
+          </Card>
+
+          {selected ? (
+            <div className={styles.detailCol}>
+              <Card className={styles.detailCard}>
+                <div className={styles.detailHeader}>
+                  <span className={styles.avatarLg}>{initials(selected.name)}</span>
+                  <div className={styles.detailHeaderBody}>
+                    <div className={styles.detailName}>{selected.name}</div>
+                    <div className={styles.detailRole}>{selected.role}</div>
+                  </div>
+                  <Badge label={selected.status.label} tone={selected.status.tone} />
+                </div>
+
+                <div className={styles.statsGrid}>
+                  <div className={styles.statCell}>
+                    <span className={styles.statLabel}>Scope</span>
+                    <span className={styles.statValue}>{selected.scope}</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statLabel}>Email</span>
+                    <span className={styles.statValue}>{selected.email}</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statLabel}>Modules</span>
+                    <span className={styles.statValue}>{selected.moduleCount}</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statLabel}>Sensitive rights</span>
+                    <span className={styles.statValue}>{selected.sensitiveRights}</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statLabel}>Last login</span>
+                    <span className={styles.statValue}>{selected.lastLogin}</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statLabel}>2FA</span>
+                    <span className={styles.statValue}>{selected.twoFactor}</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statLabel}>Status</span>
+                    <span className={styles.statValue}>{selected.status.label}</span>
+                  </div>
+                </div>
+
+                {canEdit ? (
+                  <div className={styles.actionsRow}>
+                    <Button size="sm" onClick={() => pushToast(`Edit role — ${selected.name}`, "info")}>
+                      Edit role
+                    </Button>
+                    <Button size="sm" onClick={() => pushToast(`Change scope — ${selected.name}`, "info")}>
+                      Change scope
+                    </Button>
+                    {selected.accountStatus === "invited" ? (
+                      <Button size="sm" onClick={() => pushToast(`Invite resent to ${selected.name}`, "success")}>
+                        Resend invite
+                      </Button>
+                    ) : null}
+                    <Button size="sm" onClick={() => pushToast(`Password reset sent to ${selected.name}`, "success")}>
+                      Reset password
+                    </Button>
+                    <Button size="sm" onClick={() => pushToast(`2FA enforced for ${selected.name}`, "success")}>
+                      Force 2FA
+                    </Button>
+                    {selected.accountStatus !== "invited" ? (
+                      <Button
+                        size="sm"
+                        variant={selected.accountStatus === "deactivated" ? "primary" : "danger"}
+                        isLoading={setActive.isPending}
+                        onClick={() => toggleActive(selected)}
+                      >
+                        {selected.accountStatus === "deactivated" ? "Reactivate user" : "Deactivate user"}
+                      </Button>
+                    ) : null}
+                    <Button size="sm" onClick={() => pushToast(`Access list exported for ${selected.name}`, "success")}>
+                      Export access list
+                    </Button>
+                  </div>
+                ) : null}
+              </Card>
+
+              <Card className={styles.activityCard}>
+                <div className={styles.activityTitle}>Recent activity</div>
+                <div className={styles.activityList}>
+                  {RECENT_ACTIVITY.map((entry) => (
+                    <div key={entry.title} className={styles.activityRow}>
+                      <span className={styles.activityDot} />
+                      <div>
+                        <div className={styles.activityEvent}>{entry.title}</div>
+                        <div className={styles.activityMeta}>{entry.meta}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}

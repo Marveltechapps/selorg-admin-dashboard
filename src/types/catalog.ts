@@ -1,0 +1,15 @@
+import type { Badge } from "@/types/common";
+
+/** A product in the `catalog` grid layout — "Products" tab (columns: SKU, Product, Category,
+ * Unit, MRP, Selling, Stores live, Status from workspace/data/catalog.ts). Rendered as a
+ * card grid rather than a table — the design's core differentiator for this route. */
+export interface CatalogProduct {
+  sku: string;
+  name: string;
+  category: string;
+  unit: string;
+  mrp: string;
+  selling: string;
+  storesLive: string; // e.g. "5 / 5"
+  status: Badge;
+}
