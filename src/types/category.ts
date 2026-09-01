@@ -9,3 +9,12 @@ export interface Category {
   updated: string;
   status: Badge;
 }
+
+export interface CategoryFormInput {
+  name: string;
+  description?: string;
+  imageUrl?: string;
+  parentId?: string | null;
+  sortOrder?: number;
+  isActive?: boolean;
+}

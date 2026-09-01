@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Download } from "lucide-react";
-import { useOrders, useOrderLog, useAdvanceStage, useOrderAction } from "@/modules/orders/hooks/useOrders";
+import { Download, Plus } from "lucide-react";
+import { useOrders, useOrderLog, useAdvanceStage, useOrderAction, usePlaceOrder } from "@/modules/orders/hooks/useOrders";
+import { PlaceOrderModal } from "@/modules/orders/components/PlaceOrderModal";
+import type { PlaceOrderInput } from "@/services/orders/orderService";
 import { OrderQueueList } from "@/modules/orders/components/OrderQueueList";
 import { OrderStageStepper } from "@/modules/orders/components/OrderStageStepper";
 import { FulfilmentChain } from "@/modules/orders/components/FulfilmentChain";
@@ -27,6 +29,8 @@ export function OrdersWorkspacePage() {
   const [activeAction, setActiveAction] = useState<OrderActionId | null>(null);
   const advanceStage = useAdvanceStage();
   const orderAction = useOrderAction();
+  const placeOrder = usePlaceOrder();
+  const [placeOrderOpen, setPlaceOrderOpen] = useState(false);
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
@@ -89,6 +93,11 @@ export function OrdersWorkspacePage() {
           placeholder="Order, customer, store, rider"
           aria-label="Search orders"
         />
+        {can("orders", "edit") ? (
+          <Button size="sm" variant="primary" onClick={() => setPlaceOrderOpen(true)}>
+            <Plus size={13} /> Place order
+          </Button>
+        ) : null}
         {can("orders", "export") ? (
           <Button size="sm" onClick={() => pushToast("Orders view exported", "success")}>
             <Download size={13} /> Export
@@ -149,6 +158,22 @@ export function OrdersWorkspacePage() {
         onClose={() => setActiveAction(null)}
         onSubmit={handleActionSubmit}
         isSubmitting={orderAction.isPending}
+      />
+
+      <PlaceOrderModal
+        open={placeOrderOpen}
+        onOpenChange={setPlaceOrderOpen}
+        isLoading={placeOrder.isPending}
+        onSubmit={(input: PlaceOrderInput) => {
+          placeOrder.mutate(input, {
+            onSuccess: (order) => {
+              pushToast(`Order placed — ${order.id}`, "success");
+              setPlaceOrderOpen(false);
+              if (order.id) navigate(`/orders/${order.id}`);
+            },
+            onError: (e) => pushToast((e as Error).message, "error"),
+          });
+        }}
       />
     </div>
   );

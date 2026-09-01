@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { AdminUser, Role } from "@/types/auth";
+import { removeToken } from "@/lib/apiClient";
 
 interface SessionState {
   user: AdminUser | null;
@@ -30,14 +31,16 @@ export const useSessionStore = create<SessionState>()(
         set({ user, role: user.role, isAuthenticated: true, pendingOtpEmail: null, pendingOtpRole: null }),
       setRole: (role) =>
         set((s) => (s.user ? { role, user: { ...s.user, role } } : { role })),
-      logout: () =>
+      logout: () => {
+        removeToken();
         set({
           user: null,
           role: null,
           isAuthenticated: false,
           pendingOtpEmail: null,
           pendingOtpRole: null,
-        }),
+        });
+      },
     }),
     { name: "selorg-admin-session" }
   )

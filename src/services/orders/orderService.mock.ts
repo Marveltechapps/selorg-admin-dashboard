@@ -2,7 +2,7 @@ import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_ORDERS } from "@/services/orders/seed";
 import { ORDER_STAGES } from "@/types/order";
 import type { Order, OrderActionId, OrderLogEntry } from "@/types/order";
-import type { OrderService } from "@/services/orders/orderService";
+import type { OrderService, PlaceOrderInput } from "@/services/orders/orderService";
 
 const ordersTable = createMockTable<Order>("selorg.orders", SEED_ORDERS);
 const logsTable = createMockTable<OrderLogEntry & { orderId: string }>("selorg.orders.log", []);
@@ -84,5 +84,26 @@ export const mockOrderService: OrderService = {
       default:
         throw new MockApiError(`Unknown action: ${action}`);
     }
+  },
+
+  async placeOnBehalf(input: PlaceOrderInput): Promise<Order> {
+    await mockDelay(400);
+    const newOrder: Order = {
+      id: `ORD-${Date.now().toString(36).toUpperCase()}`,
+      customer: input.customerId,
+      store: "DS-Adyar-01",
+      rider: "—",
+      picker: "—",
+      status: "Picking",
+      stage: 0,
+      items: input.items.length,
+      value: "₹0",
+      eta: "15 min",
+      elapsed: "0 min",
+      paymentMode: input.paymentMethod ?? "cash",
+      actions: [],
+    } as unknown as Order;
+    ordersTable.update((rows) => [newOrder, ...rows]);
+    return newOrder;
   },
 };

@@ -9,6 +9,7 @@ export interface LoginRequest {
 export interface LoginResult {
   requiresOtp: boolean;
   email: string;
+  user?: AdminUser;
 }
 
 export interface AuthService {

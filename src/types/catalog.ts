@@ -13,3 +13,22 @@ export interface CatalogProduct {
   storesLive: string; // e.g. "5 / 5"
   status: Badge;
 }
+
+export interface AdminProductInput {
+  sku: string;
+  name: string;
+  brand?: string;
+  price: number;
+  mrp: number;
+  baseCost?: number;
+  stock?: number;
+  uom?: string;
+  hsnCode?: string;
+  taxPercent?: number;
+  gstRate?: number;
+  status?: "active" | "inactive" | "draft";
+  categoryId?: string;
+  subcategoryId?: string;
+  description?: string;
+  imageUrl?: string;
+}

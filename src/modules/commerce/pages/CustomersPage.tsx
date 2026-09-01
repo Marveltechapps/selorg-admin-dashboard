@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { useCustomers, useCreditWallet, useSetCustomerStatus } from "@/modules/commerce/hooks/useCustomers";
+import { Plus } from "lucide-react";
+import { useCustomers, useCreditWallet, useSetCustomerStatus, useCreateCustomer } from "@/modules/commerce/hooks/useCustomers";
+import { CustomerFormModal } from "@/modules/commerce/components/CustomerFormModal";
+import type { NewCustomerInput } from "@/services/commerce/customerService";
 import { COMMERCE_CONFIGS } from "@/services/workspace/data/commerce";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -75,10 +78,12 @@ export function CustomersPage() {
   const { data: customers, isLoading, isError, refetch } = useCustomers();
   const creditWallet = useCreditWallet();
   const setStatus = useSetCustomerStatus();
+  const createCustomer = useCreateCustomer();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const canCredit = can("customers", "edit");
   const [showCreditForm, setShowCreditForm] = useState(false);
+  const [newCustomerOpen, setNewCustomerOpen] = useState(false);
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !customers) return <ErrorState message="Couldn't load customers." onRetry={() => refetch()} />;
@@ -129,6 +134,12 @@ export function CustomersPage() {
             {t}
           </button>
         ))}
+        <div style={{ flex: 1 }} />
+        {canCredit ? (
+          <Button size="sm" variant="primary" onClick={() => setNewCustomerOpen(true)}>
+            <Plus size={13} /> New customer
+          </Button>
+        ) : null}
       </div>
 
       {tab === "Customers" ? (
@@ -283,6 +294,18 @@ export function CustomersPage() {
       ) : (
         <SimpleTab tab={tab} />
       )}
+
+      <CustomerFormModal
+        open={newCustomerOpen}
+        onOpenChange={setNewCustomerOpen}
+        isLoading={createCustomer.isPending}
+        onSubmit={(input: NewCustomerInput) => {
+          createCustomer.mutate(input, {
+            onSuccess: (c) => { pushToast(`${c.name} registered`, "success"); setNewCustomerOpen(false); },
+            onError: (e) => pushToast((e as Error).message, "error"),
+          });
+        }}
+      />
     </div>
   );
 }

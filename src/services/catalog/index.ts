@@ -1,7 +1,11 @@
 import { mockCatalogService } from "@/services/catalog/catalogService.mock";
+import { realCatalogService } from "@/services/catalog/catalogService.real";
 import type { CatalogService } from "@/services/catalog/catalogService";
 import { mockPromotionsService } from "@/services/catalog/promotionsService.mock";
+import { realPromotionsService } from "@/services/catalog/promotionsService.real";
 import type { PromotionsService } from "@/services/catalog/promotionsService";
 
-export const catalogService: CatalogService = mockCatalogService;
-export const promotionsService: PromotionsService = mockPromotionsService;
+const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] !== "false";
+
+export const catalogService: CatalogService = USE_MOCKS ? mockCatalogService : realCatalogService;
+export const promotionsService: PromotionsService = USE_MOCKS ? mockPromotionsService : realPromotionsService;

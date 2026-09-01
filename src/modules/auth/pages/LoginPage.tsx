@@ -7,6 +7,7 @@ import { loginSchema, type LoginFormValues } from "@/modules/auth/loginSchema";
 import { authService } from "@/services/auth";
 import { useSessionStore } from "@/store/sessionStore";
 import { ROLES } from "@/types/auth";
+import type { AdminUser } from "@/types/auth";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +23,7 @@ const LOGIN_STATS = [
 export function LoginPage() {
   const navigate = useNavigate();
   const requireOtp = useSessionStore((s) => s.requireOtp);
+  const completeOtp = useSessionStore((s) => s.completeOtp);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const {
@@ -41,8 +43,14 @@ export function LoginPage() {
     setAuthError(null);
     try {
       const result = await authService.login(values);
-      requireOtp(result.email, values.role);
-      navigate("/otp");
+      if (result.requiresOtp) {
+        requireOtp(result.email, values.role);
+        navigate("/otp");
+      } else {
+        // Real mode: token already set, user returned directly — skip OTP screen
+        completeOtp(result.user as AdminUser);
+        navigate("/dashboard", { replace: true });
+      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in.");
     }

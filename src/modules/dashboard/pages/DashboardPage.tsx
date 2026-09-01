@@ -29,18 +29,18 @@ export function DashboardPage() {
 
   return (
     <div className={styles.wrap}>
-      <HeroKpis kpis={data.heroKpis} />
+      <HeroKpis kpis={data.heroKpis ?? []} />
 
-      <KpiStrip kpis={data.opsKpis} moduleId="dashboard" />
+      <KpiStrip kpis={data.opsKpis ?? []} moduleId="dashboard" />
 
       <div className={styles.row}>
-        <OrderFlowChart hourly={data.hourly} />
-        <LiveAlerts alerts={data.alerts} />
+        <OrderFlowChart hourly={data.hourly ?? []} />
+        <LiveAlerts alerts={data.alerts ?? []} />
       </div>
 
       <div className={styles.row}>
-        <StoreOpsTable rows={data.storeRows} />
-        <SupplyDeliveryPanels supply={data.supply} delivery={data.delivery} />
+        <StoreOpsTable rows={data.storeRows ?? []} />
+        <SupplyDeliveryPanels supply={data.supply ?? []} delivery={data.delivery ?? []} />
       </div>
     </div>
   );

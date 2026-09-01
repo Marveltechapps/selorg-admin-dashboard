@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, ChevronDown, Plus } from "lucide-react";
-import { useCategories, useSetCategoryStatus } from "@/modules/categories/hooks/useCategories";
+import { useCategories, useSetCategoryStatus, useCreateCategory, useUpdateCategory, useDeleteCategory } from "@/modules/categories/hooks/useCategories";
+import { CategoryFormModal } from "@/modules/categories/components/CategoryFormModal";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -14,6 +15,7 @@ import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { Category } from "@/types/category";
+import type { CategoryFormInput } from "@/types/category";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./CategoryTreePage.module.css";
 
@@ -38,8 +40,15 @@ export function CategoryTreePage() {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ViewMode>("workspace");
   const setStatus = useSetCategoryStatus();
+  const createCategory = useCreateCategory();
+  const updateCategory = useUpdateCategory();
+  const deleteCategory = useDeleteCategory();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalEditing, setModalEditing] = useState<Category | undefined>(undefined);
+  const [modalDefaultParent, setModalDefaultParent] = useState<string | null>(null);
 
   const topLevel = useMemo(() => (categories ?? []).filter((c) => c.parentId === null), [categories]);
   const childrenOf = (id: string) => (categories ?? []).filter((c) => c.parentId === id);
@@ -60,12 +69,63 @@ export function CategoryTreePage() {
   const selectedKids = selected ? childrenOf(selected.id) : [];
   const deleteBlocked = !!selected && (selected.products > 0 || selectedKids.length > 0);
 
+  function openNew() {
+    setModalEditing(undefined);
+    setModalDefaultParent(null);
+    setModalOpen(true);
+  }
+
+  function openAddSubcategory(parentId: string) {
+    setModalEditing(undefined);
+    setModalDefaultParent(parentId);
+    setModalOpen(true);
+  }
+
+  function openEdit(category: Category) {
+    setModalEditing(category);
+    setModalDefaultParent(null);
+    setModalOpen(true);
+  }
+
+  function handleModalSubmit(input: CategoryFormInput) {
+    if (modalEditing) {
+      updateCategory.mutate(
+        { id: modalEditing.id, input },
+        {
+          onSuccess: () => { pushToast(`${input.name} updated`, "success"); setModalOpen(false); },
+          onError: (e) => pushToast((e as Error).message, "error"),
+        }
+      );
+    } else {
+      createCategory.mutate(input, {
+        onSuccess: () => { pushToast(`${input.name} created`, "success"); setModalOpen(false); },
+        onError: (e) => pushToast((e as Error).message, "error"),
+      });
+    }
+  }
+
   function runAction(label: string, category: Category) {
     if (label === "Disable category") {
       setStatus.mutate(
         { id: category.id, status: { label: "Disabled", tone: "grey" } },
         { onSuccess: () => pushToast(`${category.name} disabled`, "success") }
       );
+      return;
+    }
+    if (label === "Add subcategory") {
+      openAddSubcategory(category.id);
+      return;
+    }
+    if (label === "Edit category") {
+      openEdit(category);
+      return;
+    }
+    if (label === "Delete category") {
+      if (!window.confirm(`Delete "${category.name}"? This cannot be undone.`)) return;
+      deleteCategory.mutate(category.id, {
+        onSuccess: () => { pushToast(`${category.name} deleted`, "success"); setSelectedId(undefined); },
+        onError: (e) => pushToast((e as Error).message, "error"),
+      });
       return;
     }
     pushToast(`${label}: ${category.name}`, "info");
@@ -113,7 +173,7 @@ export function CategoryTreePage() {
           <div className={styles.toolbar}>
             <div className={styles.treeTitle}>Category tree</div>
             {canEdit ? (
-              <Button size="sm" onClick={() => pushToast("Add category — coming soon", "info")}>
+              <Button size="sm" onClick={openNew}>
                 <Plus size={13} /> New
               </Button>
             ) : null}
@@ -264,6 +324,16 @@ export function CategoryTreePage() {
         ) : null}
       </div>
       )}
+
+      <CategoryFormModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        categories={categories}
+        editing={modalEditing}
+        defaultParentId={modalDefaultParent}
+        onSubmit={handleModalSubmit}
+        isLoading={createCategory.isPending || updateCategory.isPending}
+      />
     </div>
   );
 }

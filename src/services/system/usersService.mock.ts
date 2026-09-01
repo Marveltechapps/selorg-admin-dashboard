@@ -1,7 +1,7 @@
 import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_SYSTEM_USERS } from "@/services/system/usersSeed";
 import type { SystemUser } from "@/types/system";
-import type { UsersService } from "@/services/system/usersService";
+import type { UsersService, AdminUserInput, OtpSentResult, OtpVerifiedResult } from "@/services/system/usersService";
 
 const table = createMockTable<SystemUser>("selorg.system.users", SEED_SYSTEM_USERS);
 
@@ -28,5 +28,36 @@ export const mockUsersService: UsersService = {
     );
     if (!updated) throw new MockApiError(`User ${id} not found`);
     return updated;
+  },
+
+  async create(input: AdminUserInput): Promise<SystemUser> {
+    await mockDelay(300);
+    const newUser: SystemUser = {
+      id: `usr-${Date.now()}`,
+      name: input.name,
+      email: input.email,
+      role: input.roleId ?? "admin",
+      scope: "Store Limited",
+      moduleCount: "0",
+      sensitiveRights: "None",
+      lastLogin: "Never",
+      twoFactor: "Off",
+      accountStatus: "active",
+      flagged: false,
+      status: { label: "Active", tone: "green" },
+    };
+    table.update((rows) => [...rows, newUser]);
+    return newUser;
+  },
+
+  async sendOtp(email: string): Promise<OtpSentResult> {
+    await mockDelay(200);
+    return { verificationRequestId: `mock-vr-${Date.now()}`, expiresAt: new Date(Date.now() + 600_000).toISOString(), devOtp: "123456" };
+  },
+
+  async verifyOtp(email: string, otp: string, verificationRequestId: string): Promise<OtpVerifiedResult> {
+    await mockDelay(200);
+    if (otp !== "123456") throw new MockApiError("Invalid OTP. Use 123456 in mock mode.");
+    return { emailVerifiedToken: `mock-token-${Date.now()}`, email };
   },
 };

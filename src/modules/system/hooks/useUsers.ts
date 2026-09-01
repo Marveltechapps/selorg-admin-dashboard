@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usersService } from "@/services/system";
+import type { AdminUserInput } from "@/services/system/usersService";
 
 const KEY = ["system-users"];
 
@@ -12,5 +13,26 @@ export function useSetUserActive() {
   return useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => usersService.setActive(id, active),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useCreateAdminUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AdminUserInput) => usersService.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useSendUserOtp() {
+  return useMutation({
+    mutationFn: (email: string) => usersService.sendOtp(email),
+  });
+}
+
+export function useVerifyUserOtp() {
+  return useMutation({
+    mutationFn: ({ email, otp, verificationRequestId }: { email: string; otp: string; verificationRequestId: string }) =>
+      usersService.verifyOtp(email, otp, verificationRequestId),
   });
 }

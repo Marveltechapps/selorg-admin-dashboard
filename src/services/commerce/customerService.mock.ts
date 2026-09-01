@@ -1,7 +1,7 @@
 import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_CUSTOMERS } from "@/services/commerce/customerSeed";
 import type { Customer } from "@/types/commerce";
-import type { CustomerService } from "@/services/commerce/customerService";
+import type { CustomerService, NewCustomerInput } from "@/services/commerce/customerService";
 
 const table = createMockTable<Customer>("selorg.commerce.customers", SEED_CUSTOMERS);
 
@@ -37,5 +37,22 @@ export const mockCustomerService: CustomerService = {
     );
     if (!updated) throw new MockApiError(`Customer ${id} not found`);
     return updated;
+  },
+
+  async create(input: NewCustomerInput): Promise<Customer> {
+    await mockDelay(300);
+    const newCustomer: Customer = {
+      id: `cust-${Date.now()}`,
+      name: input.name,
+      phone: input.phoneNumber ?? "—",
+      orders: "0",
+      totalSpend: "₹0",
+      lastOrder: "Never",
+      walletBalance: 0,
+      tickets: "0",
+      status: { label: "Active", tone: "green" },
+    };
+    table.update((rows) => [...rows, newCustomer]);
+    return newCustomer;
   },
 };

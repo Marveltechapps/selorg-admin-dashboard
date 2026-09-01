@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { useSystemUsers, useSetUserActive } from "@/modules/system/hooks/useUsers";
+import { useSystemUsers, useSetUserActive, useCreateAdminUser } from "@/modules/system/hooks/useUsers";
+import { AdminUserFormModal } from "@/modules/system/components/AdminUserFormModal";
+import type { AdminUserInput } from "@/services/system/usersService";
 import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
@@ -51,11 +53,13 @@ function initials(name: string): string {
 export function UsersDirectoryPage() {
   const { data: users, isLoading, isError, refetch } = useSystemUsers();
   const setActive = useSetUserActive();
+  const createUser = useCreateAdminUser();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const [tab, setTab] = useState(TABS[0] ?? "Admin users");
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ViewMode>("workspace");
+  const [newUserOpen, setNewUserOpen] = useState(false);
 
   const filtered = useMemo(() => (users ?? []).filter((u) => matchesTab(u, tab)), [users, tab]);
 
@@ -111,7 +115,7 @@ export function UsersDirectoryPage() {
         <span className={styles.recordCount}>{filtered.length} records</span>
         <ViewToggle view={view} onChange={setView} />
         {canEdit ? (
-          <Button variant="primary" size="sm" onClick={() => pushToast("New admin user invite sent", "success")}>
+          <Button variant="primary" size="sm" onClick={() => setNewUserOpen(true)}>
             + New admin user
           </Button>
         ) : null}
@@ -245,6 +249,17 @@ export function UsersDirectoryPage() {
           ) : null}
         </div>
       )}
+      <AdminUserFormModal
+        open={newUserOpen}
+        onOpenChange={setNewUserOpen}
+        isLoading={createUser.isPending}
+        onSubmit={(input: AdminUserInput) => {
+          createUser.mutate(input, {
+            onSuccess: (u) => { pushToast(`${u.name} created`, "success"); setNewUserOpen(false); },
+            onError: (e) => pushToast((e as Error).message, "error"),
+          });
+        }}
+      />
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Eye, EyeOff, Plus } from "lucide-react";
+import { Eye, EyeOff, Plus, Upload } from "lucide-react";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
-import { useCatalogProducts, useSetProductPublished } from "@/modules/catalog/hooks/useCatalog";
+import { useCatalogProducts, useSetProductPublished, useCreateProduct, useBulkUpload } from "@/modules/catalog/hooks/useCatalog";
+import { ProductFormModal } from "@/modules/catalog/components/ProductFormModal";
+import { BulkUploadModal } from "@/modules/catalog/components/BulkUploadModal";
 import { CATALOG_CONFIGS } from "@/services/workspace/data/catalog";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -12,6 +14,8 @@ import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { WorkspaceCell } from "@/types/common";
+import type { AdminProductInput } from "@/types/catalog";
+import type { BulkUploadResult } from "@/services/catalog/catalogService";
 import styles from "./CatalogPage.module.css";
 
 const CONFIG = CATALOG_CONFIGS.catalog;
@@ -60,14 +64,33 @@ function SimpleTab({ tab }: { tab: string }) {
 export function CatalogPage() {
   const [tab, setTab] = useState(TABS[0] ?? "Products");
   const [pendingSku, setPendingSku] = useState<string | undefined>(undefined);
+  const [productModalOpen, setProductModalOpen] = useState(false);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [uploadResult, setUploadResult] = useState<BulkUploadResult | undefined>(undefined);
   const { data: products, isLoading, isError, refetch } = useCatalogProducts();
   const setPublished = useSetProductPublished();
+  const createProduct = useCreateProduct();
+  const bulkUpload = useBulkUpload();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const canEdit = can("catalog", "edit");
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !products) return <ErrorState message="Couldn't load the catalog." onRetry={() => refetch()} />;
+
+  function handleCreateProduct(input: AdminProductInput) {
+    createProduct.mutate(input, {
+      onSuccess: () => { pushToast(`${input.sku} created`, "success"); setProductModalOpen(false); },
+      onError: (e) => pushToast((e as Error).message, "error"),
+    });
+  }
+
+  function handleBulkUpload(file: File) {
+    bulkUpload.mutate(file, {
+      onSuccess: (result) => setUploadResult(result),
+      onError: (e) => pushToast((e as Error).message, "error"),
+    });
+  }
 
   function togglePublish(sku: string, currentlyDraft: boolean) {
     setPendingSku(sku);
@@ -95,9 +118,14 @@ export function CatalogPage() {
         ))}
         <div className={styles.tabsSpacer} />
         {canEdit ? (
-          <Button size="sm" variant="primary" onClick={() => pushToast("New product draft created", "success")}>
-            <Plus size={13} /> New product
-          </Button>
+          <>
+            <Button size="sm" variant="secondary" onClick={() => { setUploadResult(undefined); setUploadModalOpen(true); }}>
+              <Upload size={13} /> Bulk upload
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setProductModalOpen(true)}>
+              <Plus size={13} /> New product
+            </Button>
+          </>
         ) : null}
       </div>
 
@@ -157,6 +185,21 @@ export function CatalogPage() {
       ) : (
         <SimpleTab tab={tab} />
       )}
+
+      <ProductFormModal
+        open={productModalOpen}
+        onOpenChange={setProductModalOpen}
+        onSubmit={handleCreateProduct}
+        isLoading={createProduct.isPending}
+      />
+
+      <BulkUploadModal
+        open={uploadModalOpen}
+        onOpenChange={(o) => { setUploadModalOpen(o); if (!o) setUploadResult(undefined); }}
+        onUpload={handleBulkUpload}
+        isLoading={bulkUpload.isPending}
+        result={uploadResult}
+      />
     </div>
   );
 }
