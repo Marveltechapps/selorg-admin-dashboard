@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { Eye, EyeOff, Plus, Upload } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Eye, EyeOff, Plus, Upload, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
-import { useCatalogProducts, useSetProductPublished, useCreateProduct, useBulkUpload } from "@/modules/catalog/hooks/useCatalog";
+import { useCatalogProductsPaged, useSetProductPublished, useCreateProduct, useBulkUpload } from "@/modules/catalog/hooks/useCatalog";
 import { ProductFormModal } from "@/modules/catalog/components/ProductFormModal";
 import { BulkUploadModal } from "@/modules/catalog/components/BulkUploadModal";
 import { CATALOG_CONFIGS } from "@/services/workspace/data/catalog";
@@ -17,6 +17,8 @@ import type { WorkspaceCell } from "@/types/common";
 import type { AdminProductInput } from "@/types/catalog";
 import type { BulkUploadResult } from "@/services/catalog/catalogService";
 import styles from "./CatalogPage.module.css";
+
+const PAGE_SIZE = 36;
 
 const CONFIG = CATALOG_CONFIGS.catalog;
 const TABS = CONFIG?.tabs ?? [];
@@ -67,7 +69,22 @@ export function CatalogPage() {
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadResult, setUploadResult] = useState<BulkUploadResult | undefined>(undefined);
-  const { data: products, isLoading, isError, refetch } = useCatalogProducts();
+  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setDebouncedQ(searchInput.trim());
+      setPage(1);
+    }, 400);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [searchInput]);
+
+  const { data: paged, isLoading, isError, refetch } = useCatalogProductsPaged({ page, limit: PAGE_SIZE, q: debouncedQ });
+  const products = paged?.products ?? [];
   const setPublished = useSetProductPublished();
   const createProduct = useCreateProduct();
   const bulkUpload = useBulkUpload();
@@ -75,8 +92,8 @@ export function CatalogPage() {
   const pushToast = useUiStore((s) => s.pushToast);
   const canEdit = can("catalog", "edit");
 
-  if (isLoading) return <CardSkeleton />;
-  if (isError || !products) return <ErrorState message="Couldn't load the catalog." onRetry={() => refetch()} />;
+  if (isLoading && !paged) return <CardSkeleton />;
+  if (isError && !paged) return <ErrorState message="Couldn't load the catalog." onRetry={() => refetch()} />;
 
   function handleCreateProduct(input: AdminProductInput) {
     createProduct.mutate(input, {
@@ -130,14 +147,41 @@ export function CatalogPage() {
       </div>
 
       {tab === "Products" ? (
-        products.length === 0 ? (
-          <EmptyState title="No products in the catalog" />
+        <>
+          <div className={styles.searchRow}>
+            <div className={styles.searchWrap}>
+              <Search size={14} className={styles.searchIcon} />
+              <input
+                className={styles.searchInput}
+                type="search"
+                placeholder="Search by name, SKU, or brand…"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
+            </div>
+            {paged && (
+              <span className={styles.resultCount}>
+                {paged.total.toLocaleString()} product{paged.total !== 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+
+          {products.length === 0 ? (
+          <EmptyState title={debouncedQ ? `No products matching "${debouncedQ}"` : "No products in the catalog"} />
         ) : (
+          <>
           <div className={styles.productGrid}>
             {products.map((p) => {
               const isDraft = p.status.label === "Draft";
               return (
                 <Card key={p.sku} className={styles.productCard}>
+                  {p.imageUrl ? (
+                    <img src={p.imageUrl} alt={p.name} className={styles.productImage} />
+                  ) : (
+                    <div className={styles.productImageFallback}>
+                      {p.name.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}
+                    </div>
+                  )}
                   <div className={styles.cardTop}>
                     <span className={styles.sku}>{p.sku}</span>
                     <Badge label={p.status.label} tone={p.status.tone} />
@@ -160,7 +204,7 @@ export function CatalogPage() {
                     </div>
                     <div className={styles.priceCell}>
                       <span className={styles.priceValue}>{p.storesLive}</span>
-                      <span className={styles.priceLabel}>Stores live</span>
+                      <span className={styles.priceLabel}>In stock</span>
                     </div>
                   </div>
 
@@ -181,7 +225,33 @@ export function CatalogPage() {
               );
             })}
           </div>
-        )
+
+          {paged && paged.totalPages > 1 && (
+            <div className={styles.pagination}>
+              <button
+                type="button"
+                className={styles.pageBtn}
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className={styles.pageInfo}>
+                Page {paged.page} of {paged.totalPages}
+              </span>
+              <button
+                type="button"
+                className={styles.pageBtn}
+                disabled={page >= paged.totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          )}
+          </>
+        )}
+        </>
       ) : (
         <SimpleTab tab={tab} />
       )}

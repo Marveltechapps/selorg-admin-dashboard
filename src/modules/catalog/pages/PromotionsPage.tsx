@@ -29,7 +29,8 @@ const ANALYTICS_COLUMNS = CONFIG?.columns ?? [];
 
 const TOGGLEABLE_STATUSES = ["Live", "Scheduled", "Paused"];
 
-function parseUsage(label: string): { used: number; total: number } | null {
+function parseUsage(label: string | undefined): { used: number; total: number } | null {
+  if (!label) return null;
   const m = label.match(/^([\d,]+)\s*\/\s*([\d,]+)$/);
   if (!m) return null;
   const used = Number(m[1]!.replace(/,/g, ""));
@@ -67,13 +68,13 @@ function CampaignGrid({
     <div className={styles.grid}>
       {cards.map((card) => {
         const usage = parseUsage(card.usage);
-        const canToggle = TOGGLEABLE_STATUSES.includes(card.status.label);
-        const isLive = card.status.label === "Live";
+        const canToggle = TOGGLEABLE_STATUSES.includes(card.status?.label ?? "");
+        const isLive = card.status?.label === "Live";
         return (
           <Card key={card.code} className={styles.card}>
             <div className={styles.cardTop}>
               <span className={styles.code}>{card.code}</span>
-              <Badge label={card.status.label} tone={card.status.tone} />
+              <Badge label={card.status?.label} tone={card.status?.tone} />
             </div>
             <div className={styles.meta}>
               {card.type} · {card.scope}
@@ -154,7 +155,7 @@ export function PromotionsPage() {
   const canEdit = can("promotions", "edit");
 
   function toggle(card: PromoCard) {
-    const action = card.status.label === "Live" ? "pause" : "activate";
+    const action = card.status?.label === "Live" ? "pause" : "activate";
     setPendingCode(card.code);
     setStatus.mutate(
       { kind: card.kind, code: card.code, action },
@@ -241,7 +242,7 @@ export function PromotionsPage() {
                   <span className={styles.fieldLabel}>Window</span>
                   <span className={styles.fieldValue}>{banner.window}</span>
                 </div>
-                <Badge label={banner.status.label} tone={banner.status.tone} />
+                <Badge label={banner.status?.label} tone={banner.status?.tone} />
               </Card>
             ))}
           </div>

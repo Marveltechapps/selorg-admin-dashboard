@@ -2,6 +2,7 @@ import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_CATALOG_PRODUCTS } from "@/services/catalog/catalogSeed";
 import type { CatalogProduct, AdminProductInput } from "@/types/catalog";
 import type { CatalogService, BulkUploadResult } from "@/services/catalog/catalogService";
+import type { ProductsPage } from "@/services/catalog/catalogService";
 
 const table = createMockTable<CatalogProduct>("selorg.catalog.products", SEED_CATALOG_PRODUCTS);
 
@@ -9,6 +10,19 @@ export const mockCatalogService: CatalogService = {
   async listProducts() {
     await mockDelay();
     return table.all();
+  },
+
+  async listProductsPaged({ page, limit, q }): Promise<ProductsPage> {
+    await mockDelay();
+    let all = table.all();
+    if (q) {
+      const lq = q.toLowerCase();
+      all = all.filter((p) => p.name.toLowerCase().includes(lq) || p.sku.toLowerCase().includes(lq));
+    }
+    const total = all.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const products = all.slice((page - 1) * limit, page * limit);
+    return { products, total, totalPages, page };
   },
 
   async setPublished(sku, published) {

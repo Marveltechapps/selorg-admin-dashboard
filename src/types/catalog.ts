@@ -10,8 +10,9 @@ export interface CatalogProduct {
   unit: string;
   mrp: string;
   selling: string;
-  storesLive: string; // e.g. "5 / 5"
+  storesLive: string;
   status: Badge;
+  imageUrl?: string;
 }
 
 export interface AdminProductInput {

@@ -8,6 +8,14 @@ export function useCatalogProducts() {
   return useQuery({ queryKey: KEY, queryFn: () => catalogService.listProducts() });
 }
 
+export function useCatalogProductsPaged(params: { page: number; limit: number; q: string }) {
+  return useQuery({
+    queryKey: [...KEY, "paged", params.page, params.limit, params.q],
+    queryFn: () => catalogService.listProductsPaged(params),
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useSetProductPublished() {
   const queryClient = useQueryClient();
   return useMutation({

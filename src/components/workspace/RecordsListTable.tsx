@@ -4,6 +4,7 @@ import type { WorkspaceRow, WorkspaceCell } from "@/types/common";
 import styles from "./RecordsListTable.module.css";
 
 function renderCell(cell: WorkspaceCell) {
+  if (cell == null) return "—";
   return typeof cell === "string" ? cell : <Badge label={cell.label} tone={cell.tone} />;
 }
 

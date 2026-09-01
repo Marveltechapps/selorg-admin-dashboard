@@ -8,6 +8,8 @@ export interface Category {
   sortOrder: number;
   updated: string;
   status: Badge;
+  imageUrl?: string;
+  thumbnailUrl?: string;
 }
 
 export interface CategoryFormInput {

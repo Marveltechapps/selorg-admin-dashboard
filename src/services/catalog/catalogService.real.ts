@@ -1,15 +1,79 @@
 import { api, getToken } from "@/lib/apiClient";
 import type { CatalogProduct, AdminProductInput } from "@/types/catalog";
-import type { CatalogService, BulkUploadResult } from "./catalogService";
+import type { CatalogService, BulkUploadResult, ProductsPage } from "./catalogService";
 
-const API_BASE = import.meta.env["VITE_API_URL"] || "";
+const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
+
+type RawProduct = {
+  _id?: string;
+  id?: string;
+  sku?: string;
+  name?: string;
+  price?: number;
+  mrp?: number;
+  quantity?: string;
+  size?: string;
+  status?: string | { label?: string; tone?: string };
+  isActive?: boolean;
+  brand?: string;
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  cardImageUrl?: string;
+  images?: string[];
+  stockQuantity?: number;
+};
+
+function normalizeProduct(raw: RawProduct): CatalogProduct {
+  const statusStr = typeof raw.status === "string" ? raw.status.toLowerCase() : "";
+  let label = "Active";
+  let tone: "green" | "amber" | "grey" = "green";
+  if (statusStr === "draft") { label = "Draft"; tone = "amber"; }
+  else if (statusStr === "inactive" || raw.isActive === false) { label = "Inactive"; tone = "grey"; }
+  else if (typeof raw.status === "object" && raw.status?.label) {
+    label = raw.status.label;
+    tone = (raw.status.tone as "green" | "amber" | "grey") ?? "green";
+  }
+
+  const img = raw.imageUrl || (raw.images?.[0]) || raw.cardImageUrl || raw.thumbnailUrl || "";
+
+  return {
+    sku: raw.sku ?? "",
+    name: raw.name ?? "",
+    category: raw.brand || "—",
+    unit: raw.quantity || raw.size || "—",
+    mrp: raw.mrp != null ? `₹${raw.mrp}` : "—",
+    selling: raw.price != null ? `₹${raw.price}` : "—",
+    storesLive: raw.stockQuantity != null ? String(raw.stockQuantity) : "—",
+    status: { label, tone },
+    imageUrl: img,
+  };
+}
 
 export const realCatalogService: CatalogService = {
   async listProducts(): Promise<CatalogProduct[]> {
-    const res = await api.get<{ list?: CatalogProduct[]; data?: CatalogProduct[] } | CatalogProduct[]>("/api/v1/admin/products");
-    if (Array.isArray(res)) return res;
-    const r = res as { list?: CatalogProduct[]; data?: CatalogProduct[] };
-    return r.list ?? r.data ?? [];
+    const res = await api.get<{ list?: RawProduct[]; data?: RawProduct[] } | RawProduct[]>("/api/v1/admin/products");
+    const raw = Array.isArray(res) ? res : ((res as { list?: RawProduct[] }).list ?? (res as { data?: RawProduct[] }).data ?? []);
+    return raw.map(normalizeProduct);
+  },
+
+  async listProductsPaged({ page, limit, q }): Promise<ProductsPage> {
+    const token = getToken();
+    const url = new URL(`${API_BASE}/api/v1/admin/products`);
+    url.searchParams.set("page", String(page));
+    url.searchParams.set("limit", String(limit));
+    if (q) url.searchParams.set("q", q);
+    const res = await fetch(url.toString(), {
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      cache: "no-store",
+    });
+    const json = await res.json().catch(() => ({})) as { data?: RawProduct[]; meta?: { total: number; totalPages: number; page: number } };
+    const raw = json.data ?? [];
+    return {
+      products: raw.map(normalizeProduct),
+      total: json.meta?.total ?? raw.length,
+      totalPages: json.meta?.totalPages ?? 1,
+      page: json.meta?.page ?? page,
+    };
   },
 
   async setPublished(sku: string, published: boolean): Promise<CatalogProduct> {

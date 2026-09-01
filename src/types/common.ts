@@ -54,7 +54,7 @@ export interface WorkspaceConfig {
   chart?: WorkspaceChart;
 }
 
-export type WorkspaceCell = string | Badge;
+export type WorkspaceCell = string | Badge | null | undefined;
 export type WorkspaceRow = WorkspaceCell[];
 
 export interface AsyncState {

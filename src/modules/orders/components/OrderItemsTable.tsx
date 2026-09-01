@@ -19,7 +19,7 @@ export function OrderItemsTable({ order }: { order: Order }) {
             </tr>
           </thead>
           <tbody>
-            {order.items.map((it) => (
+            {(order.items ?? []).map((it) => (
               <tr key={it.sku}>
                 <td className={styles.name}>{it.name}</td>
                 <td className={styles.mono}>{it.sku}</td>
@@ -35,11 +35,11 @@ export function OrderItemsTable({ order }: { order: Order }) {
         </table>
       </div>
 
-      {order.scans.length > 0 ? (
+      {(order.scans ?? []).length > 0 ? (
         <>
           <div className={styles.subTitle}>Scan events</div>
           <div className={styles.scanList}>
-            {order.scans.map((s, i) => (
+            {(order.scans ?? []).map((s, i) => (
               <div key={i} className={styles.scanRow}>
                 <span className={styles.scanTime}>{s.time}</span>
                 <span className={styles.scanType}>{s.type}</span>

@@ -60,7 +60,7 @@ export function CategoryTreePage() {
 
   const totalProducts = categories.reduce((sum, c) => sum + (c.parentId === null ? c.products : 0), 0);
   const emptyBranches = topLevel.filter((c) => c.products === 0 && childrenOf(c.id).length === 0).length;
-  const disabled = categories.filter((c) => c.status.tone === "grey" && c.status.label === "Disabled").length;
+  const disabled = categories.filter((c) => c.status?.tone === "grey" && c.status?.label === "Disabled").length;
 
   const canEdit = can("categories", "edit");
   const canDelete = can("categories", "delete");
@@ -200,6 +200,11 @@ export function CategoryTreePage() {
                       ) : (
                         <span className={styles.caretSpacer} />
                       )}
+                      {cat.thumbnailUrl ? (
+                        <img src={cat.thumbnailUrl} alt={cat.name} className={styles.thumb} />
+                      ) : (
+                        <span className={styles.thumbFallback}>{initials(cat.name)}</span>
+                      )}
                       <button
                         type="button"
                         className={styles.nameBtn}
@@ -209,7 +214,7 @@ export function CategoryTreePage() {
                         {cat.name}
                       </button>
                       <span className={styles.meta}>{cat.products} SKUs</span>
-                      <Badge label={cat.status.label} tone={cat.status.tone} />
+                      <Badge label={cat.status?.label} tone={cat.status?.tone} />
                     </div>
                     {isOpen && kids.length > 0 ? (
                       <div className={styles.children}>
@@ -223,9 +228,14 @@ export function CategoryTreePage() {
                               data-selected={child.id === selected?.id}
                               onClick={() => setSelectedId(child.id)}
                             >
+                              {child.thumbnailUrl || cat.thumbnailUrl ? (
+                                <img src={child.thumbnailUrl || cat.thumbnailUrl} alt={child.name} className={styles.thumb} />
+                              ) : (
+                                <span className={styles.thumbFallback}>{initials(child.name)}</span>
+                              )}
                               <span className={styles.name}>{child.name}</span>
                               <span className={styles.meta}>{child.products} SKUs</span>
-                              <Badge label={child.status.label} tone={child.status.tone} />
+                              <Badge label={child.status?.label} tone={child.status?.tone} />
                             </button>
                           ))}
                       </div>
@@ -239,12 +249,20 @@ export function CategoryTreePage() {
         {selected ? (
           <Card className={styles.detailCard}>
             <div className={styles.detailHeader}>
-              <span className={styles.avatar}>{initials(selected.name)}</span>
+              {(() => {
+                const parent = selected.parentId ? categories.find((c) => c.id === selected.parentId) : undefined;
+                const img = selected.imageUrl || selected.thumbnailUrl || parent?.imageUrl || parent?.thumbnailUrl;
+                return img ? (
+                  <img src={img} alt={selected.name} className={styles.detailImage} />
+                ) : (
+                  <span className={styles.avatar}>{initials(selected.name)}</span>
+                );
+              })()}
               <div className={styles.detailHeaderBody}>
                 <div className={styles.detailTitle}>{selected.name}</div>
                 <div className={styles.detailMeta}>{selected.parentId === null ? "Top level category" : "Subcategory"}</div>
               </div>
-              <Badge label={selected.status.label} tone={selected.status.tone} />
+              <Badge label={selected.status?.label} tone={selected.status?.tone} />
             </div>
 
             <div className={styles.statsGrid}>
@@ -313,9 +331,12 @@ export function CategoryTreePage() {
                   .map((child, i) => (
                     <div key={child.id} className={styles.subRow}>
                       <span className={styles.subOrder}>{i + 1}</span>
+                      {(child.thumbnailUrl || selected.imageUrl || selected.thumbnailUrl) ? (
+                        <img src={child.thumbnailUrl || selected.imageUrl || selected.thumbnailUrl} alt={child.name} className={styles.subThumb} />
+                      ) : null}
                       <span className={styles.subName}>{child.name}</span>
                       <span className={styles.subMeta}>{child.products} products</span>
-                      <Badge label={child.status.label} tone={child.status.tone} />
+                      <Badge label={child.status?.label} tone={child.status?.tone} />
                     </div>
                   ))}
               </div>
