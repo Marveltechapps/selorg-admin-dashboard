@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SEED_WH_INVENTORY } from "@/services/warehouse/inventorySeed";
+import { useWarehouseInventory } from "@/modules/warehouse/hooks/useWarehouseInventory";
 import { WAREHOUSE_CONFIGS } from "@/services/workspace/data/warehouse";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -33,7 +34,9 @@ function AvailabilityBar({ available, reserved }: { available: string; reserved:
 
 export function WarehouseInventoryPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All SKUs");
-  const rows = useMemo(() => SEED_WH_INVENTORY.filter((r) => r.tab === tab), [tab]);
+  const { data: apiInventory } = useWarehouseInventory();
+  const allInventory = apiInventory && apiInventory.length > 0 ? apiInventory : SEED_WH_INVENTORY;
+  const rows = useMemo(() => allInventory.filter((r) => r.tab === tab), [tab, allInventory]);
 
   return (
     <div className={styles.wrap}>

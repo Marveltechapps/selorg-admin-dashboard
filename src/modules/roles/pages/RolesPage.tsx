@@ -9,6 +9,8 @@ import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
+import { useRolesList, useRolesKpis } from "@/modules/roles/hooks/useRoles";
+import { roleToRow } from "@/services/roles/rolesService";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./RolesPage.module.css";
 
@@ -17,9 +19,8 @@ const FLOW = ["Role defined", "Modules selected", "Permissions set", "Reviewed",
 );
 
 const ROLE_LIST_COLUMNS = ["Role", "Scope", "Users", "Modules", "Sensitive rights", "2FA", "Updated", "Status"];
-/** Verbatim from the approved design's "Roles" tab rows (dc.html:6466-6474) — the flat-list
- * fallback for the Roles & Permissions screen's Workspace/List toggle. */
-const ROLE_LIST_ROWS: WorkspaceRow[] = [
+
+const FALLBACK_ROWS: WorkspaceRow[] = [
   ["Super Admin", "Global", "2", "26", "All rights", "Required", "01 Aug", { label: "System", tone: "blue" }],
   ["Operations Admin", "Global", "4", "14", "Approve, Assign", "Required", "12 Aug", { label: "Active", tone: "green" }],
   ["Warehouse Manager", "WH-01", "3", "8", "Approve", "Required", "12 Aug", { label: "Active", tone: "green" }],
@@ -36,9 +37,16 @@ export function RolesPage() {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
+  const { data: apiRoles } = useRolesList();
+  const { data: kpis } = useRolesKpis();
+
   const grid = PERM_GRID[role];
   const granted = grantedCount(role);
   const canEdit = can("roles", "edit");
+
+  // Use real API data if available, otherwise show fallback seed rows
+  const listRows: WorkspaceRow[] =
+    apiRoles && apiRoles.length > 0 ? apiRoles.map(roleToRow) : FALLBACK_ROWS;
 
   return (
     <div className={styles.wrap}>
@@ -47,12 +55,12 @@ export function RolesPage() {
       <KpiStrip
         moduleId="roles"
         kpis={[
-          { value: "8", label: "Roles" },
+          { value: kpis ? String(kpis.total) : "8", label: "Roles" },
           { value: "26", label: "Modules" },
-          { value: "3", label: "With refund rights" },
-          { value: "5", label: "With approve rights" },
-          { value: "17", label: "Permission changes 30d" },
-          { value: "2", label: "Roles under review", color: "var(--amber-tx)" },
+          { value: kpis ? String(kpis.withRefundRights) : "3", label: "With refund rights" },
+          { value: kpis ? String(kpis.withApproveRights) : "5", label: "With approve rights" },
+          { value: kpis ? String(kpis.changesLast30d) : "17", label: "Permission changes 30d" },
+          { value: kpis ? String(kpis.underReview) : "2", label: "Roles under review", color: "var(--amber-tx)" },
         ]}
       />
 
@@ -63,9 +71,10 @@ export function RolesPage() {
       {view === "list" ? (
         <RecordsListTable
           columns={ROLE_LIST_COLUMNS}
-          rows={ROLE_LIST_ROWS}
+          rows={listRows}
           onRowClick={(i) => {
-            const r = ROLES.find((x) => x === ROLE_LIST_ROWS[i]![0]);
+            const rowName = listRows[i]?.[0];
+            const r = ROLES.find((x) => x === rowName);
             if (r) setRole(r);
             setView("workspace");
           }}

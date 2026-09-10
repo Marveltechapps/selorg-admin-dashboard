@@ -2,6 +2,6 @@ import { mockSupportTicketService } from "@/services/support/supportTicketServic
 import { realSupportTicketService } from "@/services/support/supportTicketService.real";
 import type { SupportTicketService } from "@/services/support/supportTicketService";
 
-const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] !== "false";
+const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] === "true";
 
 export const supportTicketService: SupportTicketService = USE_MOCKS ? mockSupportTicketService : realSupportTicketService;

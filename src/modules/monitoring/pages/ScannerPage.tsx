@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SEED_SCANNER_DEVICES, SEED_SCANNER_FEED } from "@/services/monitoring/scannerSeed";
+import { useScannerDevices, useScannerFeed } from "@/modules/monitoring/hooks/useScanner";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -16,9 +17,15 @@ const FEED_TABS = new Set(["Scan activity", "Exceptions", "Audit"]);
 export function ScannerPage() {
   const [tab, setTab] = useState(TABS[0] ?? "Devices");
 
+  const { data: apiDevices } = useScannerDevices();
+  const { data: apiFeed } = useScannerFeed();
+
+  const devices = apiDevices && apiDevices.length > 0 ? apiDevices : SEED_SCANNER_DEVICES;
+  const feedAll = apiFeed && apiFeed.length > 0 ? apiFeed : SEED_SCANNER_FEED;
+
   const feed = useMemo<ScannerFeedEvent[]>(
-    () => (FEED_TABS.has(tab) ? SEED_SCANNER_FEED.filter((e) => e.tab === tab) : []),
-    [tab]
+    () => (FEED_TABS.has(tab) ? feedAll.filter((e) => e.tab === tab) : []),
+    [tab, feedAll]
   );
 
   return (
@@ -40,11 +47,11 @@ export function ScannerPage() {
       </div>
 
       {tab === "Devices" ? (
-        SEED_SCANNER_DEVICES.length === 0 ? (
+        devices.length === 0 ? (
           <EmptyState title="No scanners registered" />
         ) : (
           <div className={styles.deviceGrid}>
-            {SEED_SCANNER_DEVICES.map((device) => (
+            {devices.map((device) => (
               <Card key={device.id} className={styles.deviceCard}>
                 <div className={styles.deviceHeader}>
                   <div className={styles.deviceTop}>

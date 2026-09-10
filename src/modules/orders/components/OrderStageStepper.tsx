@@ -21,7 +21,8 @@ export function OrderStageStepper({
   onAdvance: () => void;
   isAdvancing?: boolean;
 }) {
-  const isComplete = stage >= ORDER_STAGES.length - 1;
+  const safeStage = Number.isFinite(stage) ? Math.max(0, Math.min(stage, ORDER_STAGES.length - 1)) : 0;
+  const isComplete = safeStage >= ORDER_STAGES.length - 1;
   const pushToast = useUiStore((s) => s.pushToast);
 
   return (
@@ -34,9 +35,9 @@ export function OrderStageStepper({
           </div>
         </div>
         <div className={styles.actions}>
-          <span className={styles.stageBadge}>{ORDER_STAGES[stage]}</span>
+          <span className={styles.stageBadge}>{ORDER_STAGES[safeStage]}</span>
           <Button variant="primary" size="sm" onClick={onAdvance} isLoading={isAdvancing} disabled={isComplete}>
-            {isComplete ? "Order complete" : `Mark ${ORDER_STAGES[stage + 1]}`}
+            {isComplete ? "Order complete" : `Mark ${ORDER_STAGES[safeStage + 1]}`}
           </Button>
           <Button size="sm" onClick={() => pushToast(`Opening full record for ${orderId}`, "info")}>
             Full record
@@ -45,16 +46,16 @@ export function OrderStageStepper({
       </div>
       <div className={styles.stepRow}>
         {ORDER_STAGES.map((name, i) => {
-          const done = i < stage;
-          const current = i === stage;
+          const done = i < safeStage;
+          const current = i === safeStage;
           return (
             <div key={name} className={styles.step}>
               <div className={styles.line}>
-                <span className={styles.lineSeg} data-filled={i > 0 && i <= stage} />
+                <span className={styles.lineSeg} data-filled={i > 0 && i <= safeStage} />
                 <span className={styles.dot} data-done={done} data-current={current}>
                   {i + 1}
                 </span>
-                <span className={styles.lineSeg} data-filled={i < stage} />
+                <span className={styles.lineSeg} data-filled={i < safeStage} />
               </div>
               <div className={styles.stepName} data-current={current}>
                 {name}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { WH_TREE, BIN_DETAIL } from "@/services/warehouse/warehouseTreeSeed";
 import { WAREHOUSE_CONFIGS } from "@/services/workspace/data/warehouse";
+import { useWarehouseZones } from "@/modules/warehouse/hooks/useWarehouseHierarchy";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -12,10 +13,15 @@ const CONFIG = WAREHOUSE_CONFIGS.wh;
 const RECENT_MOVES = (CONFIG?.rows.Activity ?? []).slice(0, 5);
 
 export function WarehouseHierarchyPage() {
-  const [expandedZone, setExpandedZone] = useState(WH_TREE[0]?.zone);
-  const [selectedRackId, setSelectedRackId] = useState(WH_TREE[0]?.racks[0]?.id);
+  const { data: apiZones } = useWarehouseZones();
 
-  const selectedZone = WH_TREE.find((z) => z.racks.some((r) => r.id === selectedRackId)) ?? WH_TREE[0];
+  // Use real API zone data when available, otherwise fall back to seed
+  const zones = apiZones && apiZones.length > 0 ? apiZones : WH_TREE;
+
+  const [expandedZone, setExpandedZone] = useState(zones[0]?.zone);
+  const [selectedRackId, setSelectedRackId] = useState(zones[0]?.racks[0]?.id);
+
+  const selectedZone = zones.find((z) => z.racks.some((r) => r.id === selectedRackId)) ?? zones[0];
   const selectedRack = selectedZone?.racks.find((r) => r.id === selectedRackId) ?? selectedZone?.racks[0];
   const binItems = selectedRack ? (BIN_DETAIL[selectedRack.id] ?? []) : [];
 
@@ -31,8 +37,8 @@ export function WarehouseHierarchyPage() {
 
       <div className={styles.board}>
         <Card className={styles.zoneList}>
-          {WH_TREE.map((zone) => {
-            const pct = Math.round((zone.used / zone.cap) * 100);
+          {zones.map((zone) => {
+            const pct = zone.cap > 0 ? Math.round((zone.used / zone.cap) * 100) : 0;
             const isExpanded = zone.zone === expandedZone;
             return (
               <div key={zone.zone} className={styles.zoneBlock}>
@@ -62,7 +68,7 @@ export function WarehouseHierarchyPage() {
                 {isExpanded ? (
                   <div className={styles.rackList}>
                     {zone.racks.map((rack) => {
-                      const rackPct = Math.round((rack.used / rack.bins) * 100);
+                      const rackPct = rack.bins > 0 ? Math.round((rack.used / rack.bins) * 100) : 0;
                       return (
                         <button
                           key={rack.id}
@@ -107,7 +113,7 @@ export function WarehouseHierarchyPage() {
                   { l: "Occupied", v: String(selectedRack.used) },
                   { l: "Free", v: String(selectedRack.bins - selectedRack.used) },
                   { l: "Distinct SKUs", v: String(selectedRack.skus) },
-                  { l: "Fill", v: `${Math.round((selectedRack.used / selectedRack.bins) * 100)}%` },
+                  { l: "Fill", v: `${selectedRack.bins > 0 ? Math.round((selectedRack.used / selectedRack.bins) * 100) : 0}%` },
                   { l: "Zone", v: selectedZone.zone },
                 ].map((stat) => (
                   <div key={stat.l} className={styles.rackStatCell}>

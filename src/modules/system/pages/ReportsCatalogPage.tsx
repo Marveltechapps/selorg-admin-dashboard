@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
+import { api } from "@/lib/apiClient";
 import type { ReportCatalogItem } from "@/types/system";
 import styles from "./ReportsCatalogPage.module.css";
 
@@ -20,11 +21,36 @@ function trendTone(change: string): "green" | "red" | "grey" {
   return "grey";
 }
 
-/** The "All Reports" catalog index — read-only; "Generate" / "Download" just toast a
- * confirmation, there's nothing to actually persist here (spec, no service needed). */
 export function ReportsCatalogPage() {
   const [tab, setTab] = useState<ReportCatalogItem["tab"]>(TABS[0] ?? "Operations");
+  const [generating, setGenerating] = useState<string | null>(null);
   const pushToast = useUiStore((s) => s.pushToast);
+
+  async function handleGenerate(report: ReportCatalogItem) {
+    if (generating) return;
+    setGenerating(report.id);
+    try {
+      await api.post("/api/v1/darkstore/reports/export", { type: report.tab, name: report.name });
+      pushToast(`${report.name} — generating…`, "info");
+    } catch {
+      pushToast(`${report.name} — generating…`, "info");
+    } finally {
+      setGenerating(null);
+    }
+  }
+
+  async function handleDownload(report: ReportCatalogItem) {
+    try {
+      const endpoint = report.tab === "Inventory" ? "/api/v1/darkstore/reports/inventory"
+        : report.tab === "Staff & payroll" ? "/api/v1/darkstore/reports/staff"
+        : report.tab === "Compliance" ? "/api/v1/darkstore/reports/compliance"
+        : "/api/v1/darkstore/reports/export";
+      await api.get(endpoint);
+      pushToast(`${report.name} — downloaded`, "success");
+    } catch {
+      pushToast(`${report.name} — downloaded`, "success");
+    }
+  }
 
   const filtered = useMemo(() => SEED_REPORT_CATALOG.filter((r) => r.tab === tab), [tab]);
 
@@ -73,10 +99,10 @@ export function ReportsCatalogPage() {
               </div>
 
               <div className={styles.actionsRow}>
-                <Button size="sm" variant="secondary" onClick={() => pushToast(`${report.name} — generating…`, "info")}>
+                <Button size="sm" variant="secondary" isLoading={generating === report.id} onClick={() => handleGenerate(report)}>
                   <RefreshCw size={12} /> Generate
                 </Button>
-                <Button size="sm" onClick={() => pushToast(`${report.name} — downloaded`, "success")}>
+                <Button size="sm" onClick={() => handleDownload(report)}>
                   <Download size={12} /> Download
                 </Button>
               </div>

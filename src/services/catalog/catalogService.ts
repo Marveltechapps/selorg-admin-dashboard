@@ -3,6 +3,7 @@ import type { CatalogProduct, AdminProductInput } from "@/types/catalog";
 export interface BulkUploadResult {
   created: number;
   updated: number;
+  skipped: number;
   errors: { row: number; sku: string; error: string }[];
 }
 

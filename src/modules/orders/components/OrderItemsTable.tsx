@@ -8,6 +8,9 @@ export function OrderItemsTable({ order }: { order: Order }) {
       <div className={styles.title}>Items &amp; scan verification</div>
       <div className={styles.scroll}>
         <table className={styles.table}>
+          <colgroup>
+            <col /><col /><col /><col /><col /><col />
+          </colgroup>
           <thead>
             <tr>
               <th>Product</th>
@@ -19,10 +22,12 @@ export function OrderItemsTable({ order }: { order: Order }) {
             </tr>
           </thead>
           <tbody>
-            {(order.items ?? []).map((it) => (
-              <tr key={it.sku}>
-                <td className={styles.name}>{it.name}</td>
-                <td className={styles.mono}>{it.sku}</td>
+            {(order.items ?? []).map((it, idx) => (
+              <tr key={it.sku || idx}>
+                <td className={styles.name} title={it.name}>{it.name}</td>
+                <td className={styles.mono} title={it.sku}>
+                  {it.sku ? `…${it.sku.slice(-8)}` : "—"}
+                </td>
                 <td className={styles.mono}>{it.qty}</td>
                 <td className={styles.mono}>{it.picked}</td>
                 <td className={styles.mono} data-missing={it.missing > 0}>

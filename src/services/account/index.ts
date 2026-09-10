@@ -2,6 +2,6 @@ import { mockNotificationPrefsService } from "@/services/account/notificationPre
 import { realNotificationPrefsService } from "@/services/account/notificationPrefsService.real";
 import type { NotificationPrefsService } from "@/services/account/notificationPrefsService";
 
-const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] !== "false";
+const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] === "true";
 
 export const notificationPrefsService: NotificationPrefsService = USE_MOCKS ? mockNotificationPrefsService : realNotificationPrefsService;

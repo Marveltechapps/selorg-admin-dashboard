@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SEED_AUDIT_EVENTS } from "@/services/monitoring/auditSeed";
+import { useAuditLog } from "@/modules/monitoring/hooks/useAuditLog";
 import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -14,10 +15,12 @@ const TABS = CONFIG?.tabs ?? [];
  * not edit"). No mutation, no service; static seed like the other stream layouts. */
 export function AuditLogPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All events");
+  const { data: apiEvents } = useAuditLog(tab);
+  const allEvents = apiEvents && apiEvents.length > 0 ? apiEvents : SEED_AUDIT_EVENTS;
 
   const filtered = useMemo(
-    () => (tab === "All events" ? SEED_AUDIT_EVENTS : SEED_AUDIT_EVENTS.filter((e) => e.tab === tab)),
-    [tab]
+    () => (tab === "All events" ? allEvents : allEvents.filter((e) => e.tab === tab)),
+    [tab, allEvents]
   );
 
   return (

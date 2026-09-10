@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SEED_SCHEDULED_CONTENT } from "@/services/cms/calendarSeed";
+import { useContentCalendar } from "@/modules/cms/hooks/useContentCalendar";
 import type { ScheduledContent } from "@/types/scheduledContent";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -35,7 +36,7 @@ function ladderIndexFor(statusLabel: string): number {
 
 const CAL_ACTIONS = ["Schedule publish", "Reschedule", "Resolve slot clash", "Unpublish"];
 
-function tabsFor(item: (typeof SEED_SCHEDULED_CONTENT)[number]): string[] {
+function tabsFor(item: ScheduledContent): string[] {
   const tabs = ["Next 14 days"];
   if (item.status.label === "Goes live") tabs.push("Going live");
   if (item.status.label === "Expires" || item.status.label === "Expires today") tabs.push("Expiring");
@@ -51,9 +52,12 @@ export function ContentCalendarPage() {
   const pushToast = useUiStore((s) => s.pushToast);
   const canEdit = can("cms-cal", "edit");
 
+  const { data: apiContent } = useContentCalendar();
+  const allContent = apiContent && apiContent.length > 0 ? apiContent : SEED_SCHEDULED_CONTENT;
+
   const filtered = useMemo(
-    () => SEED_SCHEDULED_CONTENT.filter((c) => tabsFor(c).includes(tab)),
-    [tab]
+    () => allContent.filter((c) => tabsFor(c).includes(tab)),
+    [tab, allContent]
   );
 
   const byDate = useMemo(() => {
@@ -66,12 +70,12 @@ export function ContentCalendarPage() {
     return groups;
   }, [filtered]);
 
-  const goingLive = SEED_SCHEDULED_CONTENT.filter((c) => c.status.label === "Goes live").length;
-  const expiring = SEED_SCHEDULED_CONTENT.filter((c) => c.status.label.startsWith("Expires")).length;
-  const conflicts = SEED_SCHEDULED_CONTENT.filter((c) => c.hasConflict).length;
-  const surfacesAffected = new Set(SEED_SCHEDULED_CONTENT.map((c) => c.surface)).size;
+  const goingLive = allContent.filter((c) => c.status.label === "Goes live").length;
+  const expiring = allContent.filter((c) => c.status.label.startsWith("Expires")).length;
+  const conflicts = allContent.filter((c) => c.hasConflict).length;
+  const surfacesAffected = new Set(allContent.map((c) => c.surface)).size;
 
-  const selected = SEED_SCHEDULED_CONTENT.find((c) => c.id === selectedId);
+  const selected = allContent.find((c) => c.id === selectedId);
 
   if (selected) {
     const primary = selected.hasConflict ? "Resolve slot clash" : "Schedule publish";
@@ -233,7 +237,7 @@ export function ContentCalendarPage() {
       <KpiStrip
         moduleId="cms-cal"
         kpis={[
-          { value: String(SEED_SCHEDULED_CONTENT.length), label: "Scheduled" },
+          { value: String(allContent.length), label: "Scheduled" },
           { value: String(goingLive), label: "Going live" },
           { value: String(expiring), label: "Expiring", color: expiring ? "var(--red-tx)" : undefined },
           { value: "4", label: "Next 7 days" },

@@ -6,6 +6,7 @@ import {
   RIDER_EARNINGS_ROWS,
   RIDER_INCIDENT_ROWS,
 } from "@/services/riders/seed";
+import { useRidersLive, useRidersDirectory, useRidersStats } from "@/modules/riders/hooks/useRidersData";
 import { RiderFleetMap } from "@/modules/riders/components/RiderFleetMap";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -51,9 +52,18 @@ function SimpleTable({ cols, rows }: { cols: string[]; rows: (string | BadgeType
 
 export function RidersLivePage() {
   const [tab, setTab] = useState(TABS[0] as string);
-  const [selectedId, setSelectedId] = useState(SEED_LIVE_RIDERS[0]?.id);
   const pushToast = useUiStore((s) => s.pushToast);
-  const selected = SEED_LIVE_RIDERS.find((r) => r.id === selectedId);
+
+  const { data: liveData } = useRidersLive();
+  const { data: dirData } = useRidersDirectory();
+  const { data: stats } = useRidersStats();
+
+  // Use real API data; fall back to seed when the DB is empty
+  const liveRiders = liveData && liveData.length > 0 ? liveData : SEED_LIVE_RIDERS;
+  const directory = dirData && dirData.length > 0 ? dirData : SEED_RIDER_DIRECTORY;
+
+  const [selectedId, setSelectedId] = useState<string | undefined>(liveRiders[0]?.id);
+  const selected = liveRiders.find((r) => r.id === selectedId) ?? liveRiders[0];
 
   return (
     <div className={styles.wrap}>
@@ -61,12 +71,12 @@ export function RidersLivePage() {
         <KpiStrip
           moduleId="riders"
           kpis={[
-            { value: "48", label: "Riders online" },
-            { value: "31", label: "On delivery" },
-            { value: "17", label: "Available" },
-            { value: "6", label: "Delayed", color: "var(--red-tx)" },
-            { value: "4", label: "Unassigned orders", color: "var(--amber-tx)" },
-            { value: "96.1%", label: "On-time" },
+            { value: stats ? String(stats.online) : "—", label: "Riders online" },
+            { value: stats ? String(stats.onDelivery) : "—", label: "On delivery" },
+            { value: stats ? String(stats.available) : "—", label: "Available" },
+            { value: stats ? String(stats.delayed) : "—", label: "Delayed", color: "var(--red-tx)" },
+            { value: stats ? String(stats.unassignedOrders) : "—", label: "Unassigned orders", color: "var(--amber-tx)" },
+            { value: stats?.onTimePercent ?? "—", label: "On-time" },
           ]}
         />
       </Card>
@@ -82,7 +92,7 @@ export function RidersLivePage() {
       {tab === "Live deliveries" ? (
         <div className={styles.board}>
           <div className={styles.mapCol}>
-            <RiderFleetMap riders={SEED_LIVE_RIDERS} selectedId={selectedId} onSelect={setSelectedId} />
+            <RiderFleetMap riders={liveRiders} selectedId={selectedId} onSelect={setSelectedId} />
             {selected ? (
               <Card className={styles.detailCard}>
                 <div className={styles.detailName}>{selected.name}</div>
@@ -131,7 +141,7 @@ export function RidersLivePage() {
           <Card className={styles.queueCard}>
             <div className={styles.queueTitle}>Delivery queue</div>
             <div className={styles.queueList}>
-              {SEED_LIVE_RIDERS.map((r) => (
+              {liveRiders.map((r) => (
                 <button
                   key={r.id}
                   type="button"
@@ -155,7 +165,7 @@ export function RidersLivePage() {
         <Card>
           <SimpleTable
             cols={["Rider", "Hub", "Phone", "Zone", "KYC", "Vehicle", "Rating", "Status"]}
-            rows={SEED_RIDER_DIRECTORY.map((r) => [r.name, r.hub, r.phone, r.zone, r.kyc, r.vehicle, r.rating, r.status])}
+            rows={directory.map((r) => [r.name, r.hub, r.phone, r.zone, r.kyc, r.vehicle, r.rating, r.status])}
           />
         </Card>
       ) : tab === "Performance" ? (

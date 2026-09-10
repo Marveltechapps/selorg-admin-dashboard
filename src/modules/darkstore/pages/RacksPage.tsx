@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SEED_RACKS, SEED_RACK_STORE_SUMMARIES } from "@/services/darkstore/racksSeed";
+import { useRacks, useRackStoreSummaries } from "@/modules/darkstore/hooks/useRacks";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -52,11 +53,17 @@ export function RacksPage() {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
+  const { data: apiRacks } = useRacks();
+  const { data: apiStoreSummaries } = useRackStoreSummaries();
+
+  const racks = apiRacks && apiRacks.length > 0 ? apiRacks : SEED_RACKS;
+  const storeSummaries = apiStoreSummaries && apiStoreSummaries.length > 0 ? apiStoreSummaries : SEED_RACK_STORE_SUMMARIES;
+
   const nearCapacity = useMemo(
-    () => SEED_RACKS.filter((r) => r.capacity > 0 && r.occupied / r.capacity >= NEAR_CAPACITY_THRESHOLD),
-    []
+    () => racks.filter((r) => r.capacity > 0 && r.occupied / r.capacity >= NEAR_CAPACITY_THRESHOLD),
+    [racks]
   );
-  const inactive = useMemo(() => SEED_RACKS.filter((r) => r.status.label === "Inactive"), []);
+  const inactive = useMemo(() => racks.filter((r) => r.status.label === "Inactive"), [racks]);
 
   return (
     <div className={styles.wrap}>
@@ -81,7 +88,7 @@ export function RacksPage() {
 
       {tab === "By store" ? (
         <div className={styles.storeGrid}>
-          {SEED_RACK_STORE_SUMMARIES.map((s) => (
+          {storeSummaries.map((s) => (
             <Card key={s.store} className={styles.storeCard}>
               <div className={styles.cardTop}>
                 <span className={styles.storeName}>{s.store}</span>
@@ -129,7 +136,7 @@ export function RacksPage() {
         )
       ) : (
         <div className={styles.rackGrid}>
-          {SEED_RACKS.map((r) => (
+          {racks.map((r) => (
             <RackCard key={r.id} rack={r} />
           ))}
         </div>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SEED_DARK_STORES } from "@/services/darkstore/storesSeed";
+import { useStores } from "@/modules/darkstore/hooks/useStores";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -13,16 +14,18 @@ const TABS = CONFIG?.tabs ?? [];
 
 export function StoresPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All stores");
-  const [selectedId, setSelectedId] = useState(SEED_DARK_STORES[0]?.id);
+  const { data: apiStores } = useStores();
+  const allStores = apiStores && apiStores.length > 0 ? apiStores : SEED_DARK_STORES;
+  const [selectedId, setSelectedId] = useState<string | undefined>(allStores[0]?.id);
 
   const stores = useMemo(() => {
-    if (tab === "At risk") return SEED_DARK_STORES.filter((s) => s.status.label === "At risk");
-    if (tab === "Low stock") return SEED_DARK_STORES.filter((s) => s.inventory.label === "Low stock");
-    return SEED_DARK_STORES;
-  }, [tab]);
+    if (tab === "At risk") return allStores.filter((s) => s.status.label === "At risk");
+    if (tab === "Low stock") return allStores.filter((s) => s.inventory.label === "Low stock");
+    return allStores;
+  }, [tab, allStores]);
 
   const selected: DarkStoreCard | undefined =
-    stores.find((s) => s.id === selectedId) ?? stores[0] ?? SEED_DARK_STORES.find((s) => s.id === selectedId);
+    stores.find((s) => s.id === selectedId) ?? stores[0] ?? allStores.find((s) => s.id === selectedId);
 
   return (
     <div className={styles.wrap}>

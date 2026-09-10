@@ -8,7 +8,7 @@ import { mockMediaService } from "@/services/cms/mediaService.mock";
 import { realMediaService } from "@/services/cms/mediaService.real";
 import type { MediaService } from "@/services/cms/mediaService";
 
-const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] !== "false";
+const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] === "true";
 
 export const contentService: ContentService = USE_MOCKS ? mockContentService : realContentService;
 export const homeSectionService: HomeSectionService = USE_MOCKS ? mockHomeSectionService : realHomeSectionService;

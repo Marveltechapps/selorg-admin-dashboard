@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { useCustomers, useCreditWallet, useSetCustomerStatus, useCreateCustomer } from "@/modules/commerce/hooks/useCustomers";
 import { CustomerFormModal } from "@/modules/commerce/components/CustomerFormModal";
@@ -14,7 +14,7 @@ import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import type { WorkspaceCell } from "@/types/common";
+import type { WorkspaceCell, KpiStat } from "@/types/common";
 import type { Customer } from "@/types/commerce";
 import styles from "./CustomersPage.module.css";
 
@@ -30,6 +30,24 @@ const ACTIVITY_BY_STATUS: Record<string, { title: string; meta: string }[]> = {
 
 const CONFIG = COMMERCE_CONFIGS.customers;
 const TABS = CONFIG?.tabs ?? [];
+
+function deriveKpis(customers: Customer[]): KpiStat[] {
+  const total = customers.length;
+  const active = customers.filter((c) => c.status.label === "Active").length;
+  const withTickets = customers.filter((c) => c.tickets !== "0").length;
+  const walletFloat = customers.reduce((sum, c) => sum + c.walletBalance, 0);
+  const walletStr = walletFloat >= 100000
+    ? `₹${(walletFloat / 100000).toFixed(1)}L`
+    : walletFloat >= 1000
+    ? `₹${(walletFloat / 1000).toFixed(1)}K`
+    : `₹${walletFloat}`;
+  return [
+    { label: "Total customers", value: total.toLocaleString("en-IN") },
+    { label: "Active", value: active.toLocaleString("en-IN") },
+    { label: "Wallet float", value: walletStr },
+    { label: "Open tickets", value: withTickets.toLocaleString("en-IN"), color: withTickets > 0 ? "var(--amber-tx)" : undefined },
+  ];
+}
 
 function renderCell(cell: WorkspaceCell) {
   if (typeof cell === "string") return cell;
@@ -85,6 +103,8 @@ export function CustomersPage() {
   const [showCreditForm, setShowCreditForm] = useState(false);
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
 
+  const kpis = useMemo(() => (customers ? deriveKpis(customers) : []), [customers]);
+
   if (isLoading) return <CardSkeleton />;
   if (isError || !customers) return <ErrorState message="Couldn't load customers." onRetry={() => refetch()} />;
 
@@ -126,7 +146,7 @@ export function CustomersPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="customers" />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="customers" /> : null}
+      <KpiStrip kpis={kpis} moduleId="customers" />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (

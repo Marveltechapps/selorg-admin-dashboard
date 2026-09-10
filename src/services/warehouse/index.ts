@@ -8,7 +8,7 @@ import { mockTransferService } from "@/services/warehouse/transferService.mock";
 import { realTransferService } from "@/services/warehouse/transferService.real";
 import type { TransferService } from "@/services/warehouse/transferService";
 
-const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] !== "false";
+const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] === "true";
 
 export const grnService: GrnService = USE_MOCKS ? mockGrnService : realGrnService;
 export const putawayService: PutawayService = USE_MOCKS ? mockPutawayService : realPutawayService;

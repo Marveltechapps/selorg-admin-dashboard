@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { usePickingOrders, useReassignPicker } from "@/modules/darkstore/hooks/usePicking";
 import { SEED_PICKER_PERFORMANCE, PICKER_ROSTER } from "@/services/darkstore/pickingSeed";
-import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -11,10 +10,10 @@ import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { PickingOrder } from "@/types/darkstore";
+import type { KpiStat } from "@/types/common";
 import styles from "./PickingQueuePage.module.css";
 
-const CONFIG = DARKSTORE_CONFIGS.picking;
-const TABS = CONFIG?.tabs ?? [];
+const TABS = ["Picking queue", "Packing", "Picker performance", "Exceptions"];
 
 function progressColor(pct: number): string {
   if (pct === 100) return "var(--brand)";
@@ -87,6 +86,18 @@ export function PickingQueuePage() {
   const [tab, setTab] = useState(TABS[0] ?? "Picking queue");
   const [reassigningId, setReassigningId] = useState<string | undefined>(undefined);
 
+  const kpis = useMemo((): KpiStat[] => {
+    const all = orders ?? [];
+    const pendingPicking = all.filter((o) => o.tab === "Picking queue").length;
+    const pendingPacking = all.filter((o) => o.tab === "Packing").length;
+    const ready = all.filter((o) => o.status.label === "Ready").length;
+    return [
+      { label: "Pending picking", value: String(pendingPicking) },
+      { label: "Pending packing", value: String(pendingPacking) },
+      { label: "Ready", value: String(ready) },
+    ];
+  }, [orders]);
+
   if (isLoading) return <CardSkeleton />;
   if (isError || !orders) return <ErrorState message="Couldn't load the picking queue." onRetry={() => refetch()} />;
 
@@ -112,7 +123,7 @@ export function PickingQueuePage() {
 
   return (
     <div className={styles.wrap}>
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="picking" /> : null}
+      <KpiStrip kpis={kpis} moduleId="picking" />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (

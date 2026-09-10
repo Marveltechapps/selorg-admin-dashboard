@@ -7,7 +7,7 @@ const ORDERS_KEY = ["orders"];
 const LOG_KEY = (id: string) => ["orders", id, "log"];
 
 export function useOrders() {
-  return useQuery({ queryKey: ORDERS_KEY, queryFn: () => orderService.list() });
+  return useQuery({ queryKey: ORDERS_KEY, queryFn: () => orderService.list(), refetchInterval: 15_000 });
 }
 
 export function useOrderLog(orderId: string | undefined) {

@@ -1,0 +1,83 @@
+import { api } from "@/lib/apiClient";
+import type { LiveRider, RiderDirectoryEntry } from "@/types/rider";
+import type { Tone } from "@/types/common";
+import type { RidersService, RiderStats } from "./ridersService";
+
+function tone(status?: string): Tone {
+  const s = (status ?? "").toLowerCase();
+  if (s.includes("deliver") || s.includes("online") || s.includes("active")) return "blue";
+  if (s.includes("delay") || s.includes("suspend") || s.includes("inactive") || s.includes("offline")) return "red";
+  if (s.includes("complet") || s.includes("approved")) return "green";
+  if (s.includes("break") || s.includes("pending") || s.includes("review") || s.includes("available")) return "amber";
+  return "grey";
+}
+
+function badge(label: string) {
+  return { label, tone: tone(label) };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function extract<T>(res: unknown): T[] {
+  if (Array.isArray(res)) return res as T[];
+  const r = res as Record<string, unknown>;
+  return ((r["data"] ?? r["list"] ?? r["riders"] ?? []) as T[]);
+}
+
+export const realRidersService: RidersService = {
+  async listLive(): Promise<LiveRider[]> {
+    try {
+      const res = await api.get<unknown>("/api/v1/rider/dispatch/map/riders");
+      return extract<Record<string, unknown>>(res).map((r, i) => ({
+        id: String(r["_id"] ?? r["id"] ?? i),
+        name: String(r["name"] ?? r["fullName"] ?? "Rider"),
+        hub: String(r["hub"] ?? r["darkStore"] ?? r["assignedStore"] ?? "—"),
+        currentOrder: String(r["currentOrder"] ?? r["activeOrder"] ?? "—"),
+        zone: String(r["zone"] ?? "—"),
+        eta: String(r["eta"] ?? "—"),
+        vehicle: String(r["vehicle"] ?? r["vehicleType"] ?? "—"),
+        rating: String(r["rating"] ?? "—"),
+        status: badge(String(r["status"] ?? "Online")),
+        x: Number(r["x"] ?? r["lng"] ?? 50),
+        y: Number(r["y"] ?? r["lat"] ?? 50),
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async listDirectory(): Promise<RiderDirectoryEntry[]> {
+    try {
+      const res = await api.get<unknown>("/api/v1/admin/riders");
+      return extract<Record<string, unknown>>(res).map((r) => ({
+        name: String(r["name"] ?? r["fullName"] ?? "Rider"),
+        hub: String(r["hub"] ?? r["darkStore"] ?? r["assignedStore"] ?? "—"),
+        phone: String(r["phone"] ?? r["mobile"] ?? "—"),
+        zone: String(r["zone"] ?? "—"),
+        kyc: r["kycStatus"] === "verified" ? "KYC verified" : String(r["kycStatus"] ?? "—"),
+        vehicle: String(r["vehicle"] ?? r["vehicleType"] ?? "—"),
+        rating: String(r["rating"] ?? "—"),
+        status: badge(String(r["status"] ?? r["onboardingStatus"] ?? "—")),
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async getStats(): Promise<RiderStats> {
+    try {
+      const res = await api.get<Record<string, unknown>>("/api/v1/rider/fleet/summary");
+      const d = (res as Record<string, unknown>)["data"] ?? res;
+      const r = d as Record<string, unknown>;
+      return {
+        online: Number(r["online"] ?? r["onlineRiders"] ?? 0),
+        onDelivery: Number(r["onDelivery"] ?? r["activeDeliveries"] ?? 0),
+        available: Number(r["available"] ?? r["availableRiders"] ?? 0),
+        delayed: Number(r["delayed"] ?? r["delayedDeliveries"] ?? 0),
+        unassignedOrders: Number(r["unassignedOrders"] ?? 0),
+        onTimePercent: String(r["onTimePercent"] ?? r["onTimeRate"] ?? "—"),
+      };
+    } catch {
+      return { online: 0, onDelivery: 0, available: 0, delayed: 0, unassignedOrders: 0, onTimePercent: "—" };
+    }
+  },
+};

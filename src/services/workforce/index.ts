@@ -14,7 +14,7 @@ import { mockRosterService } from "@/services/workforce/rosterService.mock";
 import { realRosterService } from "@/services/workforce/rosterService.real";
 import type { RosterService } from "@/services/workforce/rosterService";
 
-const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] !== "false";
+const USE_MOCKS = import.meta.env["VITE_USE_MOCKS"] === "true";
 
 export const directoryService: DirectoryService = USE_MOCKS ? mockDirectoryService : realDirectoryService;
 export const earningsService: EarningsService = USE_MOCKS ? mockEarningsService : realEarningsService;

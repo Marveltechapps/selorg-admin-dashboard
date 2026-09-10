@@ -9,19 +9,25 @@ export function LiveAlerts({ alerts }: { alerts: DashboardAlert[] }) {
   return (
     <Card className={styles.card}>
       <div className={styles.title}>Live alerts</div>
-      <div className={styles.sub}>Needs action now</div>
-      <div className={styles.list}>
-        {alerts.map((a) => (
-          <button key={a.id} type="button" className={styles.row} onClick={() => navigate(a.linkTo)}>
-            <span className={styles.dot} style={{ background: a.color }} />
-            <span className={styles.body}>
-              <span className={styles.rowTitle}>{a.title}</span>
-              <span className={styles.detail}>{a.detail}</span>
-            </span>
-            <span className={styles.ago}>{a.ago}</span>
-          </button>
-        ))}
-      </div>
+      {alerts.length > 0 ? (
+        <>
+          <div className={styles.sub}>Needs action now</div>
+          <div className={styles.list}>
+            {alerts.map((a) => (
+              <button key={a.id} type="button" className={styles.row} onClick={() => navigate(a.linkTo)}>
+                <span className={styles.dot} style={{ background: a.color }} />
+                <span className={styles.body}>
+                  <span className={styles.rowTitle}>{a.title}</span>
+                  <span className={styles.detail}>{a.detail}</span>
+                </span>
+                <span className={styles.ago}>{a.ago}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className={styles.sub}>No active alerts</div>
+      )}
     </Card>
   );
 }

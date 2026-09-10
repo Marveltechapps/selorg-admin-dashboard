@@ -82,20 +82,23 @@ export function OrderActionsPanel({
 
       <div className={styles.liveActivityTitle}>Live activity</div>
       <div className={styles.liveActivityList}>
-        {ORDER_STAGES.slice(0, order.stage + 1)
-          .map((stage, i) => ({ stage, time: timeForStage(order.date, i), actor: actorForStage(stage, order) }))
-          .reverse()
-          .map((entry) => (
-            <div key={entry.stage} className={styles.liveActivityRow}>
-              <span className={styles.liveActivityDot} />
-              <div>
-                <div className={styles.liveActivityStage}>{entry.stage}</div>
-                <div className={styles.liveActivityMeta}>
-                  {entry.time} · {entry.actor}
+        {(() => {
+          const safeStage = Number.isFinite(order.stage) ? Math.max(0, Math.min(order.stage, ORDER_STAGES.length - 1)) : 0;
+          return ORDER_STAGES.slice(0, safeStage + 1)
+            .map((stageName, i) => ({ stageName, time: timeForStage(order.date, i), actor: actorForStage(stageName, order) }))
+            .reverse()
+            .map((entry) => (
+              <div key={entry.stageName} className={styles.liveActivityRow}>
+                <span className={styles.liveActivityDot} />
+                <div>
+                  <div className={styles.liveActivityStage}>{entry.stageName}</div>
+                  <div className={styles.liveActivityMeta}>
+                    {entry.time} · {entry.actor}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ));
+        })()}
       </div>
     </Card>
   );

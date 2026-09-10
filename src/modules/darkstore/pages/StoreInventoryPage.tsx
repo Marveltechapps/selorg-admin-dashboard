@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SEED_DS_INVENTORY } from "@/services/darkstore/storeInventorySeed";
+import { useStoreInventory } from "@/modules/darkstore/hooks/useStoreInventory";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -33,14 +34,22 @@ function AvailabilityBar({ available, reserved }: { available: string; reserved:
 
 export function StoreInventoryPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All stores");
-  const rows = useMemo(() => SEED_DS_INVENTORY.filter((r) => r.tab === tab), [tab]);
+  const { data: apiInventory } = useStoreInventory();
+  const allInventory = apiInventory && apiInventory.length > 0 ? apiInventory : SEED_DS_INVENTORY;
+  // Build dynamic tabs from API data stores, fall back to config tabs
+  const dynamicTabs = useMemo(() => {
+    if (!apiInventory || apiInventory.length === 0) return TABS;
+    const stores = [...new Set(apiInventory.map((r) => r.tab))];
+    return stores.length > 0 ? stores : TABS;
+  }, [apiInventory]);
+  const rows = useMemo(() => allInventory.filter((r) => r.tab === tab || dynamicTabs[0] === tab), [tab, allInventory, dynamicTabs]);
 
   return (
     <div className={styles.wrap}>
       {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="store-inv" /> : null}
 
       <div className={styles.tabs}>
-        {TABS.map((t) => (
+        {dynamicTabs.map((t) => (
           <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
             {t}
           </button>

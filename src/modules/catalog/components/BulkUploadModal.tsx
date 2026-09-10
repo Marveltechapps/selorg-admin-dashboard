@@ -1,9 +1,13 @@
 import { useRef, useState } from "react";
-import { Upload, FileSpreadsheet, AlertCircle, CheckCircle } from "lucide-react";
+import { Upload, FileSpreadsheet, AlertCircle, CheckCircle, Download, Loader } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import type { BulkUploadResult } from "@/services/catalog/catalogService";
+import { getToken } from "@/lib/apiClient";
 import styles from "./BulkUploadModal.module.css";
+
+const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
+const TEMPLATE_URL = `${API_BASE}/api/v1/admin/products/bulk-upload/template`;
 
 interface Props {
   open: boolean;
@@ -17,6 +21,32 @@ export function BulkUploadModal({ open, onOpenChange, onUpload, isLoading, resul
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  async function handleDownloadTemplate() {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const token = getToken();
+      const res = await fetch(TEMPLATE_URL, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`Server returned ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "selorg_product_upload_template.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      alert("Could not download template. Make sure you are logged in and the server is running.");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -39,20 +69,22 @@ export function BulkUploadModal({ open, onOpenChange, onUpload, isLoading, resul
     if (selectedFile) onUpload(selectedFile);
   }
 
+  function handleClose() {
+    if (!isLoading) {
+      setSelectedFile(null);
+      onOpenChange(false);
+    }
+  }
+
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => {
-        if (!isLoading) {
-          setSelectedFile(null);
-          onOpenChange(o);
-        }
-      }}
+      onOpenChange={(o) => { if (!o) handleClose(); }}
       title="Bulk upload products"
-      description="Upload an Excel (.xlsx / .xls) or CSV file. Maximum 2,000 rows per upload."
+      description="Upload the SKU Master sheet from the Selorg mastersheet (.xlsx). Up to 2,000 products per upload."
       footer={
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)} disabled={isLoading}>
+          <Button size="sm" variant="secondary" onClick={handleClose} disabled={isLoading}>
             {result ? "Close" : "Cancel"}
           </Button>
           {!result && (
@@ -67,12 +99,19 @@ export function BulkUploadModal({ open, onOpenChange, onUpload, isLoading, resul
         <div className={styles.result}>
           <div className={styles.resultRow}>
             <CheckCircle size={16} color="var(--green-tx)" />
-            <span>{result.created} products created</span>
+            <span><strong>{result.created}</strong> products created</span>
           </div>
           <div className={styles.resultRow}>
             <CheckCircle size={16} color="var(--green-tx)" />
-            <span>{result.updated} products updated</span>
+            <span><strong>{result.updated}</strong> products updated</span>
           </div>
+          {result.skipped > 0 && (
+            <div className={styles.resultRow}>
+              <span style={{ color: "var(--tx-muted)", fontSize: "0.85rem" }}>
+                {result.skipped} header / metadata rows skipped automatically
+              </span>
+            </div>
+          )}
           {result.errors.length > 0 && (
             <div className={styles.errors}>
               <div className={styles.errorsTitle}>
@@ -94,39 +133,57 @@ export function BulkUploadModal({ open, onOpenChange, onUpload, isLoading, resul
         </div>
       ) : (
         <>
-          <div
-            className={styles.dropZone}
-            data-over={dragOver}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
-            onClick={() => inputRef.current?.click()}
-          >
-            {selectedFile ? (
-              <>
-                <FileSpreadsheet size={32} />
-                <div className={styles.fileName}>{selectedFile.name}</div>
-                <div className={styles.fileSize}>({(selectedFile.size / 1024).toFixed(1)} KB)</div>
-              </>
-            ) : (
-              <>
-                <Upload size={32} />
-                <div className={styles.dropText}>Drop file here or click to browse</div>
-                <div className={styles.dropHint}>.xlsx, .xls, .csv — max 10 MB</div>
-              </>
-            )}
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              style={{ display: "none" }}
-              onChange={(e) => handleFiles(e.target.files)}
-            />
+          {/* Step 1 — download template */}
+          <div className={styles.stepSection}>
+            <div className={styles.stepLabel}>Step 1 — Download the template</div>
+            <button
+              type="button"
+              className={styles.downloadBtn}
+              onClick={handleDownloadTemplate}
+              disabled={downloading}
+            >
+              {downloading ? <Loader size={15} className={styles.spin} /> : <Download size={15} />}
+              {downloading ? "Downloading…" : "Download sample sheet (.xlsx)"}
+            </button>
+            <div className={styles.stepHint}>
+              Fill in the <strong>SKU Master</strong> sheet. Rows 2–4 (validation hints) are kept as-is — the system skips them automatically.
+            </div>
           </div>
-          <div className={styles.columns}>
-            <div className={styles.columnsTitle}>Expected columns (case-insensitive)</div>
-            <code className={styles.columnList}>sku, name, brand, price, mrp, baseCost, stock, uom, hsnCode, taxPercent, gstRate, status, categoryId, subcategoryId</code>
+
+          {/* Step 2 — upload filled sheet */}
+          <div className={styles.stepSection}>
+            <div className={styles.stepLabel}>Step 2 — Upload filled sheet</div>
+            <div
+              className={styles.dropZone}
+              data-over={dragOver}
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+              onClick={() => inputRef.current?.click()}
+            >
+              {selectedFile ? (
+                <>
+                  <FileSpreadsheet size={32} />
+                  <div className={styles.fileName}>{selectedFile.name}</div>
+                  <div className={styles.fileSize}>({(selectedFile.size / 1024).toFixed(1)} KB) — click to change</div>
+                </>
+              ) : (
+                <>
+                  <Upload size={32} />
+                  <div className={styles.dropText}>Drop file here or click to browse</div>
+                  <div className={styles.dropHint}>.xlsx, .xls, .csv — max 10 MB</div>
+                </>
+              )}
+              <input
+                ref={inputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                style={{ display: "none" }}
+                onChange={(e) => handleFiles(e.target.files)}
+              />
+            </div>
           </div>
+
         </>
       )}
     </Dialog>
