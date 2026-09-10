@@ -8,6 +8,8 @@ import {
 } from "@/services/riders/seed";
 import { useRidersLive, useRidersDirectory, useRidersStats } from "@/modules/riders/hooks/useRidersData";
 import { RiderFleetMap } from "@/modules/riders/components/RiderFleetMap";
+import { LiveGpsMap } from "@/modules/riders/components/LiveGpsMap";
+import { useLiveRiderPositions } from "@/modules/riders/hooks/useLiveRiderPositions";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -15,7 +17,7 @@ import { useUiStore } from "@/store/uiStore";
 import type { Badge as BadgeType } from "@/types/common";
 import styles from "./RidersLivePage.module.css";
 
-const TABS = ["Live deliveries", "Rider directory", "Performance", "Earnings", "Incidents"];
+const TABS = ["Live deliveries", "Live GPS", "Rider directory", "Performance", "Earnings", "Incidents"];
 
 const RIDER_ACTIONS = ["Assign order", "Reassign order", "Call rider", "Mark on break", "Approve settlement", "Raise incident"];
 
@@ -57,6 +59,7 @@ export function RidersLivePage() {
   const { data: liveData } = useRidersLive();
   const { data: dirData } = useRidersDirectory();
   const { data: stats } = useRidersStats();
+  const gpsPositions = useLiveRiderPositions();
 
   // Use real API data; fall back to seed when the DB is empty
   const liveRiders = liveData && liveData.length > 0 ? liveData : SEED_LIVE_RIDERS;
@@ -161,6 +164,15 @@ export function RidersLivePage() {
             </div>
           </Card>
         </div>
+      ) : tab === "Live GPS" ? (
+        <Card>
+          <div style={{ marginBottom: 8, fontSize: 13, color: "#6b7280" }}>
+            {gpsPositions.length === 0
+              ? "No riders currently transmitting GPS. Riders push positions every 15–30s while on shift."
+              : `${gpsPositions.length} rider${gpsPositions.length === 1 ? "" : "s"} live`}
+          </div>
+          <LiveGpsMap positions={gpsPositions} onSelect={(id) => pushToast(`Rider ${id}`, "info")} />
+        </Card>
       ) : tab === "Rider directory" ? (
         <Card>
           <SimpleTable
