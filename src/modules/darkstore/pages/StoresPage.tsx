@@ -1,11 +1,18 @@
 import { useMemo, useState } from "react";
 import { SEED_DARK_STORES } from "@/services/darkstore/storesSeed";
-import { useStores } from "@/modules/darkstore/hooks/useStores";
+import {
+  useStores,
+  useStoreRecords,
+  useDeleteStore,
+  type DarkStoreRecord,
+} from "@/modules/darkstore/hooks/useStores";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { StoreEditorDialog } from "@/modules/darkstore/components/StoreEditorDialog";
 import type { DarkStoreCard } from "@/types/darkstore";
 import styles from "./StoresPage.module.css";
 
@@ -15,6 +22,11 @@ const TABS = CONFIG?.tabs ?? [];
 export function StoresPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All stores");
   const { data: apiStores } = useStores();
+  const { data: records = [] } = useStoreRecords();
+  const deleteMut = useDeleteStore();
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState<DarkStoreRecord | null>(null);
+
   const allStores = apiStores && apiStores.length > 0 ? apiStores : SEED_DARK_STORES;
   const [selectedId, setSelectedId] = useState<string | undefined>(allStores[0]?.id);
 
@@ -26,17 +38,44 @@ export function StoresPage() {
 
   const selected: DarkStoreCard | undefined =
     stores.find((s) => s.id === selectedId) ?? stores[0] ?? allStores.find((s) => s.id === selectedId);
+  const selectedRecord = records.find((r) => r._id === selected?.id) || null;
+
+  function openCreate() {
+    setEditing(null);
+    setEditorOpen(true);
+  }
+
+  function openEdit(id: string) {
+    const rec = records.find((r) => r._id === id);
+    if (!rec) return;
+    setEditing(rec);
+    setEditorOpen(true);
+  }
+
+  async function handleDelete(id: string, name: string) {
+    if (!window.confirm(`Delete dark store "${name}"? This cannot be undone.`)) return;
+    try {
+      await deleteMut.mutateAsync(id);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Delete failed");
+    }
+  }
 
   return (
     <div className={styles.wrap}>
       {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="stores" /> : null}
 
-      <div className={styles.tabs}>
-        {TABS.map((t) => (
-          <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
-            {t}
-          </button>
-        ))}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <div className={styles.tabs}>
+          {TABS.map((t) => (
+            <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+        <Button variant="primary" onClick={openCreate}>
+          + Create dark store
+        </Button>
       </div>
 
       {stores.length === 0 ? (
@@ -90,7 +129,24 @@ export function StoresPage() {
         <Card className={styles.detailStrip}>
           <div className={styles.detailHeader}>
             <div className={styles.detailTitle}>{selected.store}</div>
-            <Badge label={selected.status.label} tone={selected.status.tone} />
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <Badge label={selected.status.label} tone={selected.status.tone} />
+              {selectedRecord ? (
+                <>
+                  <Button size="sm" variant="secondary" onClick={() => openEdit(selectedRecord._id)}>
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => handleDelete(selectedRecord._id, selectedRecord.name)}
+                    disabled={deleteMut.isPending}
+                  >
+                    Delete
+                  </Button>
+                </>
+              ) : null}
+            </div>
           </div>
           <div className={styles.detailFields}>
             <div className={styles.field}>
@@ -101,6 +157,21 @@ export function StoresPage() {
               <span className={styles.fieldLabel}>Hours</span>
               <span className={styles.fieldValue}>{selected.hours}</span>
             </div>
+            {selectedRecord ? (
+              <>
+                <div className={styles.field}>
+                  <span className={styles.fieldLabel}>Service radius</span>
+                  <span className={styles.fieldValue}>{selectedRecord.serviceRadius} km</span>
+                </div>
+                <div className={styles.field}>
+                  <span className={styles.fieldLabel}>Location</span>
+                  <span className={styles.fieldValue}>
+                    {selectedRecord.location.coordinates[1].toFixed(4)},{" "}
+                    {selectedRecord.location.coordinates[0].toFixed(4)}
+                  </span>
+                </div>
+              </>
+            ) : null}
             <div className={styles.field}>
               <span className={styles.fieldLabel}>Capacity</span>
               <span className={styles.fieldValue}>{selected.capacityPct}%</span>
@@ -122,6 +193,8 @@ export function StoresPage() {
           </div>
         </Card>
       ) : null}
+
+      <StoreEditorDialog open={editorOpen} onOpenChange={setEditorOpen} existing={editing} />
     </div>
   );
 }

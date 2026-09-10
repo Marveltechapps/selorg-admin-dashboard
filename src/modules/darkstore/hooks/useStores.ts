@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
 import type { DarkStoreCard } from "@/types/darkstore";
 import type { Tone } from "@/types/common";
@@ -24,32 +24,106 @@ function extract(res: unknown): unknown[] {
   return (r["data"] ?? r["list"] ?? r["stores"] ?? []) as unknown[];
 }
 
+/** Raw DarkStore record from the backend `dark_stores` collection. */
+export interface DarkStoreRecord {
+  _id: string;
+  name: string;
+  code: string;
+  location: { type: "Point"; coordinates: [number, number] }; // [lng, lat]
+  address: { line1: string; line2: string; city: string; state: string; pincode: string };
+  serviceRadius: number;
+  isActive: boolean;
+  operatingHours: { open: string; close: string };
+  avgPickPackTime: number;
+  contactPhone: string;
+}
+
+export interface DarkStoreInput {
+  name: string;
+  code: string;
+  location: { type: "Point"; coordinates: [number, number] };
+  address: DarkStoreRecord["address"];
+  serviceRadius: number;
+  isActive: boolean;
+  operatingHours: { open: string; close: string };
+  avgPickPackTime: number;
+  contactPhone: string;
+}
+
+const QUERY_KEY = ["darkstore-stores"] as const;
+
+function toCard(s: DarkStoreRecord): DarkStoreCard {
+  return {
+    id: s._id,
+    store: s.name || s.code || "Store",
+    manager: "—",
+    hours: `${s.operatingHours?.open ?? "—"} – ${s.operatingHours?.close ?? "—"}`,
+    capacityPct: 0,
+    activeOrders: "0",
+    pickers: "0",
+    inventory: { label: "OK", tone: inventoryTone("ok") },
+    status: { label: s.isActive ? "Active" : "Inactive", tone: statusTone(s.isActive ? "active" : "inactive") },
+  };
+}
+
 export function useStores() {
   return useQuery({
-    queryKey: ["darkstore-stores"],
+    queryKey: QUERY_KEY,
     queryFn: async (): Promise<DarkStoreCard[]> => {
       try {
-        const res = await api.get<unknown>("/api/v1/customer/admin/merch/stores");
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return extract(res).map((s: any) => {
-          const name = String(s["name"] ?? s["storeName"] ?? s["store"] ?? "Store");
-          const idMatch = /^(DS-\d+)/.exec(name);
-          return {
-            id: String(s["_id"] ?? s["id"] ?? idMatch?.[1] ?? name),
-            store: name,
-            manager: String(s["manager"] ?? s["managerName"] ?? "—"),
-            hours: String(s["hours"] ?? s["operatingHours"] ?? "—"),
-            capacityPct: Number(s["capacityPct"] ?? s["fillRate"] ?? 0),
-            activeOrders: String(s["activeOrders"] ?? s["activeOrderCount"] ?? "0"),
-            pickers: String(s["pickers"] ?? s["pickerCount"] ?? "0"),
-            inventory: { label: s["inventoryStatus"] ?? "OK", tone: inventoryTone(s["inventoryStatus"]) },
-            status: { label: s["status"] ?? "Active", tone: statusTone(s["status"]) },
-          };
-        });
+        const res = await api.get<unknown>("/api/v1/admin/darkstores");
+        const raw = extract(res) as DarkStoreRecord[];
+        return raw.map(toCard);
       } catch {
         return [];
       }
     },
     staleTime: 60_000,
+  });
+}
+
+/** Returns raw store records (with location, radius, etc.) for the editor. */
+export function useStoreRecords() {
+  return useQuery({
+    queryKey: [...QUERY_KEY, "records"],
+    queryFn: async (): Promise<DarkStoreRecord[]> => {
+      const res = await api.get<unknown>("/api/v1/admin/darkstores");
+      return extract(res) as DarkStoreRecord[];
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useCreateStore() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DarkStoreInput) => api.post<{ data: DarkStoreRecord }>("/api/v1/admin/darkstores", input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QUERY_KEY });
+      qc.invalidateQueries({ queryKey: [...QUERY_KEY, "records"] });
+    },
+  });
+}
+
+export function useUpdateStore() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Partial<DarkStoreInput> }) =>
+      api.put<{ data: DarkStoreRecord }>(`/api/v1/admin/darkstores/${id}`, patch),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QUERY_KEY });
+      qc.invalidateQueries({ queryKey: [...QUERY_KEY, "records"] });
+    },
+  });
+}
+
+export function useDeleteStore() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ success: boolean }>(`/api/v1/admin/darkstores/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QUERY_KEY });
+      qc.invalidateQueries({ queryKey: [...QUERY_KEY, "records"] });
+    },
   });
 }
