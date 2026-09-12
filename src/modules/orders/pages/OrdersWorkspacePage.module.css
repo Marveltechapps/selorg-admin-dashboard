@@ -32,6 +32,23 @@
   flex: 1;
 }
 
+.dateInput {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--tx);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.dateInput:focus {
+  border-color: var(--brand);
+}
+
 .search {
   padding: 8px 12px;
   border: 1px solid var(--bd);

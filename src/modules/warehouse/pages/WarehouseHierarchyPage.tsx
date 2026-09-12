@@ -1,34 +1,28 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { WH_TREE, BIN_DETAIL } from "@/services/warehouse/warehouseTreeSeed";
-import { WAREHOUSE_CONFIGS } from "@/services/workspace/data/warehouse";
 import { useWarehouseZones } from "@/modules/warehouse/hooks/useWarehouseHierarchy";
-import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import type { Badge as BadgeType } from "@/types/common";
 import styles from "./WarehouseHierarchyPage.module.css";
 
-const CONFIG = WAREHOUSE_CONFIGS.wh;
-const RECENT_MOVES = (CONFIG?.rows.Activity ?? []).slice(0, 5);
-
 export function WarehouseHierarchyPage() {
-  const { data: apiZones } = useWarehouseZones();
+  const { data: zones = [], isLoading } = useWarehouseZones();
 
-  // Use real API zone data when available, otherwise fall back to seed
-  const zones = apiZones && apiZones.length > 0 ? apiZones : WH_TREE;
-
-  const [expandedZone, setExpandedZone] = useState(zones[0]?.zone);
-  const [selectedRackId, setSelectedRackId] = useState(zones[0]?.racks[0]?.id);
+  const [expandedZone, setExpandedZone] = useState<string | undefined>(undefined);
+  const [selectedRackId, setSelectedRackId] = useState<string | undefined>(undefined);
 
   const selectedZone = zones.find((z) => z.racks.some((r) => r.id === selectedRackId)) ?? zones[0];
   const selectedRack = selectedZone?.racks.find((r) => r.id === selectedRackId) ?? selectedZone?.racks[0];
-  const binItems = selectedRack ? (BIN_DETAIL[selectedRack.id] ?? []) : [];
+
+  if (isLoading) {
+    return <div className={styles.wrap}><p className={styles.noBinDetail}>Loading warehouse data…</p></div>;
+  }
+
+  if (zones.length === 0) {
+    return <div className={styles.wrap}><p className={styles.noBinDetail}>No warehouse zone data available.</p></div>;
+  }
 
   return (
     <div className={styles.wrap}>
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="wh" /> : null}
-
       <div className={styles.breadcrumb}>
         WH-01 Bommasandra
         {selectedZone ? <span> › {selectedZone.zone}</span> : null}
@@ -129,62 +123,9 @@ export function WarehouseHierarchyPage() {
                 ))}
               </div>
 
-              {binItems.length > 0 ? (
-                <div className={styles.binTableScroll}>
-                  <table className={styles.binTable}>
-                    <thead>
-                      <tr>
-                        <th>SKU</th>
-                        <th>Name</th>
-                        <th>Batch</th>
-                        <th>Expiry</th>
-                        <th>Qty</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {binItems.map((item) => (
-                        <tr key={item.sku}>
-                          <td>{item.sku}</td>
-                          <td>{item.name}</td>
-                          <td>{item.batch}</td>
-                          <td>{item.expiry}</td>
-                          <td>{item.qty}</td>
-                          <td>{item.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className={styles.noBinDetail}>No bin-level detail captured for this rack yet.</p>
-              )}
+              <p className={styles.noBinDetail}>Select a rack to view bin-level detail.</p>
             </Card>
           ) : null}
-
-          <Card className={styles.movesCard}>
-            <div className={styles.movesTitle}>Recent moves</div>
-            <div className={styles.movesList}>
-              {RECENT_MOVES.map((row, i) => {
-                const [ref, type, counterparty, items, , status, updated] = row;
-                return (
-                  <div key={i} className={styles.moveRow}>
-                    <div className={styles.moveMain}>
-                      <span className={styles.moveRef}>{ref as string}</span>
-                      <span className={styles.moveType}>
-                        {type as string} · {counterparty as string}
-                      </span>
-                    </div>
-                    <div className={styles.moveEnd}>
-                      <Badge label={(status as BadgeType).label} tone={(status as BadgeType).tone} />
-                      <span className={styles.moveItems}>{items as string}</span>
-                      <span className={styles.moveUpdated}>{updated as string}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
         </div>
       </div>
     </div>

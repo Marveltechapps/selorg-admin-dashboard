@@ -2,11 +2,9 @@ import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { useTransfers, useAdvanceTransfer } from "@/modules/warehouse/hooks/useTransfers";
 import { TRANSFER_STAGE_ORDER, nextTransferStatus, toneForStatus } from "@/services/warehouse/transferStatus";
-import { WAREHOUSE_CONFIGS } from "@/services/workspace/data/warehouse";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
-import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +16,7 @@ import type { Tone, WorkspaceRow } from "@/types/common";
 import type { Transfer } from "@/types/warehouse";
 import styles from "./TransfersKanbanPage.module.css";
 
-const CONFIG = WAREHOUSE_CONFIGS.transfers;
+const TRANSFER_COLUMNS = ["Transfer", "To dark store", "Priority", "Requested", "Approved", "Dispatched", "Received", "Status"];
 
 function priorityTone(priority: string): Tone {
   if (priority === "High") return "red";
@@ -60,8 +58,6 @@ export function TransfersKanbanPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="transfers" />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="transfers" /> : null}
-
       <div className={styles.headerRow}>
         <ViewToggle view={view} onChange={setView} />
         {canCreate ? (
@@ -73,7 +69,7 @@ export function TransfersKanbanPage() {
 
       {view === "list" ? (
         <RecordsListTable
-          columns={CONFIG?.columns ?? []}
+          columns={TRANSFER_COLUMNS}
           rows={transfers.map(
             (t): WorkspaceRow => [t.id, t.toStore, t.priority, t.requested, t.approved, t.dispatched, t.received, t.status]
           )}

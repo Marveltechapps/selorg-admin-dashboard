@@ -1,7 +1,7 @@
 import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_CATALOG_PRODUCTS } from "@/services/catalog/catalogSeed";
 import type { CatalogProduct, AdminProductInput } from "@/types/catalog";
-import type { CatalogService, BulkUploadResult } from "@/services/catalog/catalogService";
+import type { CatalogService, BulkUploadResult, FullProduct } from "@/services/catalog/catalogService";
 import type { ProductsPage } from "@/services/catalog/catalogService";
 
 const table = createMockTable<CatalogProduct>("selorg.catalog.products", SEED_CATALOG_PRODUCTS);
@@ -25,6 +25,13 @@ export const mockCatalogService: CatalogService = {
     return { products, total, totalPages, page };
   },
 
+  async getProduct(id: string): Promise<FullProduct> {
+    await mockDelay(100);
+    const p = table.all().find((r) => r._id === id || r.sku === id);
+    if (!p) throw new MockApiError(`Product ${id} not found`);
+    return { _id: p._id ?? p.sku, sku: p.sku, name: p.name, status: p.status.label.toLowerCase() };
+  },
+
   async setPublished(sku, published) {
     await mockDelay(200);
     let updated: CatalogProduct | undefined;
@@ -45,6 +52,7 @@ export const mockCatalogService: CatalogService = {
   async createProduct(input: AdminProductInput): Promise<CatalogProduct> {
     await mockDelay(300);
     const newProduct: CatalogProduct = {
+      _id: input.sku,
       sku: input.sku,
       name: input.name,
       category: input.categoryId ?? "—",

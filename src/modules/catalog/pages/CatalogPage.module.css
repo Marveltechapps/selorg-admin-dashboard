@@ -175,6 +175,22 @@
   color: var(--mu);
 }
 
+.warehouseFilter {
+  padding: 8px 10px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--tx);
+  font-size: 13px;
+  font-family: inherit;
+  min-width: 160px;
+  cursor: pointer;
+}
+.warehouseFilter:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
 .resultCount {
   font-size: 12px;
   font-weight: 600;

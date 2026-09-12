@@ -29,7 +29,9 @@ export function BulkUploadModal({ open, onOpenChange, onUpload, isLoading, resul
     try {
       const token = getToken();
       const res = await fetch(TEMPLATE_URL, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "include",
+        cache: "no-store",
       });
       if (!res.ok) throw new Error(`Server returned ${res.status}`);
       const blob = await res.blob();

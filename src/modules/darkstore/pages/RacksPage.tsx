@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { SEED_RACKS, SEED_RACK_STORE_SUMMARIES } from "@/services/darkstore/racksSeed";
 import { useRacks, useRackStoreSummaries } from "@/modules/darkstore/hooks/useRacks";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -11,6 +10,7 @@ import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { DsRack } from "@/types/darkstore";
+import type { KpiStat } from "@/types/common";
 import styles from "./RacksPage.module.css";
 
 const CONFIG = DARKSTORE_CONFIGS.racks;
@@ -56,8 +56,8 @@ export function RacksPage() {
   const { data: apiRacks } = useRacks();
   const { data: apiStoreSummaries } = useRackStoreSummaries();
 
-  const racks = apiRacks && apiRacks.length > 0 ? apiRacks : SEED_RACKS;
-  const storeSummaries = apiStoreSummaries && apiStoreSummaries.length > 0 ? apiStoreSummaries : SEED_RACK_STORE_SUMMARIES;
+  const racks = apiRacks ?? [];
+  const storeSummaries = apiStoreSummaries ?? [];
 
   const nearCapacity = useMemo(
     () => racks.filter((r) => r.capacity > 0 && r.occupied / r.capacity >= NEAR_CAPACITY_THRESHOLD),
@@ -65,12 +65,25 @@ export function RacksPage() {
   );
   const inactive = useMemo(() => racks.filter((r) => r.status.label === "Inactive"), [racks]);
 
+  const liveKpis = useMemo((): KpiStat[] => {
+    const totalCapacity = racks.reduce((s, r) => s + r.capacity, 0);
+    const totalOccupied = racks.reduce((s, r) => s + r.occupied, 0);
+    return [
+      { label: "Racks", value: String(racks.length) },
+      { label: "Active", value: String(racks.filter((r) => r.status.label !== "Inactive").length) },
+      { label: "Bag slots", value: String(totalCapacity) },
+      { label: "Occupied", value: String(totalOccupied) },
+      { label: "Available", value: String(totalCapacity - totalOccupied) },
+      { label: "Inactive", value: String(inactive.length), color: inactive.length > 0 ? "var(--amber-tx)" : undefined },
+    ];
+  }, [racks, inactive]);
+
   return (
     <div className={styles.wrap}>
       <PurposeBanner moduleId="racks" flow={CONFIG?.flow} activeIndex={CONFIG?.flowAt} />
 
       <div className={styles.headerRow}>
-        {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="racks" /> : null}
+        <KpiStrip kpis={liveKpis} moduleId="racks" />
         {can("racks", "create") ? (
           <Button variant="primary" onClick={() => pushToast("New staging rack — draft created", "success")}>
             + New staging rack

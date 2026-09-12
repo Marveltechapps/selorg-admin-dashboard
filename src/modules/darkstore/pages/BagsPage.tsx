@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useBags, useMarkRacked } from "@/modules/darkstore/hooks/useBags";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -12,10 +12,36 @@ import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { Bag } from "@/types/darkstore";
+import type { KpiStat } from "@/types/common";
 import styles from "./BagsPage.module.css";
 
 const CONFIG = DARKSTORE_CONFIGS.bags;
 const TABS = CONFIG?.tabs ?? [];
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function computeKpis(bags: Bag[]): KpiStat[] {
+  const bagQueue = bags.filter((b) => b.tab === "Bag queue").length;
+  const awaitingRack = bags.filter((b) => b.tab === "Awaiting rack").length;
+  const racked = bags.filter((b) => b.tab === "Racked").length;
+  const readyForRider = bags.filter((b) => b.tab === "Racked" && b.status.label === "Ready").length;
+  const exceptions = bags.filter((b) => b.tab === "Exceptions").length;
+
+  const totalScanned = bags.reduce((sum, b) => sum + b.scanned, 0);
+  const totalItems = bags.reduce((sum, b) => sum + b.total, 0);
+  const scanSuccess = totalItems > 0 ? ((totalScanned / totalItems) * 100).toFixed(1) + "%" : "—";
+
+  return [
+    { label: "Bags being picked", value: String(bagQueue) },
+    { label: "Awaiting rack placement", value: String(awaitingRack), color: "var(--amber-tx)" },
+    { label: "Bags racked", value: String(racked) },
+    { label: "Ready for rider", value: String(readyForRider) },
+    { label: "Product scan success", value: scanSuccess },
+    { label: "Barcode exceptions", value: String(exceptions), color: "var(--red-tx)" },
+  ];
+}
 
 function progressColor(pct: number): string {
   if (pct === 100) return "var(--brand)";
@@ -80,17 +106,31 @@ function BagCard({
 }
 
 export function BagsPage() {
-  const { data: bags, isLoading, isError, refetch } = useBags();
+  const [date, setDate] = useState(todayIso());
+  const [storeFilter, setStoreFilter] = useState("All");
+
+  const { data: bags, isLoading, isError, refetch } = useBags(date);
   const markRacked = useMarkRacked();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const [tab, setTab] = useState(TABS[0] ?? "Bag queue");
   const [rackingId, setRackingId] = useState<string | undefined>(undefined);
 
+  const allBags = bags ?? [];
+  const stores = useMemo(
+    () => ["All", ...Array.from(new Set(allBags.map((b) => b.store))).sort()],
+    [allBags],
+  );
+  const filtered = useMemo(
+    () => (storeFilter === "All" ? allBags : allBags.filter((b) => b.store === storeFilter)),
+    [allBags, storeFilter],
+  );
+
   if (isLoading) return <CardSkeleton />;
   if (isError || !bags) return <ErrorState message="Couldn't load bags." onRetry={() => refetch()} />;
 
   const canEdit = can("bags", "edit");
+  const liveKpis = computeKpis(filtered);
 
   function handleMarkRacked(id: string, rack: string) {
     setRackingId(id);
@@ -106,7 +146,7 @@ export function BagsPage() {
     );
   }
 
-  const byTab = (t: string) => bags.filter((b) => b.tab === t);
+  const byTab = (t: string) => filtered.filter((b) => b.tab === t);
   const shown = tab === "Exceptions" ? [] : byTab(tab);
   const exceptions = byTab("Exceptions");
 
@@ -114,7 +154,31 @@ export function BagsPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="bags" flow={CONFIG?.flow} activeIndex={CONFIG?.flowAt} />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="bags" /> : null}
+      <KpiStrip kpis={liveKpis} moduleId="bags" />
+
+      <div className={styles.filterBar}>
+        <input
+          type="date"
+          className={styles.dateInput}
+          value={date}
+          max={todayIso()}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <select className={styles.filterSelect} value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)}>
+          {stores.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        {(storeFilter !== "All" || date !== todayIso()) && (
+          <button
+            type="button"
+            className={styles.clearBtn}
+            onClick={() => { setDate(todayIso()); setStoreFilter("All"); }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
 
       {CONFIG && CONFIG.flow.length > 0 ? (
         <Card className={styles.flowCard}>

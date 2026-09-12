@@ -50,6 +50,7 @@ export const api = {
     const res = await fetch(url.toString(), {
       method: "GET",
       headers: authHeaders(),
+      credentials: "include",
       cache: "no-store",
     });
     return handleResponse<T>(res);
@@ -59,6 +60,7 @@ export const api = {
     const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
       headers: authHeaders(),
+      credentials: "include",
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
@@ -70,6 +72,7 @@ export const api = {
     const res = await fetch(`${API_BASE}${path}`, {
       method: "PUT",
       headers: authHeaders(),
+      credentials: "include",
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
@@ -80,6 +83,7 @@ export const api = {
     const res = await fetch(`${API_BASE}${path}`, {
       method: "PATCH",
       headers: authHeaders(),
+      credentials: "include",
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
@@ -90,6 +94,7 @@ export const api = {
     const res = await fetch(`${API_BASE}${path}`, {
       method: "DELETE",
       headers: authHeaders(),
+      credentials: "include",
       cache: "no-store",
     });
     return handleResponse<T>(res);

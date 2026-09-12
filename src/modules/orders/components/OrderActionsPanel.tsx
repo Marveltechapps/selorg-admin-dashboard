@@ -1,3 +1,4 @@
+import { MapPin, Phone, Store } from "lucide-react";
 import type { Order, OrderActionId } from "@/types/order";
 import { ORDER_ACTION_IDS, ORDER_STAGES } from "@/types/order";
 import { Card } from "@/components/ui/Card";
@@ -47,6 +48,27 @@ export function OrderActionsPanel({
 
   return (
     <Card className={styles.card}>
+      <div className={styles.customerSection}>
+        <div className={styles.customerName}>{order.customer || "—"}</div>
+        <div className={styles.customerMeta}>
+          <Phone size={10} strokeWidth={2} />
+          {order.phone || "No phone"}
+        </div>
+        {order.address && (
+          <div className={styles.customerMeta}>
+            <MapPin size={10} strokeWidth={2} />
+            {order.address}
+          </div>
+        )}
+        {order.pickupStore && (
+          <div className={styles.customerMeta}>
+            <Store size={10} strokeWidth={2} />
+            <span className={styles.pickupLabel}>Pickup store:</span>
+            {order.pickupStore}
+          </div>
+        )}
+      </div>
+
       <div className={styles.title}>Act on this order</div>
       <div className={styles.actions}>
         {availableActions.map((a) => (
@@ -61,7 +83,7 @@ export function OrderActionsPanel({
       <div className={styles.summary}>
         <div className={styles.summaryRow}>
           <span>Payment</span>
-          <span className={styles.summaryValue}>{order.payment}</span>
+          <span className={styles.summaryValue}>{order.paymentLabel ?? order.payment}</span>
         </div>
         <div className={styles.summaryRow}>
           <span>SLA</span>

@@ -8,6 +8,8 @@ import { COMMERCE_CONFIGS } from "./data/commerce";
 import { WORKFORCE_CONFIGS } from "./data/workforce";
 import { CMS_CONFIGS } from "./data/cms";
 import { SYSTEM_CONFIGS } from "./data/system";
+import { BULK_ORDERS_CONFIGS } from "./data/bulkorders";
+import { DELIVERY_OPS_CONFIGS } from "./data/deliveryops";
 
 /**
  * Every route in the approved design whose `LAYOUT[route]` is "table" (the default) or a
@@ -49,4 +51,6 @@ export const WORKSPACE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
   ]),
   ...omit(CMS_CONFIGS, ["cms", "cms-home", "cms-media", "cms-cal"]),
   ...omit(SYSTEM_CONFIGS, ["integrations", "notifications", "exceptions", "users", "audit", "settings"]),
+  ...BULK_ORDERS_CONFIGS,
+  ...DELIVERY_OPS_CONFIGS,
 };

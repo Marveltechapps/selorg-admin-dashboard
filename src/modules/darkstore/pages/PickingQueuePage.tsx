@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { usePickingOrders, useReassignPicker } from "@/modules/darkstore/hooks/usePicking";
-import { SEED_PICKER_PERFORMANCE, PICKER_ROSTER } from "@/services/darkstore/pickingSeed";
+import { PICKER_ROSTER } from "@/services/darkstore/pickingSeed";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -14,6 +14,10 @@ import type { KpiStat } from "@/types/common";
 import styles from "./PickingQueuePage.module.css";
 
 const TABS = ["Picking queue", "Packing", "Picker performance", "Exceptions"];
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function progressColor(pct: number): string {
   if (pct === 100) return "var(--brand)";
@@ -79,24 +83,74 @@ function ProgressCard({
 }
 
 export function PickingQueuePage() {
-  const { data: orders, isLoading, isError, refetch } = usePickingOrders();
+  const [date, setDate] = useState(todayIso());
+  const [storeFilter, setStoreFilter] = useState("All");
+  const [pickerFilter, setPickerFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  const { data: orders, isLoading, isError, refetch } = usePickingOrders(date);
   const reassign = useReassignPicker();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const [tab, setTab] = useState(TABS[0] ?? "Picking queue");
   const [reassigningId, setReassigningId] = useState<string | undefined>(undefined);
 
+  const allOrders = orders ?? [];
+
+  const stores = useMemo(() => ["All", ...Array.from(new Set(allOrders.map((o) => o.store))).sort()], [allOrders]);
+  const pickers = useMemo(
+    () => ["All", ...Array.from(new Set(allOrders.map((o) => o.picker).filter((p) => p !== "—"))).sort()],
+    [allOrders],
+  );
+  const statuses = useMemo(
+    () => ["All", ...Array.from(new Set(allOrders.map((o) => o.status.label))).sort()],
+    [allOrders],
+  );
+
+  const filtered = useMemo(() => {
+    return allOrders.filter((o) => {
+      // Client-side date guard in case the API doesn't honour the date param
+      if (o.createdAt && o.createdAt.slice(0, 10) !== date) return false;
+      if (storeFilter !== "All" && o.store !== storeFilter) return false;
+      if (pickerFilter !== "All" && o.picker !== pickerFilter) return false;
+      if (statusFilter !== "All" && o.status.label !== statusFilter) return false;
+      return true;
+    });
+  }, [allOrders, date, storeFilter, pickerFilter, statusFilter]);
+
   const kpis = useMemo((): KpiStat[] => {
-    const all = orders ?? [];
-    const pendingPicking = all.filter((o) => o.tab === "Picking queue").length;
-    const pendingPacking = all.filter((o) => o.tab === "Packing").length;
-    const ready = all.filter((o) => o.status.label === "Ready").length;
+    const pendingPicking = filtered.filter((o) => o.tab === "Picking queue").length;
+    const pendingPacking = filtered.filter((o) => o.tab === "Packing").length;
+    const ready = filtered.filter((o) => o.status.label === "Ready").length;
     return [
       { label: "Pending picking", value: String(pendingPicking) },
       { label: "Pending packing", value: String(pendingPacking) },
       { label: "Ready", value: String(ready) },
     ];
-  }, [orders]);
+  }, [filtered]);
+
+  const pickerStats = useMemo(() => {
+    const map = new Map<string, { store: string; orders: number; items: number; picked: number }>();
+    for (const o of filtered) {
+      if (o.picker === "—") continue;
+      const prev = map.get(o.picker) ?? { store: o.store, orders: 0, items: 0, picked: 0 };
+      map.set(o.picker, {
+        store: prev.store,
+        orders: prev.orders + 1,
+        items: prev.items + o.items,
+        picked: prev.picked + o.picked,
+      });
+    }
+    return Array.from(map.entries())
+      .map(([picker, s]) => ({
+        picker,
+        store: s.store,
+        orders: s.orders,
+        items: s.items,
+        accuracy: s.items > 0 ? ((s.picked / s.items) * 100).toFixed(1) + "%" : "—",
+      }))
+      .sort((a, b) => b.orders - a.orders);
+  }, [filtered]);
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !orders) return <ErrorState message="Couldn't load the picking queue." onRetry={() => refetch()} />;
@@ -117,13 +171,52 @@ export function PickingQueuePage() {
     );
   }
 
-  const queueOrders = orders.filter((o) => o.tab === "Picking queue");
-  const packingOrders = orders.filter((o) => o.tab === "Packing");
-  const exceptionOrders = orders.filter((o) => o.tab === "Exceptions");
+  const queueOrders = filtered.filter((o) => o.tab === "Picking queue");
+  const packingOrders = filtered.filter((o) => o.tab === "Packing");
+  const exceptionOrders = filtered.filter((o) => o.tab === "Exceptions");
 
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={kpis} moduleId="picking" />
+
+      <div className={styles.filterBar}>
+        <input
+          type="date"
+          className={styles.dateInput}
+          value={date}
+          max={todayIso()}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <select className={styles.filterSelect} value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)}>
+          {stores.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <select className={styles.filterSelect} value={pickerFilter} onChange={(e) => setPickerFilter(e.target.value)}>
+          {pickers.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+        <select className={styles.filterSelect} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          {statuses.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        {(storeFilter !== "All" || pickerFilter !== "All" || statusFilter !== "All" || date !== todayIso()) && (
+          <button
+            type="button"
+            className={styles.clearBtn}
+            onClick={() => {
+              setDate(todayIso());
+              setStoreFilter("All");
+              setPickerFilter("All");
+              setStatusFilter("All");
+            }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
 
       <div className={styles.tabs}>
         {TABS.map((t) => (
@@ -160,37 +253,34 @@ export function PickingQueuePage() {
           </div>
         )
       ) : tab === "Picker performance" ? (
-        <div className={styles.statGrid}>
-          {SEED_PICKER_PERFORMANCE.map((p) => (
-            <Card key={p.picker} className={styles.statCard}>
-              <div className={styles.statTop}>
-                <span className={styles.statName}>{p.picker}</span>
-                <Badge label={p.status.label} tone={p.status.tone} />
-              </div>
-              <div className={styles.statMeta}>
-                {p.store} · {p.shift}
-              </div>
-              <div className={styles.statRow}>
-                <div className={styles.statCell}>
-                  <span className={styles.statValue}>{p.orders}</span>
-                  <span className={styles.statLabel}>Orders</span>
+        pickerStats.length === 0 ? (
+          <EmptyState title="No picker activity" description="No orders found for the selected filters." />
+        ) : (
+          <div className={styles.statGrid}>
+            {pickerStats.map((p) => (
+              <Card key={p.picker} className={styles.statCard}>
+                <div className={styles.statTop}>
+                  <span className={styles.statName}>{p.picker}</span>
                 </div>
-                <div className={styles.statCell}>
-                  <span className={styles.statValue}>{p.items}</span>
-                  <span className={styles.statLabel}>Items</span>
+                <div className={styles.statMeta}>{p.store}</div>
+                <div className={styles.statRow}>
+                  <div className={styles.statCell}>
+                    <span className={styles.statValue}>{p.orders}</span>
+                    <span className={styles.statLabel}>Orders</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statValue}>{p.items}</span>
+                    <span className={styles.statLabel}>Items</span>
+                  </div>
+                  <div className={styles.statCell}>
+                    <span className={styles.statValue}>{p.accuracy}</span>
+                    <span className={styles.statLabel}>Accuracy</span>
+                  </div>
                 </div>
-                <div className={styles.statCell}>
-                  <span className={styles.statValue}>{p.accuracy}</span>
-                  <span className={styles.statLabel}>Accuracy</span>
-                </div>
-                <div className={styles.statCell}>
-                  <span className={styles.statValue}>{p.avgTime}</span>
-                  <span className={styles.statLabel}>Avg pick time</span>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+              </Card>
+            ))}
+          </div>
+        )
       ) : exceptionOrders.length === 0 ? (
         <EmptyState title="No exceptions" description="Nothing needs attention right now." />
       ) : (

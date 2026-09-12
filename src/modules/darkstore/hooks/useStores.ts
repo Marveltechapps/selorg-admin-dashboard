@@ -29,6 +29,7 @@ export interface DarkStoreRecord {
   _id: string;
   name: string;
   code: string;
+  warehouseId?: string | null;
   location: { type: "Point"; coordinates: [number, number] }; // [lng, lat]
   address: { line1: string; line2: string; city: string; state: string; pincode: string };
   serviceRadius: number;
@@ -41,6 +42,7 @@ export interface DarkStoreRecord {
 export interface DarkStoreInput {
   name: string;
   code: string;
+  warehouseId?: string | null;
   location: { type: "Point"; coordinates: [number, number] };
   address: DarkStoreRecord["address"];
   serviceRadius: number;

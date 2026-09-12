@@ -6,7 +6,7 @@ import type { BagsService } from "@/services/darkstore/bagsService";
 const table = createMockTable<Bag>("selorg.darkstore.bags", SEED_BAGS);
 
 export const mockBagsService: BagsService = {
-  async list() {
+  async list(_date?: string) {
     await mockDelay();
     return table.all();
   },

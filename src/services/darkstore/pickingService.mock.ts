@@ -6,7 +6,7 @@ import type { PickingService } from "@/services/darkstore/pickingService";
 const table = createMockTable<PickingOrder>("selorg.darkstore.picking-orders", SEED_PICKING_ORDERS);
 
 export const mockPickingService: PickingService = {
-  async list() {
+  async list(_date?: string) {
     await mockDelay();
     return table.all();
   },

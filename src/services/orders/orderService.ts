@@ -9,10 +9,11 @@ export interface PlaceOrderInput {
 }
 
 export interface OrderService {
-  list(): Promise<Order[]>;
+  /** Pass an ISO date string (YYYY-MM-DD) to scope results to that day; omit for today. */
+  list(date?: string): Promise<Order[]>;
   get(id: string): Promise<Order | undefined>;
   getLog(id: string): Promise<OrderLogEntry[]>;
-  advanceStage(id: string): Promise<Order>;
+  advanceStage(id: string, currentRawStatus?: string): Promise<Order>;
   applyAction(id: string, action: OrderActionId, values: Record<string, string>): Promise<Order>;
   placeOnBehalf(input: PlaceOrderInput): Promise<Order>;
 }

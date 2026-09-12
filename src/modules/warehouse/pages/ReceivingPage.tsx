@@ -9,12 +9,9 @@ import {
   useRaiseDebitNote,
   useGenerateGrn,
 } from "@/modules/warehouse/hooks/useGrns";
-import { RECEIVE_LINES } from "@/services/warehouse/receiveLinesSeed";
-import { WAREHOUSE_CONFIGS } from "@/services/workspace/data/warehouse";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
-import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { CardSkeleton } from "@/components/ui/Skeleton";
@@ -25,7 +22,7 @@ import type { Grn } from "@/types/warehouse";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./ReceivingPage.module.css";
 
-const CONFIG = WAREHOUSE_CONFIGS.inbound;
+const GRN_COLUMNS = ["Reference", "Supplier", "SKU", "Expected", "Received", "Accepted", "Rejected", "Status"];
 
 const STEPS = ["Expected", "Received", "Qty verified", "Quality check", "Accepted", "GRN"];
 
@@ -78,7 +75,7 @@ export function ReceivingPage() {
   if (isError || !grns) return <ErrorState message="Couldn't load the receiving queue." onRetry={() => refetch()} />;
 
   const selected = grns.find((g) => g.id === selectedId) ?? grns[0];
-  const lines = selected ? (RECEIVE_LINES[selected.id] ?? []) : [];
+  const lines: { sku: string; name: string; batch: string; expected: number; received: number; accepted: number; rejected: number }[] = [];
   const totals = lines.reduce(
     (acc, l) => ({
       expected: acc.expected + l.expected,
@@ -130,15 +127,13 @@ export function ReceivingPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="inbound" />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="inbound" /> : null}
-
       <div className={styles.headerRow}>
         <ViewToggle view={view} onChange={setView} />
       </div>
 
       {view === "list" ? (
         <RecordsListTable
-          columns={CONFIG?.columns ?? []}
+          columns={GRN_COLUMNS}
           rows={grns.map(
             (g): WorkspaceRow => [g.id, g.supplier, g.sku, g.expected, g.received, g.accepted, g.rejected, g.status]
           )}
@@ -153,12 +148,7 @@ export function ReceivingPage() {
           <div className={styles.queueTitle}>Inbound today</div>
           <div className={styles.queueList}>
             {grns.map((grn) => {
-              const grnLines = RECEIVE_LINES[grn.id] ?? [];
-              const grnTotals = grnLines.reduce(
-                (acc, l) => ({ expected: acc.expected + l.expected, received: acc.received + l.received }),
-                { expected: 0, received: 0 }
-              );
-              const pct = grnTotals.expected > 0 ? Math.min(100, (grnTotals.received / grnTotals.expected) * 100) : 0;
+              const pct = 0;
               return (
                 <button
                   key={grn.id}

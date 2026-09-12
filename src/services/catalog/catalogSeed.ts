@@ -12,6 +12,7 @@ function buildProducts(): CatalogProduct[] {
   return rows.map((row) => {
     const [sku, name, category, unit, mrp, selling, storesLive, status] = row;
     return {
+      _id: sku as string,
       sku: sku as string,
       name: name as string,
       category: category as string,

@@ -4,6 +4,7 @@ import type { Badge } from "@/types/common";
  * Unit, MRP, Selling, Stores live, Status from workspace/data/catalog.ts). Rendered as a
  * card grid rather than a table — the design's core differentiator for this route. */
 export interface CatalogProduct {
+  _id: string;
   sku: string;
   name: string;
   category: string;
@@ -13,6 +14,11 @@ export interface CatalogProduct {
   storesLive: string;
   status: Badge;
   imageUrl?: string;
+}
+
+export interface WarehouseStockRow {
+  warehouseId: string;
+  quantity: number;
 }
 
 export interface AdminProductInput {
@@ -32,4 +38,6 @@ export interface AdminProductInput {
   subcategoryId?: string;
   description?: string;
   imageUrl?: string;
+  images?: string[];
+  warehouseStock?: WarehouseStockRow[];
 }

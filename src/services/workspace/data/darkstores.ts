@@ -231,6 +231,137 @@ export const DARKSTORE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     },
   },
 
+  "ds-overview": {
+    hint: "Dark Store Network — 5 Bangalore dark stores supplying 18 delivery zones",
+    flow: [],
+    kpis: kpis([
+      ["5", "Dark stores"],
+      ["1,482", "Orders today"],
+      ["4", "Open"],
+      ["1", "At risk", "var(--red-tx)"],
+      ["94.2%", "Avg SLA"],
+      ["11.4 min", "Avg delivery"],
+    ]),
+    tabs: ["Network overview", "At risk", "Performance"],
+    columns: ["Store", "Manager", "Orders today", "Pickers", "Inventory", "SLA", "Avg delivery", "Status"],
+    rows: {
+      "Network overview": [
+        ["DS-01 Indiranagar", "Nisha R.", "386", "6", b("Healthy", "green"), "96.2%", "10.8 min", b("Open", "green")],
+        ["DS-02 Koramangala", "Arjun P.", "421", "7", b("Healthy", "green"), "88.4%", "13.2 min", b("At risk", "red")],
+        ["DS-03 HSR Layout", "Divya M.", "298", "5", b("Healthy", "green"), "95.8%", "11.0 min", b("Open", "green")],
+        ["DS-04 Whitefield", "Sanjay L.", "244", "5", b("Low stock", "amber"), "94.1%", "11.6 min", b("Open", "green")],
+        ["DS-05 Jayanagar", "Rekha N.", "133", "3", b("Healthy", "green"), "96.8%", "10.4 min", b("Open", "green")],
+      ] as Row[],
+      "At risk": [
+        ["DS-02 Koramangala", "Arjun P.", "421", "7", b("Healthy", "green"), "88.4%", "13.2 min", b("SLA breach risk", "red")],
+      ] as Row[],
+      Performance: [
+        ["DS-01 Indiranagar", "Nisha R.", "386", "6", b("Healthy", "green"), "96.2%", "10.8 min", b("Top performer", "green")],
+        ["DS-05 Jayanagar", "Rekha N.", "133", "3", b("Healthy", "green"), "96.8%", "10.4 min", b("Top performer", "green")],
+        ["DS-03 HSR Layout", "Divya M.", "298", "5", b("Healthy", "green"), "95.8%", "11.0 min", b("Steady", "blue")],
+        ["DS-04 Whitefield", "Sanjay L.", "244", "5", b("Low stock", "amber"), "94.1%", "11.6 min", b("Steady", "blue")],
+        ["DS-02 Koramangala", "Arjun P.", "421", "7", b("Healthy", "green"), "88.4%", "13.2 min", b("Review", "amber")],
+      ] as Row[],
+    },
+  },
+
+  "ds-request": {
+    hint: "Goods requests from dark stores to the central warehouse — approval and fulfilment tracking",
+    flow: [],
+    kpis: kpis([
+      ["7", "Pending requests"],
+      ["3", "Approved"],
+      ["2", "In transit"],
+      ["1", "Rejected", "var(--red-tx)"],
+      ["4", "Urgent", "var(--amber-tx)"],
+      ["₹2.8L", "Value"],
+    ]),
+    tabs: ["Pending", "Approved", "In transit", "Rejected"],
+    columns: ["Request", "Store", "SKU", "Product", "Qty requested", "Requested by", "Priority", "Status"],
+    rows: {
+      Pending: [
+        ["REQ-7710", "DS-02 Koramangala", "SEL-2214", "Amul Gold Milk 1L", "480", "Arjun P.", "Urgent", b("Pending approval", "amber")],
+        ["REQ-7711", "DS-04 Whitefield", "SEL-4415", "Ghee 500ml", "240", "Sanjay L.", "Urgent", b("Pending approval", "amber")],
+        ["REQ-7712", "DS-01 Indiranagar", "SEL-1102", "Organic Tomato 500g", "360", "Nisha R.", "Normal", b("Pending approval", "grey")],
+        ["REQ-7713", "DS-03 HSR Layout", "SEL-4410", "Basmati Rice 5kg", "120", "Divya M.", "Low", b("Pending approval", "grey")],
+      ] as Row[],
+      Approved: [
+        ["REQ-7708", "DS-01 Indiranagar", "SEL-1187", "Farm Eggs 12pc", "300", "Nisha R.", "Normal", b("Approved", "green")],
+        ["REQ-7709", "DS-05 Jayanagar", "SEL-2280", "Curd 400g", "180", "Rekha N.", "Normal", b("Approved", "green")],
+        ["REQ-7707", "DS-02 Koramangala", "SEL-5501", "Chicken Breast 500g", "120", "Arjun P.", "Urgent", b("Approved", "green")],
+      ] as Row[],
+      "In transit": [
+        ["REQ-7705", "DS-04 Whitefield", "SEL-2214", "Amul Gold Milk 1L", "360", "Sanjay L.", "Urgent", b("In transit", "blue")],
+        ["REQ-7706", "DS-03 HSR Layout", "SEL-1102", "Organic Tomato 500g", "240", "Divya M.", "Normal", b("In transit", "blue")],
+      ] as Row[],
+      Rejected: [
+        ["REQ-7704", "DS-02 Koramangala", "SEL-4419", "Cold Pressed Oil 1L", "200", "Arjun P.", "Normal", b("Insufficient stock", "red")],
+      ] as Row[],
+    },
+  },
+
+  "ds-receive": {
+    hint: "Inbound shipments at dark stores — receiving transfers from the central warehouse",
+    flow: [],
+    kpis: kpis([
+      ["5", "Shipments today"],
+      ["2", "Arriving today"],
+      ["1", "In receiving"],
+      ["1", "Discrepancy", "var(--red-tx)"],
+      ["3,240", "Units expected"],
+      ["98.1%", "Fill rate"],
+    ]),
+    tabs: ["Arriving today", "In receiving", "Completed", "Discrepancy"],
+    columns: ["Transfer", "From", "Store", "SKUs", "Expected", "Received", "Short", "Status"],
+    rows: {
+      "Arriving today": [
+        ["TR-2291", "WH-01 Bommasandra", "DS-04 Whitefield", "14", "480", "—", "—", b("In transit", "blue")],
+        ["TR-2292", "WH-01 Bommasandra", "DS-02 Koramangala", "10", "360", "—", "—", b("Arriving", "blue")],
+      ] as Row[],
+      "In receiving": [
+        ["TR-2290", "WH-01 Bommasandra", "DS-01 Indiranagar", "12", "512", "498", "14", b("Discrepancy", "red")],
+      ] as Row[],
+      Completed: [
+        ["TR-2288", "WH-01 Bommasandra", "DS-02 Koramangala", "9", "410", "410", "0", b("Received", "green")],
+        ["TR-2287", "WH-01 Bommasandra", "DS-03 HSR Layout", "8", "330", "330", "0", b("Received", "green")],
+        ["TR-2285", "WH-01 Bommasandra", "DS-05 Jayanagar", "6", "180", "178", "2", b("Received", "green")],
+      ] as Row[],
+      Discrepancy: [
+        ["TR-2290", "WH-01 Bommasandra", "DS-01 Indiranagar", "12", "512", "498", "14", b("Short — 14 units", "red")],
+      ] as Row[],
+    },
+  },
+
+  "ds-audit": {
+    hint: "Dark store stock audits — cycle counts, discrepancy investigation and accuracy reporting",
+    flow: [],
+    kpis: kpis([
+      ["3", "Audits due"],
+      ["1", "In progress"],
+      ["8", "Completed this month"],
+      ["2,840", "SKUs audited"],
+      ["14", "Discrepancies", "var(--amber-tx)"],
+      ["99.5%", "Accuracy"],
+    ]),
+    tabs: ["Due", "In progress", "Completed"],
+    columns: ["Audit", "Store", "Zone", "SKUs", "Scanned", "Discrepancy", "Auditor", "Status"],
+    rows: {
+      Due: [
+        ["AUD-DS-088", "DS-02 Koramangala", "Chilled section", "86", "—", "—", "Arjun P.", b("Due today", "red")],
+        ["AUD-DS-089", "DS-04 Whitefield", "Dry goods", "120", "—", "—", "Sanjay L.", b("Due today", "amber")],
+        ["AUD-DS-090", "DS-03 HSR Layout", "Produce", "74", "—", "—", "Divya M.", b("Due tomorrow", "grey")],
+      ] as Row[],
+      "In progress": [
+        ["AUD-DS-087", "DS-01 Indiranagar", "Dairy section", "64", "48", "2", "Nisha R.", b("In progress", "amber")],
+      ] as Row[],
+      Completed: [
+        ["AUD-DS-086", "DS-05 Jayanagar", "Full store", "280", "280", "1", "Rekha N.", b("Completed", "green")],
+        ["AUD-DS-085", "DS-03 HSR Layout", "Staples zone", "190", "190", "0", "Divya M.", b("Completed", "green")],
+        ["AUD-DS-084", "DS-01 Indiranagar", "Produce zone", "140", "140", "3", "Nisha R.", b("Completed", "green")],
+      ] as Row[],
+    },
+  },
+
   "scan-history": {
     hint: "Every barcode scan event received from the Picker and HSD Scanner apps — immutable",
     flow: [

@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { usePutawayTasks, useConfirmPutaway, useRaiseMismatch } from "@/modules/warehouse/hooks/usePutaway";
-import { WH_TREE } from "@/services/warehouse/warehouseTreeSeed";
-import { WAREHOUSE_CONFIGS } from "@/services/workspace/data/warehouse";
+import { useWarehouseZones } from "@/modules/warehouse/hooks/useWarehouseHierarchy";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
-import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { CardSkeleton } from "@/components/ui/Skeleton";
@@ -15,9 +13,10 @@ import { useUiStore } from "@/store/uiStore";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./PutawayAssignPage.module.css";
 
-const CONFIG = WAREHOUSE_CONFIGS.putaway;
+const PUTAWAY_COLUMNS = ["Task", "GRN", "SKU", "Quantity", "Batch", "Suggested", "Assigned", "Status"];
 
 export function PutawayAssignPage() {
+  const { data: zones = [] } = useWarehouseZones();
   const { data: tasks, isLoading, isError, refetch } = usePutawayTasks();
   const confirm = useConfirmPutaway();
   const raiseMismatch = useRaiseMismatch();
@@ -72,15 +71,13 @@ export function PutawayAssignPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="putaway" />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="putaway" /> : null}
-
       <div className={styles.headerRow}>
         <ViewToggle view={view} onChange={setView} />
       </div>
 
       {view === "list" ? (
         <RecordsListTable
-          columns={CONFIG?.columns ?? []}
+          columns={PUTAWAY_COLUMNS}
           rows={queue.map(
             (t): WorkspaceRow => [t.id, t.grn, t.sku, t.quantity, t.batch, t.suggested, t.assigned || "—", t.status]
           )}
@@ -203,7 +200,7 @@ export function PutawayAssignPage() {
                 <div className={styles.pickerTitle}>Pick a warehouse location</div>
                 <div className={styles.pickerSub}>Warehouse → Zone → Rack → Bin</div>
                 <div className={styles.zonePicker}>
-                  {WH_TREE.map((zone) => (
+                  {zones.map((zone) => (
                     <div key={zone.zone} className={styles.zoneGroup}>
                       <div className={styles.zoneGroupLabel}>
                         {zone.zone}

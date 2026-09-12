@@ -32,7 +32,7 @@ function updateOrder(id: string, patch: Partial<Order>): Order {
 }
 
 export const mockOrderService: OrderService = {
-  async list() {
+  async list(_date?: string) {
     await mockDelay();
     return ordersTable.all();
   },
@@ -47,7 +47,7 @@ export const mockOrderService: OrderService = {
     return logsTable.all().filter((l) => l.orderId === id);
   },
 
-  async advanceStage(id) {
+  async advanceStage(id, _currentRawStatus?) {
     await mockDelay(260);
     const order = ordersTable.all().find((o) => o.id === id);
     if (!order) throw new MockApiError(`Order ${id} not found`);

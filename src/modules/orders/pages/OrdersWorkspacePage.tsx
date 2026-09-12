@@ -20,10 +20,15 @@ import styles from "./OrdersWorkspacePage.module.css";
 
 const FILTERS = ["All", "Picking", "Packing", "Ready", "Out for delivery", "Delivered", "Exception"] as const;
 
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export function OrdersWorkspacePage() {
   const { orderId: routeOrderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
-  const { data: orders, isLoading, isError, refetch } = useOrders();
+  const [date, setDate] = useState(todayIso());
+  const { data: orders, isLoading, isError, refetch } = useOrders(date);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [query, setQuery] = useState("");
   const [activeAction, setActiveAction] = useState<OrderActionId | null>(null);
@@ -44,7 +49,8 @@ export function OrdersWorkspacePage() {
     });
   }, [orders, filter, query]);
 
-  const selectedId = routeOrderId ?? filtered[0]?.id ?? orders?.[0]?.id;
+  const routeOrderExists = routeOrderId ? orders?.some((o) => o.id === routeOrderId) : false;
+  const selectedId = (routeOrderExists ? routeOrderId : undefined) ?? filtered[0]?.id ?? orders?.[0]?.id;
   const selectedOrder = orders?.find((o) => o.id === selectedId);
   const { data: log } = useOrderLog(selectedOrder?.id);
 
@@ -87,6 +93,14 @@ export function OrdersWorkspacePage() {
         ))}
         <div className={styles.spacer} />
         <input
+          type="date"
+          className={styles.dateInput}
+          value={date}
+          max={todayIso()}
+          onChange={(e) => setDate(e.target.value)}
+          aria-label="Filter by date"
+        />
+        <input
           className={styles.search}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -107,49 +121,56 @@ export function OrdersWorkspacePage() {
 
       {filtered.length === 0 ? (
         <EmptyState title="No orders match this filter" description="Try a different status or clear the search." />
-      ) : !selectedOrder ? (
-        <EmptyState title="Select an order" description="Pick an order from the queue to see its detail." />
       ) : (
         <div className={styles.board}>
-          <OrderQueueList orders={filtered} selectedId={selectedOrder.id} onSelect={selectOrder} />
+          <OrderQueueList orders={filtered} selectedId={selectedOrder?.id} onSelect={selectOrder} />
 
-          <div className={styles.center}>
-            <OrderStageStepper
-              orderId={selectedOrder.id}
-              customer={selectedOrder.customer}
-              store={selectedOrder.store}
-              date={selectedOrder.date}
-              stage={selectedOrder.stage}
-              onAdvance={() =>
-                advanceStage.mutate(selectedOrder.id, {
-                  onError: () => pushToast("Couldn't advance the order stage", "error"),
-                })
-              }
-              isAdvancing={advanceStage.isPending}
-            />
-            <FulfilmentChain order={selectedOrder} />
-            <OrderItemsTable order={selectedOrder} />
-            {log && log.length > 0 ? (
-              <div className={styles.activityCard}>
-                <div className={styles.activityTitle}>Activity</div>
-                {log.map((entry) => (
-                  <div key={entry.id} className={styles.activityRow}>
-                    <span className={styles.activityTime}>{entry.time}</span>
-                    <span className={styles.activityName}>{entry.name}</span>
-                    <span className={styles.activityWho}>{entry.who}</span>
-                    {entry.note ? <span className={styles.activityNote}>{entry.note}</span> : null}
+          {!selectedOrder ? (
+            <div className={styles.center}>
+              <EmptyState title="Select an order" description="Pick an order from the queue to see its detail." />
+            </div>
+          ) : (
+            <>
+              <div className={styles.center}>
+                <OrderStageStepper
+                  orderId={selectedOrder.id}
+                  customer={selectedOrder.customer}
+                  store={selectedOrder.store}
+                  date={selectedOrder.date}
+                  stage={selectedOrder.stage}
+                  onAdvance={() =>
+                    advanceStage.mutate(
+                      { orderId: selectedOrder.id, rawStatus: selectedOrder.rawStatus },
+                      { onError: () => pushToast("Couldn't advance the order stage", "error") },
+                    )
+                  }
+                  isAdvancing={advanceStage.isPending}
+                />
+                <FulfilmentChain order={selectedOrder} />
+                <OrderItemsTable order={selectedOrder} />
+                {log && log.length > 0 ? (
+                  <div className={styles.activityCard}>
+                    <div className={styles.activityTitle}>Activity</div>
+                    {log.map((entry) => (
+                      <div key={entry.id} className={styles.activityRow}>
+                        <span className={styles.activityTime}>{entry.time}</span>
+                        <span className={styles.activityName}>{entry.name}</span>
+                        <span className={styles.activityWho}>{entry.who}</span>
+                        {entry.note ? <span className={styles.activityNote}>{entry.note}</span> : null}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                ) : null}
               </div>
-            ) : null}
-          </div>
 
-          <OrderActionsPanel
-            order={selectedOrder}
-            onAction={setActiveAction}
-            canEdit={can("orders", "edit")}
-            canRefund={can("orders", "refund")}
-          />
+              <OrderActionsPanel
+                order={selectedOrder}
+                onAction={setActiveAction}
+                canEdit={can("orders", "edit")}
+                canRefund={can("orders", "refund")}
+              />
+            </>
+          )}
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { api, setToken } from "@/lib/apiClient";
+import { api } from "@/lib/apiClient";
 import type { AdminUser, Role } from "@/types/auth";
 import type { AuthService, LoginRequest, LoginResult } from "@/services/auth/authService";
 
@@ -48,7 +48,7 @@ export const realAuthService: AuthService = {
       password,
       role: role.toLowerCase().replace(/ /g, "_"),
     });
-    setToken(result.token);
+    // Token is set as HttpOnly cookie by the server — no manual storage needed
     const userId = String(result.user._id ?? result.user.id ?? "");
     const adminUser: AdminUser = {
       id: userId,

@@ -72,14 +72,16 @@ function normalizeToPickingOrder(raw: RawAdminOrder): PickingOrder {
     elapsed: elapsedSince(startTime),
     status: toPickingBadge(raw.status),
     tab: toPickingTab(raw.status),
+    createdAt: raw.createdAt,
   };
 }
 
 export const realPickingService: PickingService = {
-  async list(): Promise<PickingOrder[]> {
+  async list(date?: string): Promise<PickingOrder[]> {
+    const dateParam = date ? `&date=${date}` : "";
     const [picking, packing] = await Promise.all([
-      api.get<{ data?: RawAdminOrder[] } | RawAdminOrder[]>("/api/v1/admin/orders?status=confirmed&limit=100").catch(() => [] as RawAdminOrder[]),
-      api.get<{ data?: RawAdminOrder[] } | RawAdminOrder[]>("/api/v1/admin/orders?status=getting-packed&limit=100").catch(() => [] as RawAdminOrder[]),
+      api.get<{ data?: RawAdminOrder[] } | RawAdminOrder[]>(`/api/v1/admin/orders?status=confirmed&limit=100${dateParam}`).catch(() => [] as RawAdminOrder[]),
+      api.get<{ data?: RawAdminOrder[] } | RawAdminOrder[]>(`/api/v1/admin/orders?status=getting-packed&limit=100${dateParam}`).catch(() => [] as RawAdminOrder[]),
     ]);
 
     const pickingRaw = Array.isArray(picking) ? picking : (picking as { data?: RawAdminOrder[] }).data ?? [];

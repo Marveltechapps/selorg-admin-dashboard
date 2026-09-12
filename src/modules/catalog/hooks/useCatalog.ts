@@ -8,9 +8,9 @@ export function useCatalogProducts() {
   return useQuery({ queryKey: KEY, queryFn: () => catalogService.listProducts() });
 }
 
-export function useCatalogProductsPaged(params: { page: number; limit: number; q: string }) {
+export function useCatalogProductsPaged(params: { page: number; limit: number; q: string; warehouseId?: string }) {
   return useQuery({
-    queryKey: [...KEY, "paged", params.page, params.limit, params.q],
+    queryKey: [...KEY, "paged", params.page, params.limit, params.q, params.warehouseId ?? ""],
     queryFn: () => catalogService.listProductsPaged(params),
     placeholderData: (prev) => prev,
   });
@@ -30,6 +30,15 @@ export function useCreateProduct() {
   return useMutation({
     mutationFn: (input: AdminProductInput) => catalogService.createProduct(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useGetProduct(id: string | null) {
+  return useQuery({
+    queryKey: [...KEY, "detail", id],
+    queryFn: () => catalogService.getProduct(id!),
+    enabled: Boolean(id),
+    staleTime: 30_000,
   });
 }
 

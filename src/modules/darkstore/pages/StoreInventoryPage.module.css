@@ -86,3 +86,15 @@
   color: var(--mu);
   font-weight: 600;
 }
+
+.emptyMsg {
+  font-size: 13px;
+  color: var(--mu);
+  padding: 8px 0;
+}
+
+.errorMsg {
+  font-size: 13px;
+  color: var(--red-tx, #b91c1c);
+  padding: 8px 0;
+}

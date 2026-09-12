@@ -3,11 +3,14 @@ import { orderService } from "@/services/orders";
 import type { OrderActionId } from "@/types/order";
 import type { PlaceOrderInput } from "@/services/orders/orderService";
 
-const ORDERS_KEY = ["orders"];
 const LOG_KEY = (id: string) => ["orders", id, "log"];
 
-export function useOrders() {
-  return useQuery({ queryKey: ORDERS_KEY, queryFn: () => orderService.list(), refetchInterval: 15_000 });
+export function useOrders(date?: string) {
+  return useQuery({
+    queryKey: ["orders", date ?? "today"],
+    queryFn: () => orderService.list(date),
+    refetchInterval: 15_000,
+  });
 }
 
 export function useOrderLog(orderId: string | undefined) {
@@ -21,9 +24,10 @@ export function useOrderLog(orderId: string | undefined) {
 export function useAdvanceStage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (orderId: string) => orderService.advanceStage(orderId),
+    mutationFn: ({ orderId, rawStatus }: { orderId: string; rawStatus?: string }) =>
+      orderService.advanceStage(orderId, rawStatus),
     onSuccess: (order) => {
-      queryClient.invalidateQueries({ queryKey: ORDERS_KEY });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
       queryClient.invalidateQueries({ queryKey: LOG_KEY(order.id) });
     },
   });
@@ -42,7 +46,7 @@ export function useOrderAction() {
       values: Record<string, string>;
     }) => orderService.applyAction(orderId, action, values),
     onSuccess: (order) => {
-      queryClient.invalidateQueries({ queryKey: ORDERS_KEY });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
       queryClient.invalidateQueries({ queryKey: LOG_KEY(order.id) });
     },
   });
@@ -52,6 +56,6 @@ export function usePlaceOrder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: PlaceOrderInput) => orderService.placeOnBehalf(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ORDERS_KEY }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
   });
 }

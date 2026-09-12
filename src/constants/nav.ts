@@ -21,13 +21,40 @@ export type ModuleId =
   | "cms-home"
   | "cms-media"
   | "cms-cal"
+  | "mastersheet"
   | "wh"
   | "wh-inv"
   | "inbound"
+  | "inbound-asn"
   | "putaway"
   | "transfers"
+  | "wh-approvals"
+  | "wh-transfer"
+  | "wh-transfer-approve"
+  | "wh-audit"
+  | "wh-users"
+  | "wh-create"
+  | "wh-products"
   | "vendors"
+  | "ds-overview"
+  | "ds-users"
+  | "ds-products"
+  | "ds-request"
+  | "ds-receive"
+  | "ds-audit"
+  | "bulk-orders"
+  | "bulk-dispatch"
+  | "bulk-track"
+  | "vehicles"
   | "riders"
+  | "deliveries"
+  | "bd-overview"
+  | "bd-queue"
+  | "bd-batches"
+  | "bd-route"
+  | "bd-track"
+  | "bd-ops"
+  | "bd-exceptions"
   | "zones"
   | "rider-approvals"
   | "picker-approvals"
@@ -43,6 +70,7 @@ export type ModuleId =
   | "picker-support"
   | "exceptions"
   | "scanner"
+  | "barcodes"
   | "notifications"
   | "audit"
   | "rpt-overall"
@@ -84,14 +112,11 @@ export const NAV_GROUPS: NavGroup[] = [
     roles: null,
   },
   {
-    label: "Fulfilment",
+    label: "Order Management",
     items: [
       { id: "orders", label: "Orders", defaultCount: "142" },
       { id: "picking", label: "Picking", defaultCount: "23" },
       { id: "bags", label: "Bags & Packing", defaultCount: "38" },
-      { id: "racks", label: "Staging Racks", defaultCount: "42" },
-      { id: "stores", label: "Dark Stores" },
-      { id: "store-inv", label: "Store Inventory" },
     ],
     roles: [
       "Super Admin",
@@ -121,25 +146,78 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "cms-home", label: "Home Page Builder" },
       { id: "cms-media", label: "Media Library", defaultCount: "112" },
       { id: "cms-cal", label: "Content Calendar" },
+      { id: "mastersheet", label: "Master Sheet" },
     ],
     roles: ["Super Admin", "Catalog Manager", "Operations Admin"],
   },
   {
-    label: "Supply Chain",
+    label: "Dark Stores",
     items: [
+      { id: "ds-overview", label: "Dark Store Network" },
+      { id: "stores", label: "Store Directory" },
+      { id: "ds-users", label: "Store Users" },
+      { id: "ds-products", label: "Store Products" },
+      { id: "store-inv", label: "Store Inventory" },
+      { id: "ds-request", label: "Goods Requests", defaultCount: "7" },
+      { id: "racks", label: "Staging Racks", defaultCount: "42" },
+      { id: "ds-receive", label: "Inbound to Store", defaultCount: "5" },
+      { id: "ds-audit", label: "Store Stock Audit" },
+    ],
+    roles: [
+      "Super Admin",
+      "Operations Admin",
+      "Dark Store Manager",
+      "Warehouse Manager",
+    ],
+  },
+  {
+    label: "Warehouse Management",
+    items: [
+      { id: "wh-create", label: "Warehouses" },
+      { id: "wh-products", label: "Warehouse Products" },
       { id: "wh", label: "Central Warehouse" },
       { id: "wh-inv", label: "Warehouse Inventory" },
       { id: "inbound", label: "Receiving", defaultCount: "4" },
+      { id: "inbound-asn", label: "Expected Stock", defaultCount: "6" },
       { id: "putaway", label: "Putaway" },
-      { id: "transfers", label: "Transfers", defaultCount: "9" },
+      { id: "wh-approvals", label: "Request Approvals", defaultCount: "7" },
+      { id: "transfers", label: "Store Transfers", defaultCount: "9" },
+      { id: "wh-transfer", label: "Warehouse Transfers", defaultCount: "4" },
+      { id: "wh-transfer-approve", label: "Transfer Approvals", defaultCount: "3" },
+      { id: "wh-audit", label: "Warehouse Audit" },
+      { id: "wh-users", label: "Warehouse Users" },
       { id: "vendors", label: "Vendors", defaultCount: "12" },
     ],
     roles: ["Super Admin", "Operations Admin", "Warehouse Manager"],
   },
   {
+    label: "Bulk Orders",
+    items: [
+      { id: "bulk-orders", label: "Bulk Orders", defaultCount: "14" },
+      { id: "bulk-dispatch", label: "Load Planning", defaultCount: "5" },
+      { id: "bulk-track", label: "Consignment Tracking", defaultCount: "8" },
+      { id: "vehicles", label: "Vehicle Fleet", defaultCount: "16" },
+    ],
+    roles: [
+      "Super Admin",
+      "Operations Admin",
+      "Dark Store Manager",
+      "Rider Manager",
+      "Finance Admin",
+    ],
+  },
+  {
     label: "Delivery",
     items: [
       { id: "riders", label: "Riders & Live" },
+      { id: "deliveries", label: "Live Deliveries", defaultCount: "31" },
+      { id: "bd-overview", label: "Bulk Delivery Board" },
+      { id: "bd-queue", label: "Bulk Order Queue", defaultCount: "46" },
+      { id: "bd-batches", label: "Delivery Batches", defaultCount: "9" },
+      { id: "bd-route", label: "Route Planning" },
+      { id: "bd-track", label: "Live Vehicle Tracking", defaultCount: "6" },
+      { id: "bd-ops", label: "Vehicle Operators", defaultCount: "14" },
+      { id: "bd-exceptions", label: "Delivery Exceptions", defaultCount: "5" },
       { id: "zones", label: "Zones & Maps" },
     ],
     roles: ["Super Admin", "Operations Admin", "Rider Manager"],
@@ -172,6 +250,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "exceptions", label: "Exception Centre", defaultCount: "7" },
       { id: "scanner", label: "Scanner Operations" },
+      { id: "barcodes", label: "Barcode Registry" },
       { id: "notifications", label: "Alerts", defaultCount: "7" },
       { id: "audit", label: "Audit Logs" },
     ],
@@ -205,23 +284,38 @@ export const MODULE_BREADCRUMBS: Record<ModuleId, [string, string]> = {
   dashboard: ["Overview", "Command Center"],
   orders: ["Orders", "All Orders"],
   "order-detail": ["Orders", "Order Detail"],
-  exceptions: ["Orders", "Order Exceptions"],
-  returns: ["Orders", "Returns & Refunds"],
-  wh: ["Central Warehouse", "Warehouse Dashboard"],
-  "wh-inv": ["Central Warehouse", "Warehouse Inventory"],
-  inbound: ["Central Warehouse", "Inbound / Receiving"],
-  putaway: ["Central Warehouse", "Putaway & Storage"],
-  transfers: ["Central Warehouse", "Warehouse → Dark Store Transfers"],
-  stores: ["Dark Stores", "Dark Stores"],
-  "store-inv": ["Dark Stores", "Dark Store Inventory"],
-  picking: ["Dark Stores", "Picking & Packing"],
-  bags: ["Dark Stores", "Bags & Packing"],
-  racks: ["Dark Stores", "Dark Store Staging Racks"],
+  exceptions: ["Monitoring", "Exception Centre"],
+  returns: ["Customers", "Returns & Refunds"],
+  wh: ["Warehouse Management", "Central Warehouse"],
+  "wh-inv": ["Warehouse Management", "Warehouse Inventory"],
+  inbound: ["Warehouse Management", "Receiving"],
+  "inbound-asn": ["Warehouse Management", "Expected Stock"],
+  putaway: ["Warehouse Management", "Putaway"],
+  transfers: ["Warehouse Management", "Store Transfers"],
+  "wh-approvals": ["Warehouse Management", "Request Approvals"],
+  "wh-transfer": ["Warehouse Management", "Warehouse Transfers"],
+  "wh-transfer-approve": ["Warehouse Management", "Transfer Approvals"],
+  "wh-audit": ["Warehouse Management", "Warehouse Audit"],
+  "wh-users": ["Warehouse Management", "Warehouse Users"],
+  "wh-create": ["Warehouse Management", "Warehouses"],
+  "wh-products": ["Warehouse Management", "Warehouse Products"],
+  stores: ["Dark Stores", "Store Directory"],
+  "store-inv": ["Dark Stores", "Store Inventory"],
+  "ds-overview": ["Dark Stores", "Dark Store Network"],
+  "ds-users": ["Dark Stores", "Store Users"],
+  "ds-products": ["Dark Stores", "Store Products"],
+  "ds-request": ["Dark Stores", "Goods Requests"],
+  "ds-receive": ["Dark Stores", "Inbound to Store"],
+  "ds-audit": ["Dark Stores", "Store Stock Audit"],
+  picking: ["Order Management", "Picking"],
+  bags: ["Order Management", "Bags & Packing"],
+  racks: ["Dark Stores", "Staging Racks"],
   "scan-history": ["Dark Stores", "Barcode Scan Activity"],
-  scanner: ["Dark Stores", "Scanner / HSD Operations"],
-  catalog: ["Catalog", "Products"],
-  promotions: ["Catalog", "Pricing & Promotions"],
+  scanner: ["Monitoring", "Scanner Operations"],
+  catalog: ["Catalog & Content", "Products"],
+  promotions: ["Catalog & Content", "Promotions"],
   categories: ["Catalog & Content", "Categories"],
+  mastersheet: ["Catalog & Content", "Master Sheet"],
   "rider-approvals": ["Workforce", "Rider Approvals"],
   "picker-approvals": ["Workforce", "Picker Approvals"],
   "rider-dir": ["Workforce", "Rider Directory"],
@@ -238,23 +332,36 @@ export const MODULE_BREADCRUMBS: Record<ModuleId, [string, string]> = {
   "cms-home": ["Catalog & Content", "Home Page Builder"],
   "cms-media": ["Catalog & Content", "Media Library"],
   "cms-cal": ["Catalog & Content", "Content Calendar"],
-  vendors: ["Supply Chain", "Vendors"],
-  riders: ["Delivery", "Riders & Live Delivery"],
+  vendors: ["Warehouse Management", "Vendors"],
+  riders: ["Delivery", "Riders & Live"],
+  deliveries: ["Delivery", "Live Deliveries"],
+  "bd-overview": ["Delivery", "Bulk Delivery Board"],
+  "bd-queue": ["Delivery", "Bulk Order Queue"],
+  "bd-batches": ["Delivery", "Delivery Batches"],
+  "bd-route": ["Delivery", "Route Planning"],
+  "bd-track": ["Delivery", "Live Vehicle Tracking"],
+  "bd-ops": ["Delivery", "Vehicle Operators"],
+  "bd-exceptions": ["Delivery", "Delivery Exceptions"],
   zones: ["Delivery", "Zones & Maps"],
-  customers: ["Commerce", "Customers"],
-  payments: ["Commerce", "Payments & Finance"],
-  support: ["Commerce", "Support / CX"],
-  reports: ["System", "Reports & Analytics"],
-  notifications: ["System", "Notifications"],
+  "bulk-orders": ["Bulk Orders", "Bulk Orders"],
+  "bulk-dispatch": ["Bulk Orders", "Load Planning"],
+  "bulk-track": ["Bulk Orders", "Consignment Tracking"],
+  vehicles: ["Bulk Orders", "Vehicle Fleet"],
+  customers: ["Customers", "Customers"],
+  payments: ["Customers", "Payments & Finance"],
+  support: ["Customers", "Support"],
+  barcodes: ["Monitoring", "Barcode Registry"],
+  reports: ["Analytics", "All Reports"],
+  notifications: ["Monitoring", "Alerts"],
   account: ["Account", "Account Settings"],
-  "rpt-overall": ["Overview", "Overall Business Report"],
-  "rpt-sales": ["Overview", "Sales Report"],
-  "rpt-ops": ["Overview", "Operations Report"],
-  "rpt-people": ["Overview", "Employee & User Report"],
-  "rpt-customer": ["Overview", "Customer Report"],
-  users: ["System", "Admin Users"],
+  "rpt-overall": ["Analytics", "Overall Report"],
+  "rpt-sales": ["Analytics", "Sales Report"],
+  "rpt-ops": ["Analytics", "Operations Report"],
+  "rpt-people": ["Analytics", "Employee Report"],
+  "rpt-customer": ["Analytics", "Customer Report"],
+  users: ["System", "Users"],
   roles: ["System", "Roles & Permissions"],
   audit: ["System", "Audit Logs"],
-  settings: ["System", "Settings & Master Data"],
-  integrations: ["System", "Integrations & System Health"],
+  settings: ["System", "Settings"],
+  integrations: ["System", "Integrations"],
 };

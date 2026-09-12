@@ -93,6 +93,15 @@ const PutawayAssignPage = lazy(() =>
 const TransfersKanbanPage = lazy(() =>
   import("@/modules/warehouse/pages/TransfersKanbanPage").then((m) => ({ default: m.TransfersKanbanPage }))
 );
+const WarehouseUsersPage = lazy(() =>
+  import("@/modules/warehouse/pages/WarehouseUsersPage").then((m) => ({ default: m.WarehouseUsersPage }))
+);
+const WarehouseCreatePage = lazy(() =>
+  import("@/modules/warehouse/pages/WarehouseCreatePage").then((m) => ({ default: m.WarehouseCreatePage }))
+);
+const WarehouseInventoryProductsPage = lazy(() =>
+  import("@/modules/warehouse/pages/WarehouseInventoryProductsPage").then((m) => ({ default: m.WarehouseInventoryProductsPage }))
+);
 const PickingQueuePage = lazy(() =>
   import("@/modules/darkstore/pages/PickingQueuePage").then((m) => ({ default: m.PickingQueuePage }))
 );
@@ -102,6 +111,15 @@ const StoreInventoryPage = lazy(() =>
   import("@/modules/darkstore/pages/StoreInventoryPage").then((m) => ({ default: m.StoreInventoryPage }))
 );
 const StoresPage = lazy(() => import("@/modules/darkstore/pages/StoresPage").then((m) => ({ default: m.StoresPage })));
+const DarkStoreNetworkPage = lazy(() =>
+  import("@/modules/darkstore/pages/DarkStoreNetworkPage").then((m) => ({ default: m.DarkStoreNetworkPage }))
+);
+const DarkStoreUsersPage = lazy(() =>
+  import("@/modules/darkstore/pages/DarkStoreUsersPage").then((m) => ({ default: m.DarkStoreUsersPage }))
+);
+const DarkStoreProductsPage = lazy(() =>
+  import("@/modules/darkstore/pages/DarkStoreProductsPage").then((m) => ({ default: m.DarkStoreProductsPage }))
+);
 const CatalogPage = lazy(() => import("@/modules/catalog/pages/CatalogPage").then((m) => ({ default: m.CatalogPage })));
 const PromotionsPage = lazy(() =>
   import("@/modules/catalog/pages/PromotionsPage").then((m) => ({ default: m.PromotionsPage }))
@@ -167,11 +185,17 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   inbound: ReceivingPage,
   putaway: PutawayAssignPage,
   transfers: TransfersKanbanPage,
+  "wh-users": WarehouseUsersPage,
+  "wh-create": WarehouseCreatePage,
+  "wh-products": WarehouseInventoryProductsPage,
   picking: PickingQueuePage,
   bags: BagsPage,
   racks: RacksPage,
   "store-inv": StoreInventoryPage,
   stores: StoresPage,
+  "ds-overview": DarkStoreNetworkPage,
+  "ds-users": DarkStoreUsersPage,
+  "ds-products": DarkStoreProductsPage,
   catalog: CatalogPage,
   promotions: PromotionsPage,
   account: AccountPage,

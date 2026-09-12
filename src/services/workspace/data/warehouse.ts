@@ -161,6 +161,156 @@ export const WAREHOUSE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     },
   },
 
+  "inbound-asn": {
+    hint: "Advance Shipment Notices — expected stock arrivals from suppliers with pre-declared contents",
+    flow: [],
+    kpis: kpis([
+      ["6", "Expected today"],
+      ["2", "Arriving now"],
+      ["4", "Scheduled"],
+      ["1,840", "Units expected"],
+      ["3", "Suppliers"],
+      ["96.4%", "Fill rate"],
+    ]),
+    tabs: ["Today", "This week", "Overdue"],
+    columns: ["ASN", "Supplier", "PO", "SKUs", "Expected qty", "Expected date", "Carrier", "Status"],
+    rows: {
+      Today: [
+        ["ASN-6610", "Freshfarm Agro Pvt Ltd", "PO-4412", "8", "480", "12 Sep 10:00", "Blue Dart", b("Arriving", "blue")],
+        ["ASN-6611", "Nandini Dairy", "PO-4413", "4", "640", "12 Sep 11:30", "Own vehicle", b("On route", "blue")],
+        ["ASN-6612", "Sunrise Oils", "PO-4414", "3", "300", "12 Sep 14:00", "DTDC", b("Scheduled", "grey")],
+        ["ASN-6613", "Green Valley Farms", "PO-4415", "6", "420", "12 Sep 15:00", "Delhivery", b("Scheduled", "grey")],
+      ] as Row[],
+      "This week": [
+        ["ASN-6614", "Freshfarm Agro Pvt Ltd", "PO-4416", "10", "600", "13 Sep", "Blue Dart", b("Confirmed", "green")],
+        ["ASN-6615", "Nandini Dairy", "PO-4417", "5", "800", "14 Sep", "Own vehicle", b("Confirmed", "green")],
+        ["ASN-6616", "MTR Foods Pvt Ltd", "PO-4418", "12", "480", "15 Sep", "DTDC", b("Pending ASN", "amber")],
+      ] as Row[],
+      Overdue: [
+        ["ASN-6608", "Sunrise Oils", "PO-4410", "4", "300", "10 Sep", "Delhivery", b("Overdue 2 days", "red")],
+        ["ASN-6609", "Green Valley Farms", "PO-4411", "6", "240", "11 Sep", "Blue Dart", b("Overdue 1 day", "amber")],
+      ] as Row[],
+    },
+  },
+
+  "wh-approvals": {
+    hint: "Pending dark store replenishment requests awaiting warehouse manager approval",
+    flow: [],
+    kpis: kpis([
+      ["7", "Pending approvals"],
+      ["3", "Urgent", "var(--amber-tx)"],
+      ["4", "Normal"],
+      ["2", "Approved today"],
+      ["1", "Rejected today"],
+      ["₹3.6L", "Value"],
+    ]),
+    tabs: ["Pending", "Approved", "Rejected"],
+    columns: ["Request", "Store", "SKU", "Qty", "Value", "Requested by", "Requested at", "Status"],
+    rows: {
+      Pending: [
+        ["REQ-7710", "DS-02 Koramangala", "SEL-2214 Amul Gold Milk 1L", "480", "₹38,400", "Arjun P.", "12 Sep 08:10", b("Urgent", "red")],
+        ["REQ-7711", "DS-04 Whitefield", "SEL-4415 Ghee 500ml", "240", "₹54,000", "Sanjay L.", "12 Sep 08:45", b("Urgent", "amber")],
+        ["REQ-7712", "DS-01 Indiranagar", "SEL-1102 Organic Tomato 500g", "360", "₹21,600", "Nisha R.", "12 Sep 09:00", b("Normal", "grey")],
+        ["REQ-7713", "DS-03 HSR Layout", "SEL-4410 Basmati Rice 5kg", "120", "₹42,000", "Divya M.", "12 Sep 09:20", b("Low", "grey")],
+      ] as Row[],
+      Approved: [
+        ["REQ-7708", "DS-01 Indiranagar", "SEL-1187 Farm Eggs 12pc", "300", "₹15,000", "Nisha R.", "12 Sep 07:30", b("Approved", "green")],
+        ["REQ-7709", "DS-05 Jayanagar", "SEL-2280 Curd 400g", "180", "₹7,200", "Rekha N.", "12 Sep 07:50", b("Approved", "green")],
+      ] as Row[],
+      Rejected: [
+        ["REQ-7704", "DS-02 Koramangala", "SEL-4419 Cold Pressed Oil 1L", "200", "₹38,000", "Arjun P.", "11 Sep 16:30", b("Insufficient stock", "red")],
+      ] as Row[],
+    },
+  },
+
+  "wh-transfer": {
+    hint: "Internal warehouse transfers between zones and rack locations",
+    flow: [],
+    kpis: kpis([
+      ["4", "Active transfers"],
+      ["2", "In progress"],
+      ["1", "Completed today"],
+      ["1", "Delayed", "var(--red-tx)"],
+      ["840", "Units moved"],
+      ["99.1%", "Accuracy"],
+    ]),
+    tabs: ["Active", "Completed", "Discrepancy"],
+    columns: ["Transfer", "From zone", "To zone", "SKU", "Qty", "Operator", "Started", "Status"],
+    rows: {
+      Active: [
+        ["WTR-4410", "Zone B · R09", "Zone A · R04", "SEL-4410 Basmati Rice 5kg", "240", "Kiran D.", "09:10", b("In progress", "amber")],
+        ["WTR-4411", "Zone C · R01", "Zone C · R03", "SEL-2214 Amul Gold Milk 1L", "120", "Ganesh R.", "09:40", b("In progress", "amber")],
+        ["WTR-4412", "Zone A · R12", "Zone D · R01", "SEL-5501 Chicken Breast 500g", "80", "Mahesh B.", "10:00", b("Delayed", "red")],
+        ["WTR-4413", "Zone B · R11", "Zone B · R07", "SEL-4415 Ghee 500ml", "160", "Anil V.", "10:20", b("Assigned", "blue")],
+      ] as Row[],
+      Completed: [
+        ["WTR-4408", "Zone C · R02", "Zone C · R04", "SEL-1187 Farm Eggs 12pc", "180", "Ganesh R.", "08:00", b("Completed", "green")],
+        ["WTR-4409", "Zone A · R04", "Zone A · R06", "SEL-1102 Organic Tomato 500g", "220", "Kiran D.", "08:30", b("Completed", "green")],
+      ] as Row[],
+      Discrepancy: [
+        ["WTR-4407", "Zone B · R09", "Zone B · R11", "SEL-4410 Basmati Rice 5kg", "200", "Mahesh B.", "07:00", b("8 units short", "red")],
+      ] as Row[],
+    },
+  },
+
+  "wh-transfer-approve": {
+    hint: "Approval queue for inter-zone warehouse transfer requests before operations team executes",
+    flow: [],
+    kpis: kpis([
+      ["3", "Pending"],
+      ["1", "Urgent", "var(--amber-tx)"],
+      ["2", "Normal"],
+      ["4", "Approved today"],
+      ["0", "Rejected"],
+      ["₹1.8L", "Value"],
+    ]),
+    tabs: ["Pending", "Approved", "Rejected"],
+    columns: ["Transfer", "From zone", "To zone", "SKUs", "Qty", "Value", "Requested by", "Status"],
+    rows: {
+      Pending: [
+        ["WTR-4414", "Zone C · R01", "Zone C · R05", "SEL-2214", "360", "₹28,800", "Latha S.", b("Urgent", "amber")],
+        ["WTR-4415", "Zone B · R09", "Zone B · R12", "SEL-4410", "200", "₹70,000", "Kiran D.", b("Pending", "grey")],
+        ["WTR-4416", "Zone A · R04", "Zone A · R08", "SEL-1102", "140", "₹8,400", "Anil V.", b("Pending", "grey")],
+      ] as Row[],
+      Approved: [
+        ["WTR-4410", "Zone B · R09", "Zone A · R04", "SEL-4410", "240", "₹84,000", "Kiran D.", b("Approved", "green")],
+        ["WTR-4411", "Zone C · R01", "Zone C · R03", "SEL-2214", "120", "₹9,600", "Ganesh R.", b("Approved", "green")],
+        ["WTR-4412", "Zone A · R12", "Zone D · R01", "SEL-5501", "80", "₹12,000", "Mahesh B.", b("Approved", "green")],
+        ["WTR-4413", "Zone B · R11", "Zone B · R07", "SEL-4415", "160", "₹36,000", "Anil V.", b("Approved", "green")],
+      ] as Row[],
+      Rejected: [] as Row[],
+    },
+  },
+
+  "wh-audit": {
+    hint: "Warehouse stock audits — zone cycle counts, rack-level variance investigation and compliance",
+    flow: [],
+    kpis: kpis([
+      ["2", "Audits due"],
+      ["1", "In progress"],
+      ["12", "Completed this month"],
+      ["3,284", "SKUs audited"],
+      ["8", "Discrepancies", "var(--amber-tx)"],
+      ["99.8%", "Accuracy"],
+    ]),
+    tabs: ["Due", "In progress", "Completed"],
+    columns: ["Audit", "Zone", "Rack", "SKUs", "Scanned", "Variance", "Auditor", "Status"],
+    rows: {
+      Due: [
+        ["AUD-311", "Zone C", "R01", "42", "—", "—", "Ganesh R.", b("Due today", "amber")],
+        ["AUD-312", "Zone B", "R09", "64", "—", "—", "Mahesh B.", b("Due today", "grey")],
+      ] as Row[],
+      "In progress": [
+        ["AUD-310", "Zone A", "R04 – R06", "128", "96", "+2 / −1", "Kiran D.", b("In progress", "amber")],
+      ] as Row[],
+      Completed: [
+        ["AUD-309", "Zone D", "R01 – R02", "48", "48", "0", "Latha S.", b("Clean", "green")],
+        ["AUD-308", "Zone C", "R02 – R03", "86", "86", "+1", "Ganesh R.", b("Minor variance", "amber")],
+        ["AUD-307", "Zone B", "R07 – R08", "110", "110", "0", "Mahesh B.", b("Clean", "green")],
+      ] as Row[],
+    },
+  },
+
   transfers: {
     hint: "Replenishment from WH-01 Bommasandra to the dark stores",
     flow: [

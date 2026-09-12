@@ -18,10 +18,11 @@ interface RawOrder {
   orderNumber?: string;
   userId?: string;
   paymentStatus?: string;
-  paymentMethod?: { methodType?: string; displayLabel?: string };
+  paymentMethodDisplay?: string;
+  paymentMethod?: { methodType?: string; type?: string; displayLabel?: string };
   totalBill?: number;
   storeId?: string;
-  deliveryAddress?: { line1?: string; line2?: string; city?: string; pincode?: string };
+  deliveryAddress?: { address?: string; line1?: string; line2?: string; city?: string; state?: string; pincode?: string; landmark?: string };
   // selorg-backend-v1.2 (snake_case / darkstore order)
   order_id?: string;
   id?: string;
@@ -85,8 +86,9 @@ function toOrderStatus(raw: string): OrderStatus {
 
 function toPaymentStatus(paymentStatus?: string, paymentMethod?: string): PaymentStatus {
   if (paymentStatus === "paid") return "Paid";
+  if (paymentStatus === "failed") return "Failed";
   if (paymentMethod === "cash" || paymentStatus === "cod_pending") return "COD";
-  return "COD";
+  return "Pending";
 }
 
 function toTone(slaStatus?: string): Tone {
@@ -103,6 +105,15 @@ function toSlaStatus(raw?: string): SlaStatus {
 
 function toStage(apiStatus?: string): number {
   const map: Record<string, number> = {
+    // selorg-service statuses
+    PENDING: 0,
+    CONFIRMED: 1,
+    "GETTING-PACKED": 2,
+    "ON-THE-WAY": 8,
+    ARRIVED: 9,
+    DELIVERED: 10,
+    CANCELLED: 0,
+    // darkstore / legacy statuses
     ASSIGNED: 1,
     PICKING: 2,
     PICKED: 3,
@@ -110,7 +121,7 @@ function toStage(apiStatus?: string): number {
     READY: 6,
     READY_FOR_DISPATCH: 6,
     OUT_FOR_DELIVERY: 9,
-    DELIVERED: 10,
+    NEW: 0,
   };
   return map[(apiStatus ?? "").toUpperCase()] ?? 0;
 }
@@ -136,14 +147,15 @@ function normalizeOrder(raw: RawOrder): Order {
   const customerPhone = (raw.customer_phone ?? "") as string;
   const storeId = (raw.store_id ?? raw.storeId ?? "") as string;
   const paymentStatus = (raw.payment_status ?? raw.paymentStatus ?? "") as string;
+  const pm = raw.paymentMethod;
   const paymentMethodRaw = typeof raw.payment_method === "string"
     ? raw.payment_method
-    : (raw.paymentMethod as { methodType?: string } | undefined)?.methodType;
+    : (pm?.methodType ?? pm?.type);
   const totalBill = (raw.total_bill ?? raw.totalBill ?? 0) as number;
   const deliveryAddress = typeof raw.delivery_address === "string"
     ? raw.delivery_address
     : raw.deliveryAddress
-    ? [raw.deliveryAddress.line1, raw.deliveryAddress.city, raw.deliveryAddress.pincode].filter(Boolean).join(", ")
+    ? ([raw.deliveryAddress.line1 ?? raw.deliveryAddress.address, raw.deliveryAddress.line2, raw.deliveryAddress.city, raw.deliveryAddress.state, raw.deliveryAddress.pincode].filter(Boolean).join(", "))
     : "";
 
   return {
@@ -152,10 +164,13 @@ function normalizeOrder(raw: RawOrder): Order {
     phone: customerPhone,
     address: deliveryAddress,
     store: storeId,
+    pickupStore: storeId || undefined,
     date: formatTime(raw.createdAt as string | undefined),
+    createdAt: raw.createdAt,
     status: toOrderStatus(raw.status ?? ""),
     tone: toTone(raw.sla_status),
     payment: toPaymentStatus(paymentStatus, paymentMethodRaw),
+    paymentLabel: pm?.displayLabel ?? (raw.paymentMethodDisplay as string | undefined) ?? undefined,
     picker: raw.pickerAssignment?.pickerName ?? raw.assignee?.name ?? "",
     rider: "",
     zone: "",
@@ -163,6 +178,7 @@ function normalizeOrder(raw: RawOrder): Order {
     sla: toSlaStatus(raw.sla_status),
     exception: "",
     stage: toStage(raw.status),
+    rawStatus: raw.status ?? "",
     items,
     scans: [],
   };
@@ -178,8 +194,11 @@ const ACTION_ROUTE: Record<OrderActionId, string> = {
 };
 
 export const realOrderService: OrderService = {
-  async list(): Promise<Order[]> {
-    const res = await api.get<{ data?: RawOrder[]; list?: RawOrder[]; orders?: RawOrder[] } | RawOrder[]>("/api/v1/admin/orders");
+  async list(date?: string): Promise<Order[]> {
+    const dateParam = date ? `?date=${date}` : "";
+    const res = await api.get<{ data?: RawOrder[]; list?: RawOrder[]; orders?: RawOrder[] } | RawOrder[]>(
+      `/api/v1/admin/orders${dateParam}`,
+    );
     const raw = Array.isArray(res) ? res : (res.data ?? res.list ?? res.orders ?? []);
     return raw.map(normalizeOrder);
   },
@@ -192,24 +211,28 @@ export const realOrderService: OrderService = {
   },
 
   async getLog(id: string): Promise<OrderLogEntry[]> {
+    type RawLog = { status?: string; timestamp?: string; note?: string; actor?: string; name?: string; time?: string; who?: string; id?: string };
     const res = await api
-      .get<{ list?: OrderLogEntry[]; logs?: OrderLogEntry[]; data?: OrderLogEntry[] } | OrderLogEntry[]>(
+      .get<{ data?: RawLog[]; list?: RawLog[]; logs?: RawLog[] } | RawLog[]>(
         `/api/v1/admin/orders/${id}/logs`,
       )
-      .catch(() => [] as OrderLogEntry[]);
-    if (Array.isArray(res)) return res;
-    const r = res as { list?: OrderLogEntry[]; logs?: OrderLogEntry[]; data?: OrderLogEntry[] };
-    return r.data ?? r.list ?? r.logs ?? [];
+      .catch(() => [] as RawLog[]);
+    const raw: RawLog[] = Array.isArray(res) ? res : (res.data ?? res.list ?? res.logs ?? []);
+    return raw.map((e, i): OrderLogEntry => ({
+      id: e.id ?? String(i),
+      name: e.name ?? e.status ?? "",
+      time: e.time ?? (e.timestamp ? new Date(e.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : ""),
+      who: e.who ?? e.actor ?? "system",
+      note: e.note,
+    }));
   },
 
-  async advanceStage(id: string): Promise<Order> {
+  async advanceStage(id: string, currentRawStatus?: string): Promise<Order> {
     const SEQUENCE = ["pending", "confirmed", "getting-packed", "on-the-way", "arrived", "delivered"] as const;
-    const res = await api.get<{ data?: RawOrder } | RawOrder>(`/api/v1/admin/orders/${id}`).catch(() => null);
-    const raw = res ? ((res as { data?: RawOrder }).data ?? (res as RawOrder)) : null;
-    const currentStatus = (raw?.status ?? "pending").toLowerCase();
+    const currentStatus = (currentRawStatus ?? "pending").toLowerCase();
     const idx = SEQUENCE.indexOf(currentStatus as (typeof SEQUENCE)[number]);
     const nextStatus = idx >= 0 && idx < SEQUENCE.length - 1 ? SEQUENCE[idx + 1] : "delivered";
-    await api.put<unknown>(`/api/v1/customer/orders/${id}/update-status`, { status: nextStatus });
+    await api.put<unknown>(`/api/v1/admin/orders/${id}/update-status`, { status: nextStatus });
     const updated = await api.get<{ data?: RawOrder } | RawOrder>(`/api/v1/admin/orders/${id}`);
     const updatedRaw = (updated as { data?: RawOrder }).data ?? (updated as RawOrder);
     return normalizeOrder(updatedRaw);
@@ -217,7 +240,7 @@ export const realOrderService: OrderService = {
 
   async applyAction(id: string, action: OrderActionId, values: Record<string, string>): Promise<Order> {
     if (action === "Cancel order") {
-      await api.put<unknown>(`/api/v1/customer/orders/${id}/update-status`, { status: "cancelled", note: values.reason ?? values.note ?? "Cancelled by admin" });
+      await api.put<unknown>(`/api/v1/admin/orders/${id}/update-status`, { status: "cancelled", note: values.reason ?? values.note ?? "Cancelled by admin" });
     }
     // Other actions (reassign, contact, note) are informational — no dedicated endpoint yet
     const res = await api.get<{ data?: RawOrder } | RawOrder>(`/api/v1/admin/orders/${id}`);

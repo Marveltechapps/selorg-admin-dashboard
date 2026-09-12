@@ -23,7 +23,7 @@ export type OrderStatus =
   | "Exception"
   | "Cancelled";
 
-export type PaymentStatus = "Paid" | "Failed" | "COD";
+export type PaymentStatus = "Paid" | "Failed" | "COD" | "Pending";
 export type SlaStatus = "On track" | "At risk" | "Breached";
 
 export interface OrderItem {
@@ -50,10 +50,13 @@ export interface Order {
   phone: string;
   address: string;
   store: string;
+  pickupStore?: string;
   date: string;
+  createdAt?: string; // ISO date-time from API, used for day-based client-side filtering
   status: OrderStatus;
   tone: Tone;
   payment: PaymentStatus;
+  paymentLabel?: string;
   picker: string;
   rider: string;
   zone: string;
@@ -61,6 +64,7 @@ export interface Order {
   sla: SlaStatus;
   exception: string;
   stage: number;
+  rawStatus?: string;
   refundLine?: string;
   cancelLine?: string;
   items: OrderItem[];

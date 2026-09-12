@@ -1,6 +1,6 @@
-import { api, getToken } from "@/lib/apiClient";
+import { api, getToken, removeToken } from "@/lib/apiClient";
 import type { CatalogProduct, AdminProductInput } from "@/types/catalog";
-import type { CatalogService, BulkUploadResult, ProductsPage } from "./catalogService";
+import type { CatalogService, BulkUploadResult, ProductsPage, FullProduct } from "./catalogService";
 
 const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
 
@@ -37,6 +37,7 @@ function normalizeProduct(raw: RawProduct): CatalogProduct {
   const img = raw.imageUrl || (raw.images?.[0]) || raw.cardImageUrl || raw.thumbnailUrl || "";
 
   return {
+    _id: raw._id ?? raw.id ?? "",
     sku: raw.sku ?? "",
     name: raw.name ?? "",
     category: raw.brand || "—",
@@ -56,16 +57,29 @@ export const realCatalogService: CatalogService = {
     return raw.map(normalizeProduct);
   },
 
-  async listProductsPaged({ page, limit, q }): Promise<ProductsPage> {
+  async listProductsPaged({ page, limit, q, warehouseId }): Promise<ProductsPage> {
     const token = getToken();
     const url = new URL(`${API_BASE}/api/v1/admin/products`);
     url.searchParams.set("page", String(page));
     url.searchParams.set("limit", String(limit));
     if (q) url.searchParams.set("q", q);
+    if (warehouseId) url.searchParams.set("warehouseId", warehouseId);
     const res = await fetch(url.toString(), {
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      credentials: "include",
       cache: "no-store",
     });
+    if (!res.ok) {
+      if (res.status === 401) {
+        removeToken();
+        if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+          window.location.href = "/login";
+        }
+        throw new Error("Authentication required. Please login.");
+      }
+      const err = await res.json().catch(() => ({})) as { message?: string };
+      throw new Error(err.message ?? "Failed to load products");
+    }
     const json = await res.json().catch(() => ({})) as { data?: RawProduct[]; meta?: { total: number; totalPages: number; page: number } };
     const raw = json.data ?? [];
     return {
@@ -74,6 +88,11 @@ export const realCatalogService: CatalogService = {
       totalPages: json.meta?.totalPages ?? 1,
       page: json.meta?.page ?? page,
     };
+  },
+
+  async getProduct(id: string): Promise<FullProduct> {
+    const res = await api.get<{ data: FullProduct } | FullProduct>(`/api/v1/admin/products/${id}`);
+    return (res as { data: FullProduct }).data ?? (res as FullProduct);
   },
 
   async setPublished(sku: string, published: boolean): Promise<CatalogProduct> {

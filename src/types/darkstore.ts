@@ -13,6 +13,7 @@ export interface PickingOrder {
   elapsed: string;
   status: Badge;
   tab: "Picking queue" | "Packing" | "Exceptions";
+  createdAt?: string; // ISO date-time from API, used for day-based client-side filtering
 }
 
 /** A picker's shift stats row — "Picker performance" tab, read-only. */
@@ -41,6 +42,7 @@ export interface Bag {
   rack: string;
   status: Badge;
   tab: "Bag queue" | "Awaiting rack" | "Racked" | "Exceptions";
+  createdAt?: string; // ISO date-time from API, used for day-based client-side filtering
 }
 
 /** A single staging rack — `racks` slots layout, "All racks" tab (columns: Rack, Barcode, Dark

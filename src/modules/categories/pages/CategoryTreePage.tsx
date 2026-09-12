@@ -8,7 +8,6 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
@@ -18,12 +17,6 @@ import type { Category } from "@/types/category";
 import type { CategoryFormInput } from "@/types/category";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./CategoryTreePage.module.css";
-
-const FLOW = ["Drafted", "Image & copy", "Products assigned", "Live in app", "Reviewed", "Retired"].map((label) => ({
-  label,
-  actor: "",
-}));
-const FLOW_AT = 3;
 
 function initials(name: string): string {
   return name
@@ -133,7 +126,7 @@ export function CategoryTreePage() {
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="categories" flow={FLOW} activeIndex={FLOW_AT} />
+      <PurposeBanner moduleId="categories" />
 
       <KpiStrip
         moduleId="categories"
@@ -146,10 +139,6 @@ export function CategoryTreePage() {
           { value: "4", label: "Reordered today" },
         ]}
       />
-
-      <Card className={styles.flowCard}>
-        <FlowStrip flow={FLOW} activeIndex={FLOW_AT} />
-      </Card>
 
       <div className={styles.headerRow}>
         <ViewToggle view={view} onChange={setView} />

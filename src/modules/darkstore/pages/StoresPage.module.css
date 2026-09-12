@@ -177,3 +177,107 @@
   margin-top: 4px;
   display: block;
 }
+
+/* ── Staff chip on cards ──────────────────────────────── */
+.staffChip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--mu);
+}
+.staffCount {
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--tx);
+}
+.staffLabel { font-weight: 600; }
+.mgrName {
+  color: var(--accent);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100px;
+}
+
+/* ── Detail header right ─────────────────────────────── */
+.detailHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.totalStaffBadge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-bg, #eef2ff);
+  border-radius: 20px;
+  padding: 3px 10px;
+}
+
+/* ── Staff section ───────────────────────────────────── */
+.staffSection {
+  margin-top: 18px;
+  border-top: 1px solid var(--bd);
+  padding-top: 14px;
+}
+.staffSectionTitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.staffList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.staffRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.staffInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.staffMemberName {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tx);
+}
+.staffMemberMeta {
+  font-size: 11px;
+  color: var(--mu);
+}
+.staffBadges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.shiftTag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mu);
+  background: var(--bd);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+.noStaff {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--mu);
+  text-align: center;
+  padding: 8px 0;
+}
