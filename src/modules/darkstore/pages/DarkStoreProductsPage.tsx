@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Search, PackageCheck, AlertTriangle } from "lucide-react";
 import { darkStoreInventoryService, type AddInventoryPayload } from "@/services/darkStoreInventory/darkStoreInventoryService";
@@ -42,10 +42,33 @@ export function DarkStoreProductsPage() {
 
   const { data: storeRecords = [] } = useStoreRecords();
 
+  // Auto-select first store once records load
+  useEffect(() => {
+    if (!selectedStoreId && storeRecords.length > 0) {
+      setSelectedStoreId(storeRecords[0]._id);
+    }
+  }, [storeRecords, selectedStoreId]);
+
+  // All-store counts for the dropdown (so user knows which stores have inventory)
+  const { data: allInventory } = useQuery({
+    queryKey: ["ds-inventory-all-counts"],
+    queryFn: () => darkStoreInventoryService.list(),
+    staleTime: 60_000,
+  });
+  const countByStore = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const item of allInventory?.items ?? []) {
+      const sid = String(item.storeId);
+      map[sid] = (map[sid] ?? 0) + 1;
+    }
+    return map;
+  }, [allInventory]);
+
   // Inventory for selected store
   const { data: inventoryData, isLoading, isError } = useQuery({
     queryKey: ["ds-inventory", selectedStoreId],
     queryFn: () => darkStoreInventoryService.list(selectedStoreId || undefined),
+    enabled: !!selectedStoreId,
     staleTime: 30_000,
   });
 
@@ -77,8 +100,6 @@ export function DarkStoreProductsPage() {
     });
   }, [allProducts, productSearch, addedProductIds]);
 
-  const selectedProduct = allProducts.find((p) => String(p._id ?? p.id ?? "") === form.productId);
-
   // KPIs
   const available = items.filter((i) => i.isAvailable).length;
   const lowStock = items.filter((i) => i.quantity <= i.lowStockThreshold && i.quantity > 0).length;
@@ -88,6 +109,7 @@ export function DarkStoreProductsPage() {
     mutationFn: darkStoreInventoryService.add,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory-all-counts"] });
       setShowForm(false);
       setForm(EMPTY_FORM);
       setProductSearch("");
@@ -113,7 +135,10 @@ export function DarkStoreProductsPage() {
 
   const removeMutation = useMutation({
     mutationFn: darkStoreInventoryService.remove,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["ds-inventory"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory-all-counts"] });
+    },
   });
 
   function openForm() {
@@ -160,10 +185,14 @@ export function DarkStoreProductsPage() {
           value={selectedStoreId}
           onChange={(e) => setSelectedStoreId(e.target.value)}
         >
-          <option value="">— Select a dark store —</option>
-          {storeRecords.map((s) => (
-            <option key={s._id} value={s._id}>{s.name} ({s.code})</option>
-          ))}
+          {storeRecords.map((s) => {
+            const count = countByStore[s._id] ?? 0;
+            return (
+              <option key={s._id} value={s._id}>
+                {s.name} ({s.code}){count > 0 ? ` · ${count} SKUs` : ""}
+              </option>
+            );
+          })}
         </select>
         {selectedStoreId && (
           <span className={styles.totalCount}>{total} product{total !== 1 ? "s" : ""}</span>
@@ -195,9 +224,7 @@ export function DarkStoreProductsPage() {
       )}
 
       {!selectedStoreId ? (
-        <Card className={styles.emptyCard}>
-          <p className={styles.empty}>Select a dark store above to view and manage its products.</p>
-        </Card>
+        <p className={styles.empty}>Loading stores…</p>
       ) : isLoading ? (
         <p className={styles.empty}>Loading…</p>
       ) : isError ? (

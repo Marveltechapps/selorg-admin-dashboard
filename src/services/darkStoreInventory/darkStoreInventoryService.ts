@@ -30,7 +30,7 @@ export interface AddInventoryPayload {
   lowStockThreshold?: number;
 }
 
-const BASE = "/api/v1/admin/inventories";
+const BASE = "/api/v1/admin/store-warehouse/inventories";
 
 export const darkStoreInventoryService = {
   async list(storeId?: string): Promise<{ items: StoreInventoryItem[]; total: number }> {

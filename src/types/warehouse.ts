@@ -88,3 +88,43 @@ export interface Transfer {
   received: string;
   status: Badge;
 }
+
+/** One line item in a WD transfer request. */
+export interface WDTransferItem {
+  product_id?: string;
+  product_name: string;
+  sku: string;
+  requested_qty: number;
+  approved_qty: number;
+  packed_qty: number;
+  received_qty: number;
+}
+
+/** One action log entry for a WD transfer request. */
+export interface WDTransferLog {
+  _id: string;
+  transfer_id: string;
+  action: "created" | "accepted" | "rejected" | "packed" | "dispatched" | "received" | "completed";
+  performed_by: string;
+  note?: string;
+  createdAt: string;
+}
+
+/** Full Warehouse → Darkstore transfer request from the API. */
+export interface WDTransferRequest {
+  _id: string;
+  transfer_id: string;
+  warehouse_id: string;
+  dark_store_id: string;
+  status: "pending" | "accepted" | "rejected" | "packed" | "dispatched" | "completed";
+  items: WDTransferItem[];
+  requested_by: string;
+  accepted_by?: string;
+  dispatch_date?: string;
+  driver_name?: string;
+  driver_phone?: string;
+  vehicle_no?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}

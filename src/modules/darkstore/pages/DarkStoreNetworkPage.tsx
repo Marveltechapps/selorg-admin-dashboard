@@ -41,8 +41,9 @@ export function DarkStoreNetworkPage() {
     queryKey: ["warehouses-for-select"],
     queryFn: async (): Promise<WarehouseOption[]> => {
       try {
-        const res = await api.get<{ data: WarehouseOption[] }>("/api/v1/admin/warehouses");
-        return (res.data ?? []).filter((w: WarehouseOption & { type?: string }) => w.type !== "dark_store");
+        const res = await api.get<WarehouseOption[] | { data?: WarehouseOption[] }>("/api/v1/admin/warehouses");
+        const list = Array.isArray(res) ? res : ((res as { data?: WarehouseOption[] }).data ?? []);
+        return Array.isArray(list) ? list.filter((w: any) => w.type !== "dark_store") : [];
       } catch {
         return [];
       }
@@ -122,7 +123,8 @@ export function DarkStoreNetworkPage() {
     }
   }
 
-  const warehouseMap = Object.fromEntries(warehouseOptions.map((w) => [w._id, w]));
+  const safeOptions = Array.isArray(warehouseOptions) ? warehouseOptions : [];
+  const warehouseMap = Object.fromEntries(safeOptions.map((w) => [w._id, w]));
   const isPending = createStore.isPending || updateStore.isPending;
 
   return (
@@ -237,7 +239,7 @@ export function DarkStoreNetworkPage() {
                 required
               >
                 <option value="">— Select a warehouse —</option>
-                {warehouseOptions.map((w) => (
+                {safeOptions.map((w) => (
                   <option key={w._id} value={w._id}>
                     {w.name} ({w.code}) · {w.city}
                   </option>
