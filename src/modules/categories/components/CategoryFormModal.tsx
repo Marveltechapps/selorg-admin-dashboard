@@ -26,7 +26,7 @@ export function CategoryFormModal({ open, onOpenChange, categories, editing, def
     if (open) {
       setName(editing?.name ?? "");
       setDescription("");
-      setImageUrl("");
+      setImageUrl(editing?.imageUrl ?? "");
       setParentId(editing?.parentId ?? defaultParentId ?? "");
       setSortOrder(String(editing?.sortOrder ?? 0));
     }

@@ -133,6 +133,9 @@ const CatalogPage = lazy(() => import("@/modules/catalog/pages/CatalogPage").the
 const PromotionsPage = lazy(() =>
   import("@/modules/catalog/pages/PromotionsPage").then((m) => ({ default: m.PromotionsPage }))
 );
+const MasterSheetPage = lazy(() =>
+  import("@/modules/catalog/pages/MasterSheetPage").then((m) => ({ default: m.MasterSheetPage }))
+);
 const AccountPage = lazy(() =>
   import("@/modules/account/pages/AccountPage").then((m) => ({ default: m.AccountPage }))
 );
@@ -210,6 +213,7 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "ds-receive": DarkstoreReceivePage,
   catalog: CatalogPage,
   promotions: PromotionsPage,
+  mastersheet: MasterSheetPage,
   account: AccountPage,
   customers: CustomersPage,
   support: SupportPage,

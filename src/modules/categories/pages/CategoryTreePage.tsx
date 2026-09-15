@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { ChevronRight, ChevronDown, Plus } from "lucide-react";
 import { useCategories, useSetCategoryStatus, useCreateCategory, useUpdateCategory, useDeleteCategory } from "@/modules/categories/hooks/useCategories";
 import { CategoryFormModal } from "@/modules/categories/components/CategoryFormModal";
@@ -25,6 +25,15 @@ function initials(name: string): string {
     .slice(0, 2)
     .join("")
     .toUpperCase();
+}
+
+function CategoryThumb({ src, name, className, fallbackClass }: { src?: string; name: string; className: string; fallbackClass: string }) {
+  const [broken, setBroken] = useState(false);
+  const handleError = useCallback(() => setBroken(true), []);
+  if (src && !broken) {
+    return <img src={src} alt={name} className={className} onError={handleError} />;
+  }
+  return <span className={fallbackClass}>{initials(name)}</span>;
 }
 
 export function CategoryTreePage() {
@@ -189,11 +198,12 @@ export function CategoryTreePage() {
                       ) : (
                         <span className={styles.caretSpacer} />
                       )}
-                      {cat.thumbnailUrl ? (
-                        <img src={cat.thumbnailUrl} alt={cat.name} className={styles.thumb} />
-                      ) : (
-                        <span className={styles.thumbFallback}>{initials(cat.name)}</span>
-                      )}
+                      <CategoryThumb
+                        src={cat.thumbnailUrl || cat.imageUrl}
+                        name={cat.name}
+                        className={styles.thumb}
+                        fallbackClass={styles.thumbFallback}
+                      />
                       <button
                         type="button"
                         className={styles.nameBtn}
@@ -217,11 +227,12 @@ export function CategoryTreePage() {
                               data-selected={child.id === selected?.id}
                               onClick={() => setSelectedId(child.id)}
                             >
-                              {child.thumbnailUrl || cat.thumbnailUrl ? (
-                                <img src={child.thumbnailUrl || cat.thumbnailUrl} alt={child.name} className={styles.thumb} />
-                              ) : (
-                                <span className={styles.thumbFallback}>{initials(child.name)}</span>
-                              )}
+                              <CategoryThumb
+                                src={child.thumbnailUrl || child.imageUrl || cat.thumbnailUrl || cat.imageUrl}
+                                name={child.name}
+                                className={styles.thumb}
+                                fallbackClass={styles.thumbFallback}
+                              />
                               <span className={styles.name}>{child.name}</span>
                               <span className={styles.meta}>{child.products} SKUs</span>
                               <Badge label={child.status?.label} tone={child.status?.tone} />
@@ -241,10 +252,13 @@ export function CategoryTreePage() {
               {(() => {
                 const parent = selected.parentId ? categories.find((c) => c.id === selected.parentId) : undefined;
                 const img = selected.imageUrl || selected.thumbnailUrl || parent?.imageUrl || parent?.thumbnailUrl;
-                return img ? (
-                  <img src={img} alt={selected.name} className={styles.detailImage} />
-                ) : (
-                  <span className={styles.avatar}>{initials(selected.name)}</span>
+                return (
+                  <CategoryThumb
+                    src={img}
+                    name={selected.name}
+                    className={styles.detailImage}
+                    fallbackClass={styles.avatar}
+                  />
                 );
               })()}
               <div className={styles.detailHeaderBody}>
@@ -320,9 +334,12 @@ export function CategoryTreePage() {
                   .map((child, i) => (
                     <div key={child.id} className={styles.subRow}>
                       <span className={styles.subOrder}>{i + 1}</span>
-                      {(child.thumbnailUrl || selected.imageUrl || selected.thumbnailUrl) ? (
-                        <img src={child.thumbnailUrl || selected.imageUrl || selected.thumbnailUrl} alt={child.name} className={styles.subThumb} />
-                      ) : null}
+                      <CategoryThumb
+                        src={child.thumbnailUrl || child.imageUrl || selected.imageUrl || selected.thumbnailUrl}
+                        name={child.name}
+                        className={styles.subThumb}
+                        fallbackClass={styles.thumbFallback}
+                      />
                       <span className={styles.subName}>{child.name}</span>
                       <span className={styles.subMeta}>{child.products} products</span>
                       <Badge label={child.status?.label} tone={child.status?.tone} />

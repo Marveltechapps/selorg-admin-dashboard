@@ -33,7 +33,7 @@ function normalize(raw: RawCategory): Category {
       tone: isActive ? "green" : "grey",
     },
     imageUrl: raw.imageUrl || raw.cardImageUrl || raw.thumbnailUrl || "",
-    thumbnailUrl: raw.thumbnailUrl || raw.imageUrl || "",
+    thumbnailUrl: raw.thumbnailUrl || raw.imageUrl || raw.cardImageUrl || "",
   };
 }
 

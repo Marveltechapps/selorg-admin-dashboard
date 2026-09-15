@@ -83,6 +83,11 @@ export const PURPOSE: Partial<Record<ModuleId, [string, string, string]>> = {
     "manage product master data, pricing and where each product is sold",
     "Publishing pushes the product live to the selected stores.",
   ],
+  mastersheet: [
+    "Catalog manager",
+    "upload the Selorg master sheet to sync products, categories, banners and home page content with the database",
+    "Each sheet tab maps to one sheet in the Excel mastersheet — download the sample, fill it in, then upload.",
+  ],
   promotions: [
     "Marketing and catalog",
     "run coupons and campaigns and see which are earning their discount",

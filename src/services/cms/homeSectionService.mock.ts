@@ -3,7 +3,7 @@ import { SEED_HOME_SECTIONS } from "@/services/cms/homeSectionSeed";
 import type { HomeSection } from "@/types/homeSection";
 import type { HomeSectionService } from "@/services/cms/homeSectionService";
 
-const table = createMockTable<HomeSection>("selorg.cms.home-sections", SEED_HOME_SECTIONS);
+const table = createMockTable<HomeSection>("selorg.cms.home-sections", SEED_HOME_SECTIONS, 2);
 
 export const mockHomeSectionService: HomeSectionService = {
   async list() {

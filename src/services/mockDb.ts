@@ -5,10 +5,13 @@
  * means deleting the `.mock.ts` file and pointing `index.ts` at a `fetch`-backed implementation —
  * nothing that imports the service interface needs to change.
  */
-export function createMockTable<T>(storageKey: string, seed: T[]) {
+export function createMockTable<T>(storageKey: string, seed: T[], version = 1) {
+  const versionKey = `${storageKey}.__v`;
+
   function read(): T[] {
     if (typeof localStorage === "undefined") return seed;
     try {
+      if (localStorage.getItem(versionKey) !== String(version)) return seed;
       const raw = localStorage.getItem(storageKey);
       if (!raw) return seed;
       return JSON.parse(raw) as T[];
@@ -22,6 +25,7 @@ export function createMockTable<T>(storageKey: string, seed: T[]) {
   function persist() {
     try {
       localStorage.setItem(storageKey, JSON.stringify(table));
+      localStorage.setItem(versionKey, String(version));
     } catch {
       // storage unavailable (private mode, quota) — mutations stay in-memory for the session
     }

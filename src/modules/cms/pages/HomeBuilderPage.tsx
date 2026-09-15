@@ -65,7 +65,7 @@ export function HomeBuilderPage() {
     [sections, surface]
   );
   const previewSections = useMemo(
-    () => ordered.filter((s) => s.status.label !== "Disabled" && s.status.label !== "Draft"),
+    () => ordered.filter((s) => s.status?.label !== "Disabled" && s.status?.label !== "Draft"),
     [ordered]
   );
 
@@ -76,9 +76,9 @@ export function HomeBuilderPage() {
   if (isLoading) return <CardSkeleton />;
   if (isError || !sections) return <ErrorState message="Couldn't load home sections." onRetry={() => refetch()} />;
 
-  const enabled = sections.filter((s) => s.status.label === "Enabled").length;
-  const disabled = sections.filter((s) => s.status.label === "Disabled").length;
-  const pending = sections.filter((s) => s.status.label === "Pending approval").length;
+  const enabled = sections.filter((s) => s.status?.label === "Enabled").length;
+  const disabled = sections.filter((s) => s.status?.label === "Disabled").length;
+  const pending = sections.filter((s) => s.status?.label === "Pending approval").length;
   const canEdit = can("cms-home", "edit");
   const selected = ordered.find((s) => s.id === selectedId) ?? ordered[0];
   const isWeb = surface === "Web app home";
@@ -191,7 +191,7 @@ export function HomeBuilderPage() {
                 >
                   <span className={styles.sectionOrder}>{i + 1}</span>
                   <span className={styles.sectionName}>{section.section}</span>
-                  <span className={styles.sectionDot} data-on={section.status.label !== "Disabled"} />
+                  <span className={styles.sectionDot} data-on={section.status?.label !== "Disabled"} />
                 </button>
               ))}
             </div>
@@ -294,7 +294,7 @@ export function HomeBuilderPage() {
               </div>
               <div className={styles.fieldRow}>
                 <span className={styles.fieldLabel}>Status</span>
-                <span className={styles.fieldValue}>{selected.status.label}</span>
+                <span className={styles.fieldValue}>{selected.status?.label}</span>
               </div>
             </div>
 

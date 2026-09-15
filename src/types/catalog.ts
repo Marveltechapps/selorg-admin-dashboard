@@ -1,8 +1,5 @@
 import type { Badge } from "@/types/common";
 
-/** A product in the `catalog` grid layout — "Products" tab (columns: SKU, Product, Category,
- * Unit, MRP, Selling, Stores live, Status from workspace/data/catalog.ts). Rendered as a
- * card grid rather than a table — the design's core differentiator for this route. */
 export interface CatalogProduct {
   _id: string;
   sku: string;
@@ -22,22 +19,96 @@ export interface WarehouseStockRow {
 }
 
 export interface AdminProductInput {
+  // ── Core Identification ──────────────────────────────────────────────
   sku: string;
   name: string;
-  brand?: string;
-  price: number;
-  mrp: number;
-  baseCost?: number;
-  stock?: number;
+  priority?: number;
+  skuClassification?: string;
+  skuSubClassification?: string;
+  skuSource?: string;
+  similarProducts?: string;
+
+  // ── Vendor & Brand ───────────────────────────────────────────────────
+  primaryVendor?: string;
+  brandCode?: string;
+  mfgSkuCode?: string;
+
+  // ── Physical Specifications ──────────────────────────────────────────
+  size?: string;
   uom?: string;
+  colour?: string;
+  material?: string;
+  weightKg?: number;
+  heightCm?: number;
+  lengthCm?: number;
+  widthCm?: number;
+  cube?: number;
+  primaryUpcEan?: string;
+  countryOfOrigin?: string;
+  hierarchyCode?: string;
+
+  // ── Pricing ──────────────────────────────────────────────────────────
+  mrp: number;
+  price: number;
+  baseCost?: number;
+
+  // ── Tax ──────────────────────────────────────────────────────────────
   hsnCode?: string;
   taxPercent?: number;
-  gstRate?: number;
+  sgstPercent?: number;
+  cgstPercent?: number;
+  igstPercent?: number;
+  cessPercent?: number;
+
+  // ── Content / Descriptions ───────────────────────────────────────────
+  about?: string;
+  nutrition?: string;
+  originOfPlace?: string;
+  healthBenefits?: string;
+  shippingReturns?: string;
+
+  // ── Operational ──────────────────────────────────────────────────────
+  skuRotation?: string;
+  rotateBy?: string;
+  receivingValidationCode?: string;
+  pickingInstructions?: string;
+  shippingInstructions?: string;
+  thresholdAlertRequired?: string;
+  thresholdQty?: number;
+  shippingCharges?: number;
+  handlingCharges?: number;
+  isArsApplicable?: string;
+  followStyle?: string;
+  arsCalculationMethod?: string;
+  fixedStock?: number;
+  modelStock?: number;
+
+  // ── Media ────────────────────────────────────────────────────────────
+  imageUrl?: string;
+  images?: string[];
+  searchKeywords?: string;
+
+  // ── Order Limits ─────────────────────────────────────────────────────
+  orderLimitType?: string;
+  minQtyPerOrder?: number;
+  maxQtyPerOrder?: number;
+  maxWeightPerOrder?: string;
+  cartLimitPerOrder?: string;
+  maxOrderValue?: string;
+  maxCartQty?: number;
+  maxCartWeight?: string;
+  allowMixedPack?: string;
+  restrictionType?: string;
+
+  // ── Status & Warehouse Stock ─────────────────────────────────────────
   status?: "active" | "inactive" | "draft";
+  stock?: number;
+  warehouseStock?: WarehouseStockRow[];
+
+  // Legacy aliases kept for backward compatibility
+  brand?: string;
+  gstRate?: number;
   categoryId?: string;
   subcategoryId?: string;
   description?: string;
-  imageUrl?: string;
-  images?: string[];
-  warehouseStock?: WarehouseStockRow[];
 }
