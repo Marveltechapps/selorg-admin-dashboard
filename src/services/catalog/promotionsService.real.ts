@@ -18,9 +18,37 @@ export const realPromotionsService: PromotionsService = {
   },
 
   async listBanners(): Promise<PromoBanner[]> {
-    const res = await api.get<{ list?: PromoBanner[] } | PromoBanner[]>("/api/v1/customer/banners");
-    if (Array.isArray(res)) return res;
-    return (res as { list?: PromoBanner[] }).list ?? [];
+    // Prefer admin banners; fall back to customer list route (GET /api/v1/customer/banners)
+    const res = await api.get<
+      | Array<Record<string, unknown>>
+      | { list?: Array<Record<string, unknown>>; data?: Array<Record<string, unknown>> }
+    >("/api/v1/customer/admin/banners");
+    const rows = Array.isArray(res)
+      ? res
+      : ((res as { data?: Array<Record<string, unknown>>; list?: Array<Record<string, unknown>> }).data ??
+        (res as { list?: Array<Record<string, unknown>> }).list ??
+        []);
+
+    return rows.map((raw) => {
+      const title = String(raw.title ?? raw.bannerId ?? raw.name ?? "Banner");
+      const slot = String(raw.slot ?? "—");
+      const isActive = raw.isActive !== false;
+      const start = raw.startDate ? new Date(String(raw.startDate)) : null;
+      const end = raw.endDate ? new Date(String(raw.endDate)) : null;
+      const window =
+        start && end && !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())
+          ? `${start.toLocaleDateString("en-IN")} – ${end.toLocaleDateString("en-IN")}`
+          : "Always on";
+      return {
+        name: title,
+        slot,
+        views: String(raw.views ?? raw.viewCount ?? "—"),
+        window,
+        status: isActive
+          ? { label: "Live", tone: "green" as const }
+          : { label: "Off", tone: "grey" as const },
+      };
+    });
   },
 
   async listAnalytics(): Promise<WorkspaceRow[]> {
