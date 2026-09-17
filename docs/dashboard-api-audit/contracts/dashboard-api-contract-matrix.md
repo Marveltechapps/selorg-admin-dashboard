@@ -1,0 +1,126 @@
+# Dashboard API Contract Matrix
+
+Cross-repository master mapping. Same `DASH-API-xxx` ID in all contracts.
+
+| API ID | Dashboard API | Method | Dashboard Source | New Backend API | New Backend Source | Old Backend API | Old Backend Source | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DASH-API-001 | `/api/v1/admin/auth/login` | POST | authService.real.ts:46 | `/api/v1/admin/auth/login` | YES — admin.routes.ts authRouter POST /login | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-002 | `/api/v1/admin/analytics/realtime` | GET | dashboardService.real.ts:91 | `/api/v1/admin/analytics/realtime` | YES — analytics.routes.ts GET /realtime | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-003 | `/api/v1/admin/orders` | GET | orderService.real.ts:182 | `/api/v1/admin/orders` | YES — admin.routes.ts GET /orders | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-004 | `/api/v1/admin/orders/:id` | GET | orderService.real.ts:188 | `/api/v1/admin/orders/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-005 | `/api/v1/admin/orders/:id/logs` | GET | orderService.real.ts:197 | `/api/v1/admin/orders/:id/logs` | YES — GET /orders/:id/logs | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-006 | `/api/v1/customer/orders/:id/update-status` | PUT | orderService.real.ts:212 | `/api/v1/customer/orders/:id/update-status` | YES — order.routes.ts | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-007 | `/api/v1/admin/orders` | POST | orderService.real.ts:229 | `/api/v1/admin/orders` | YES — placeOrderOnBehalf | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-008 | `/api/v1/admin/orders/:id/reassign-picker` | POST | pickingService.real.ts:92 | NOT FOUND | NO — not found in selorg-service-development | Historical parity / not live | Legacy modular apps — VERIFY | NEW API REQUIRED |
+| DASH-API-009 | `/api/v1/admin/products` | GET | catalogService.real.ts:54 | `/api/v1/admin/products` | YES — /api/v1/admin/products | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-010 | `/api/v1/admin/products` | POST | catalogService.real.ts:90 | `/api/v1/admin/products` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-011 | `/api/v1/admin/products/:id` | PUT | catalogService.real.ts:94 | `/api/v1/admin/products/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-012 | `/api/v1/admin/products/:id` | DELETE | catalogService.real.ts:98 | `/api/v1/admin/products/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-013 | `/api/v1/admin/products/bulk-upload` | POST | catalogService.real.ts:105 | `/api/v1/admin/products/bulk-upload` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-014 | `/api/v1/admin/products/bulk-upload/template` | GET | BulkUploadModal.tsx:10 | `/api/v1/admin/products/bulk-upload/template` | YES — products.admin.routes.ts | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-015 | `/api/v1/customer/admin/coupons` | GET | promotionsService.real.ts:8 | `/api/v1/customer/admin/coupons` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-016 | `/api/v1/customer/admin/coupons/:code` | PUT | promotionsService.real.ts:33 | `/api/v1/customer/admin/coupons/:code` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-017 | `/api/v1/customer/banners` | GET | promotionsService.real.ts:21 | `/api/v1/customer/banners` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-018 | `/api/v1/admin/analytics/revenue` | GET | promotionsService.real.ts:27 | `/api/v1/admin/analytics/revenue` | YES — analytics GET /revenue | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-019 | `/api/v1/customer/admin/categories/all` | GET | categoryService.real.ts:51 | `/api/v1/customer/admin/categories/all` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-020 | `/api/v1/customer/admin/categories` | POST | categoryService.real.ts:63 | `/api/v1/customer/admin/categories` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-021 | `/api/v1/customer/admin/categories/:id` | PUT | categoryService.real.ts:58 | `/api/v1/customer/admin/categories/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-022 | `/api/v1/customer/admin/categories/:id` | DELETE | categoryService.real.ts:81 | `/api/v1/customer/admin/categories/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-023 | `/api/v1/admin/customers` | GET | customerService.real.ts:8 | `/api/v1/admin/customers` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-024 | `/api/v1/admin/customers/:id` | GET | customerService.real.ts:16 | `/api/v1/admin/customers/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-025 | `/api/v1/admin/customers` | POST | customerService.real.ts:24 | `/api/v1/admin/customers` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-026 | `/api/v1/admin/customers/:id` | PATCH | customerService.real.ts:20 | `/api/v1/admin/customers/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-027 | `/api/v1/admin/customers/:id/wallet/credit` | POST | customerService.real.ts:15 | `/api/v1/admin/customers/:id/wallet/credit` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-028 | `/api/v1/admin/support/tickets` | GET | cxTicketService.real.ts / supportTicketService.real.ts:8 | `/api/v1/admin/support/tickets` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-029 | `/api/v1/admin/support/tickets/:id/notes` | POST | cxTicketService / supportTicketService:14 | `/api/v1/admin/support/tickets/:id/notes` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-030 | `/api/v1/admin/support/tickets/:id/assign` | POST | cxTicketService / supportTicketService:22 | `/api/v1/admin/support/tickets/:id/assign` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-031 | `/api/v1/admin/support/tickets/:id` | PATCH | cxTicketService / supportTicketService:18 | `/api/v1/admin/support/tickets/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-032 | `/api/v1/customer/admin/cms/pages` | GET | contentService.real.ts:7 | `/api/v1/customer/admin/cms/pages` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-033 | `/api/v1/customer/admin/cms/pages/:id` | PUT | contentService.real.ts:14 | `/api/v1/customer/admin/cms/pages/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-034 | `/api/v1/customer/admin/cms/media` | GET | mediaService.real.ts:7 | `/api/v1/customer/admin/cms/media` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-035 | `/api/v1/customer/admin/cms/media/:id` | DELETE | mediaService.real.ts:13 | `/api/v1/customer/admin/cms/media/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-036 | `/api/v1/customer/admin/home/sections` | GET | homeSectionService.real.ts:7 | `/api/v1/customer/admin/home/sections` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-037 | `/api/v1/customer/admin/home/sections/:id` | PUT | homeSectionService.real.ts:13 | `/api/v1/customer/admin/home/sections/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-038 | `/api/v1/customer/admin/home/sections/reorder` | POST | homeSectionService.real.ts:19 | `/api/v1/customer/admin/home/sections/reorder` | YES — home.routes.ts | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-039 | `/api/v1/darkstore/packing/queue` | GET | bagsService.real.ts:8 | `/api/v1/darkstore/packing/queue` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-040 | `/api/v1/darkstore/orders/:id/bag-rack` | PATCH | bagsService.real.ts:16 | `/api/v1/darkstore/orders/:id/bag-rack` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-041 | `/api/v1/customer/admin/merch/stores` | GET | useStores.ts:32 | `/api/v1/customer/admin/merch/stores` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-042 | `/api/v1/darkstore/inventory/stock-levels` | GET | useStoreInventory.ts:25 | `/api/v1/darkstore/inventory/stock-levels` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-043 | `/api/v1/darkstore/inventory/shelves` | GET | useRacks.ts:41 | `/api/v1/darkstore/inventory/shelves` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-044 | `/api/v1/darkstore/reports/export` | POST | ReportsCatalogPage.tsx:33 | NOT FOUND | PARTIAL — GET /reports/export and POST /analytics/export exist; POST /reports/export NOT found | Historical parity / not live | Legacy modular apps — VERIFY | UNKNOWN — VERIFY |
+| DASH-API-045 | `/api/v1/darkstore/reports/inventory` | GET | ReportsCatalogPage.tsx:44 | `/api/v1/darkstore/reports/inventory` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-046 | `/api/v1/darkstore/reports/staff` | GET | ReportsCatalogPage.tsx:45 | `/api/v1/darkstore/reports/staff` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-047 | `/api/v1/darkstore/reports/compliance` | GET | ReportsCatalogPage.tsx:46 | `/api/v1/darkstore/reports/compliance` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-048 | `/api/v1/darkstore/reports/export` | GET | ReportsCatalogPage.tsx:47 | `/api/v1/darkstore/reports/export` | YES — GET /reports/export | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-049 | `/api/v1/darkstore/hsd/fleet` | GET | useScanner.ts:33 | `/api/v1/darkstore/hsd/fleet` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-050 | `/api/v1/darkstore/hsd/logs` | GET | useScanner.ts:63 | `/api/v1/darkstore/hsd/logs` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-051 | `/api/v1/darkstore/utilities/audit-logs` | GET | useScanHistory.ts:31 | `/api/v1/darkstore/utilities/audit-logs` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-052 | `/api/v1/admin/audit/logs` | GET | useAuditLog.ts:40 | `/api/v1/admin/audit/logs` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-053 | `/api/v1/admin/fraud/alerts` | GET | exceptionsService.real.ts:7 | `/api/v1/admin/fraud/alerts` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-054 | `/api/v1/admin/fraud/alerts/:id` | PATCH | exceptionsService.real.ts:13 | `/api/v1/admin/fraud/alerts/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-055 | `/api/v1/rider/dispatch/map/riders` | GET | ridersService.real.ts:29 | `/api/v1/rider/dispatch/map/riders` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-056 | `/api/v1/admin/riders` | GET | ridersService / directory / approvals:50 | `/api/v1/admin/riders` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-057 | `/api/v1/rider/fleet/summary` | GET | ridersService.real.ts:68 | `/api/v1/rider/fleet/summary` | YES — verify exact path | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-058 | `/api/v1/admin/riders/:id/status` | PATCH | approvalService / directoryService:19 | `/api/v1/admin/riders/:id/status` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-059 | `/api/v1/admin/picker/pickers` | GET | directoryService.real.ts:7 | `/api/v1/admin/picker/pickers` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-060 | `/api/v1/admin/picker/pickers/:id/status` | PATCH | directoryService.real.ts:18 | `/api/v1/admin/picker/pickers/:id/status` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-061 | `/api/v1/admin/picker/pickers/:id/assignment` | PATCH | rosterService.real.ts:17 | `/api/v1/admin/picker/pickers/:id/assignment` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-062 | `/api/v1/admin/picker/shift-change-requests` | GET | rosterService.real.ts:7 | `/api/v1/admin/picker/shift-change-requests` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-063 | `/api/v1/admin/picker/shift-change-requests/:id/decision` | POST | rosterService.real.ts:13 | `/api/v1/admin/picker/shift-change-requests/:id/decision` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-064 | `/api/v1/admin/picker/approvals` | GET | approvalService.real.ts:6 | `/api/v1/admin/picker/approvals` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-065 | `/api/v1/admin/picker/approvals/:id/decision` | POST | approvalService.real.ts:21 | NOT FOUND | NO — decision route missing; GET /approvals stub only | Historical parity / not live | Legacy modular apps — VERIFY | NEW API REQUIRED |
+| DASH-API-066 | `/api/v1/admin/picker/approvals/:id OR /api/v1/admin/riders/:id` | PATCH | approvalService.real.ts:25 | NOT FOUND | PARTIAL — pathForKind patch; exact reviewer field support UNKNOWN | Historical parity / not live | Legacy modular apps — VERIFY | UNKNOWN — VERIFY |
+| DASH-API-067 | `/api/v1/warehouse/staff/shifts` | GET | shiftsService.real.ts:9 | `/api/v1/warehouse/staff/shifts` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-068 | `/api/v1/warehouse/staff/shifts/:id` | GET | shiftsService.real.ts:26 | `/api/v1/warehouse/staff/shifts/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-069 | `/api/v1/warehouse/staff/shifts` | POST | shiftsService.real.ts:27 | `/api/v1/warehouse/staff/shifts` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-070 | `/api/v1/warehouse/staff/shifts/:id` | PUT | shiftsService.real.ts:17 | `/api/v1/warehouse/staff/shifts/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-071 | `/api/v1/admin/finance/rider-cash/payouts` | GET | earningsService.real.ts:9 | `/api/v1/admin/finance/rider-cash/payouts` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-072 | `/api/v1/admin/finance/picker-withdrawals` | GET | earningsService.real.ts:10 | `/api/v1/admin/finance/picker-withdrawals` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-073 | `/api/v1/admin/finance/picker-withdrawals/:id` | PATCH | earningsService.real.ts:18 | `/api/v1/admin/finance/picker-withdrawals/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-074 | `/api/v1/admin/finance/approvals/:id/decision` | POST | earningsService / earningRuleService:21 | `/api/v1/admin/finance/approvals/:id/decision` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-075 | `/api/v1/admin/finance/vendor-payments/payments` | GET | payoutsService.real.ts:9 | `/api/v1/admin/finance/vendor-payments/payments` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-076 | `/api/v1/admin/finance/vendor-payments/payments/:id/advance` | POST | payoutsService.real.ts:17 | `/api/v1/admin/finance/vendor-payments/payments/:id/advance` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-077 | `/api/v1/admin/finance/config/commission-slabs` | GET | earningRuleService.real.ts:9 | `/api/v1/admin/finance/config/commission-slabs` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-078 | `/api/v1/warehouse/inbound/grns` | GET | grnService.real.ts:10 | `/api/v1/warehouse/inbound/grns` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-079 | `/api/v1/warehouse/inbound/grns/:id/start` | POST | grnService.real.ts:17 | `/api/v1/warehouse/inbound/grns/:id/start` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-080 | `/api/v1/warehouse/inbound/grns/:id/discrepancy` | POST | grnService / putawayService:22 | `/api/v1/warehouse/inbound/grns/:id/discrepancy` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-081 | `/api/v1/warehouse/inbound/grns/:id/complete` | POST | grnService.real.ts:31 | `/api/v1/warehouse/inbound/grns/:id/complete` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-082 | `/api/v1/warehouse/qc/inspections` | POST | grnService.real.ts:27 | `/api/v1/warehouse/qc/inspections` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-083 | `/api/v1/darkstore/inbound/putaway` | GET | putawayService.real.ts:10 | `/api/v1/darkstore/inbound/putaway` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-084 | `/api/v1/darkstore/inbound/putaway/:id/assign` | POST | putawayService.real.ts:17 | `/api/v1/darkstore/inbound/putaway/:id/assign` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-085 | `/api/v1/darkstore/inbound/putaway/:id/complete` | POST | putawayService.real.ts:18 | `/api/v1/darkstore/inbound/putaway/:id/complete` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-086 | `/api/v1/warehouse/transfers` | GET | transferService.real.ts:9 | `/api/v1/warehouse/transfers` | YES — verify path vs inventory/transfers | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-087 | `/api/v1/warehouse/transfers/:id/status` | PUT | transferService.real.ts:16 | `/api/v1/warehouse/transfers/:id/status` | YES — verify exact mount | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-088 | `/api/v1/warehouse/inventory/items` | GET | useWarehouseInventory.ts:30 | `/api/v1/warehouse/inventory/items` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-089 | `/api/v1/warehouse/utilities/zones` | GET | hierarchyService.ts:29 | `/api/v1/warehouse/utilities/zones` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-090 | `/api/v1/admin/vendor/vendors` | GET | vendorService.real.ts:7 | `/api/v1/admin/vendor/vendors` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-091 | `/api/v1/admin/vendor/vendors/:id/stage` | PATCH | vendorService.real.ts:14 | `/api/v1/admin/vendor/vendors/:id/stage` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-092 | `/api/v1/admin/users` | GET | usersService.real.ts:7 | `/api/v1/admin/users` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-093 | `/api/v1/admin/users` | POST | usersService.real.ts:18 | `/api/v1/admin/users` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-094 | `/api/v1/admin/users/:id` | PUT | usersService.real.ts:14 | `/api/v1/admin/users/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-095 | `/api/v1/admin/users/verification/send-otp` | POST | usersService.real.ts:22 | `/api/v1/admin/users/verification/send-otp` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-096 | `/api/v1/admin/users/verification/verify-otp` | POST | usersService.real.ts:26 | `/api/v1/admin/users/verification/verify-otp` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-097 | `/api/v1/admin/roles` | GET | rolesService.real.ts:13 | `/api/v1/admin/roles` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-098 | `/api/v1/admin/platform-config` | GET | settingsService.real.ts:7 | `/api/v1/admin/platform-config` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-099 | `/api/v1/admin/platform-config/:id` | PUT | settingsService.real.ts:13 | `/api/v1/admin/platform-config/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-100 | `/api/v1/admin/platform-config/workspace.:moduleId` | GET | workspaceService.real.ts:8 | `/api/v1/admin/platform-config/workspace.:moduleId` | YES — GET /platform-config/:key | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-101 | `/api/v1/admin/notifications/templates` | GET | notificationService.real.ts:8 | `/api/v1/admin/notifications/templates` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-102 | `/api/v1/admin/notifications/templates/:id` | PUT | notificationService.real.ts:20 | `/api/v1/admin/notifications/templates/:id` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-103 | `/api/v1/admin/notifications/history` | GET | notificationService.real.ts:14 | `/api/v1/admin/notifications/history` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-104 | `/api/v1/admin/notifications/history/:id/retry` | POST | notificationService.real.ts:24 | `/api/v1/admin/notifications/history/:id/retry` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-105 | `/api/v1/admin/integrations/health` | GET | integrationService.real.ts:7 | `/api/v1/admin/integrations/health` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-106 | `/api/v1/admin/integrations/:system/test` | POST | integrationService.real.ts:13 | `/api/v1/admin/integrations/:system/test` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-107 | `/api/v1/admin/app-settings` | GET | notificationPrefsService.real.ts:8 | `/api/v1/admin/app-settings` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+| DASH-API-108 | `/api/v1/admin/app-settings` | PUT | notificationPrefsService.real.ts:12 | `/api/v1/admin/app-settings` | YES | Historical parity / not live | Legacy modular apps — VERIFY | ACTIVE — NEW BACKEND |
+
+## Consistency check
+
+| Check | Result |
+| --- | --- |
+| Every Dashboard API has ID | Yes (108) |
+| Frontend calls New Backend only | Yes |
+| New → Old HTTP dependency | None found |
+| Missing New Backend routes | 2 (DASH-API-008, DASH-API-065) |
+| Stubbed admin rider/picker surfaces | Several `/admin/riders`, `/admin/picker/*` return empty/ack |
+| Unused FE call sites | 3 methods/hooks; 1 unique endpoint (`DELETE` products) unused by UI |
+| Method/path mismatches to verify | 2 (DASH-API-044, DASH-API-066) |

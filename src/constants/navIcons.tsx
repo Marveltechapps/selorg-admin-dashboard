@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  ShieldCheck,
   ShoppingCart,
   ClipboardList,
   PackageCheck,
@@ -84,6 +85,7 @@ export const NAV_ICONS: Record<ModuleId, IconComponent> = {
   "picker-dir": UserCog,
   "rider-earn": BadgeIndianRupee,
   "picker-earn": BadgeIndianRupee,
+  "payout-kyc": ShieldCheck,
   "earn-rules": ScrollText,
   payouts: Wallet,
   shifts: Clock,

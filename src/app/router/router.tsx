@@ -76,6 +76,9 @@ const PickerEarningsPage = lazy(() =>
 const PayoutsPage = lazy(() =>
   import("@/modules/workforce/pages/PayoutsPage").then((m) => ({ default: m.PayoutsPage }))
 );
+const PayoutVerificationsPage = lazy(() =>
+  import("@/modules/workforce/pages/PayoutVerificationsPage").then((m) => ({ default: m.PayoutVerificationsPage }))
+);
 const ShiftsPage = lazy(() => import("@/modules/workforce/pages/ShiftsPage").then((m) => ({ default: m.ShiftsPage })));
 const RosterPage = lazy(() => import("@/modules/workforce/pages/RosterPage").then((m) => ({ default: m.RosterPage })));
 const WarehouseHierarchyPage = lazy(() =>
@@ -159,6 +162,7 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "picker-dir": PickerDirectoryPage,
   "rider-earn": RiderEarningsPage,
   "picker-earn": PickerEarningsPage,
+  "payout-kyc": PayoutVerificationsPage,
   payouts: PayoutsPage,
   shifts: ShiftsPage,
   roster: RosterPage,

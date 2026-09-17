@@ -37,7 +37,7 @@ const OWNED_MODULES: Partial<Record<Role, ModuleId[]>> = {
     "rider-support",
   ],
   "Customer Support": ["customers", "support", "returns", "rider-support", "picker-support"],
-  "Finance Admin": ["payments", "returns", "rider-earn", "picker-earn", "payouts", "earn-rules"],
+  "Finance Admin": ["payments", "returns", "rider-earn", "picker-earn", "payout-kyc", "payouts", "earn-rules"],
   "Catalog Manager": ["catalog", "categories", "promotions", "cms", "cms-home", "cms-media", "cms-cal"],
 };
 
@@ -46,6 +46,7 @@ const APPROVE_MODULES: Partial<Record<Role, ModuleId[]>> = {
   "Rider Manager": ["rider-approvals"],
   "Dark Store Manager": ["picker-approvals"],
   "Catalog Manager": ["catalog", "promotions"],
+  "Finance Admin": ["payout-kyc"],
 };
 
 const ASSIGN_MODULES: Partial<Record<Role, ModuleId[]>> = {

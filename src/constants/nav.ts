@@ -35,6 +35,7 @@ export type ModuleId =
   | "picker-dir"
   | "rider-earn"
   | "picker-earn"
+  | "payout-kyc"
   | "earn-rules"
   | "payouts"
   | "shifts"
@@ -153,6 +154,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "picker-dir", label: "Picker Directory", defaultCount: "26" },
       { id: "rider-earn", label: "Rider Earnings" },
       { id: "picker-earn", label: "Picker Earnings" },
+      { id: "payout-kyc", label: "Payout Verification" },
       { id: "earn-rules", label: "Earning Rules", defaultCount: "9" },
       { id: "shifts", label: "Shift Templates", defaultCount: "6" },
       { id: "roster", label: "Roster & Assignment" },
@@ -228,6 +230,7 @@ export const MODULE_BREADCRUMBS: Record<ModuleId, [string, string]> = {
   "picker-dir": ["Workforce", "Picker Directory"],
   "rider-earn": ["Workforce", "Rider Earnings"],
   "picker-earn": ["Workforce", "Picker Earnings"],
+  "payout-kyc": ["Workforce", "Bank & UPI Verification"],
   "earn-rules": ["Workforce", "Earning Rules"],
   payouts: ["Workforce", "Weekly Payout Runs"],
   shifts: ["Workforce", "Shift Templates"],

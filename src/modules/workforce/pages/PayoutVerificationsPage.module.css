@@ -1,0 +1,182 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.noticeCard {
+  padding: 14px 16px;
+  border-left: 3px solid var(--brand);
+}
+
+.noticeTitle {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.noticeBody {
+  margin: 5px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--mu);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tabChip {
+  padding: 7px 13px;
+  border: 1px solid var(--bd);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.tabChip[data-active="true"] {
+  background: var(--bsoft);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.search {
+  flex: 0 1 280px;
+  padding: 8px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  background: var(--card);
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rowHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.picker {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.phone {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mu);
+  font-family: var(--font-mono);
+}
+
+.badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--soft);
+}
+
+.fieldValue {
+  font-size: 12px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.fieldLabel {
+  font-size: 8.5px;
+  color: var(--mu);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.rejection {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--red-tx);
+}
+
+.actionsRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reasonBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reasonInput {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  background: var(--card);
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.reasonActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
