@@ -6,12 +6,16 @@ import {
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import {
   prepareUpload, processSheet, downloadMastersheetTemplate,
-  saveUploadHistory, fetchUploadHistory,
+  finalizeUpload, fetchUploadHistory, fetchActiveVersion,
 } from "@/services/catalog/mastersheetService";
-import type { SheetKey, SheetResult, UploadHistoryRecord } from "@/services/catalog/mastersheetService";
+import type {
+  SheetKey, SheetResult, UploadHistoryRecord, FinalizeResult,
+} from "@/services/catalog/mastersheetService";
 import styles from "./MasterSheetPage.module.css";
 
 /* ── Constants ─────────────────────────────────────────────────────── */
+const MAX_FILE_BYTES = 30 * 1024 * 1024;
+
 const SHEET_ORDER: SheetKey[] = [
   "sku-master",
   "categories",
@@ -29,6 +33,10 @@ const SHEET_LABELS: Record<SheetKey, string> = {
   "home-page-content": "Home Page Content",
   subcategories: "Subcategories",
 };
+
+function sheetDisplayName(key: SheetKey): string {
+  return SHEET_LABELS[key];
+}
 
 /* ── Types ─────────────────────────────────────────────────────────── */
 type SheetStatus = "waiting" | "processing" | "done" | "error" | "skipped-all";
@@ -68,6 +76,7 @@ function SheetRow({ sheetKey, state, onToggle }: {
             {status === "waiting"    && "Waiting…"}
             {status === "processing" && "Processing…"}
             {status === "error"      && (error ?? "Failed")}
+            {status === "skipped-all" && (error ?? "Sheet not found in file")}
             {status === "done" && result && (
               <span className={styles.statRow}>
                 {result.created > 0  && <span className={styles.chip} data-t="created">+{result.created} created</span>}
@@ -171,9 +180,20 @@ export function MasterSheetPage() {
   const [history, setHistory] = useState<UploadHistoryRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const [finalizeResult, setFinalizeResult] = useState<FinalizeResult | null>(null);
+  const [activeInfo, setActiveInfo] = useState<string | null>(null);
 
   useEffect(() => {
     fetchUploadHistory().then(setHistory).catch(() => {}).finally(() => setHistoryLoading(false));
+    fetchActiveVersion()
+      .then((v) => {
+        if (!v) { setActiveInfo(null); return; }
+        const when = v.activatedAt
+          ? new Date(v.activatedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+          : "";
+        setActiveInfo(`Active master: ${v.fileName}${when ? ` · ${when}` : ""}${v.contentRevisionAfter != null ? ` · rev ${v.contentRevisionAfter}` : ""}`);
+      })
+      .catch(() => setActiveInfo(null));
   }, []);
 
   function resetSheets() {
@@ -192,9 +212,18 @@ export function MasterSheetPage() {
       setPageError("Only .xlsx and .xls files are supported");
       return;
     }
+    if (f.size > MAX_FILE_BYTES) {
+      setPageError("File exceeds 30 MB limit");
+      return;
+    }
+    if (f.size === 0) {
+      setPageError("Invalid Excel file — file is empty");
+      return;
+    }
     setFile(f);
     setPageError(null);
     setDone(false);
+    setFinalizeResult(null);
     resetSheets();
   }
 
@@ -203,6 +232,7 @@ export function MasterSheetPage() {
     setRunning(true);
     setDone(false);
     setPageError(null);
+    setFinalizeResult(null);
     resetSheets();
     setCurrentStep(0);
 
@@ -211,23 +241,31 @@ export function MasterSheetPage() {
     ) as Record<SheetKey, SheetState>;
 
     try {
-      // Step 1: prepare (upload file once)
-      const { jobId, sheetsFound } = await prepareUpload(file);
+      // Step 1: prepare (upload + validate required sheets/columns)
+      const prepared = await prepareUpload(file);
+      const { jobId, sheetsFound, versionId } = prepared;
+      const warningCount = prepared.validation?.warningCount ?? prepared.validation?.warnings?.length ?? 0;
+      if (warningCount > 0) {
+        const sample = (prepared.validation?.warnings || []).slice(0, 3).map((w) => w.message).join('; ');
+        setPageError(
+          `Import started with ${warningCount} row warning(s) (duplicates / invalid cells will be upserted or skipped). ${sample}${warningCount > 3 ? '…' : ''}`,
+        );
+      }
 
-      // Step 2: process each sheet sequentially
+      // Step 2: process each sheet sequentially into MongoDB
       for (let i = 0; i < SHEET_ORDER.length; i++) {
         const key = SHEET_ORDER[i]!;
-        const sheetName = key === "sku-master" ? "SKU Master"
-          : key === "categories" ? "Categories"
-          : key === "category-display-image" ? "Category Display Image"
-          : key === "banner-details" ? "Banner Details"
-          : key === "home-page-content" ? "Home Page Content"
-          : "Subcategories";
+        const sheetName = sheetDisplayName(key);
 
         const exists = sheetsFound.some(
           (s) => s.toLowerCase().replace(/\s+/g, "") === sheetName.toLowerCase().replace(/\s+/g, ""),
         );
-        if (!exists) continue;
+        if (!exists) {
+          const msg = `Required sheet "${sheetName}" not found in file`;
+          patchSheet(key, { status: "skipped-all", error: msg, result: null });
+          finalStates[key] = { status: "skipped-all", result: null, error: msg, expanded: null };
+          continue;
+        }
 
         setCurrentStep(i + 1);
         patchSheet(key, { status: "processing", result: null, error: null });
@@ -240,11 +278,60 @@ export function MasterSheetPage() {
         } catch (e) {
           patchSheet(key, { status: "error", error: (e as Error).message });
           finalStates[key] = { status: "error", result: null, error: (e as Error).message, expanded: null };
+          // Stop remaining sheets — failed import must not continue writing live catalog
+          for (let j = i + 1; j < SHEET_ORDER.length; j++) {
+            const skippedKey = SHEET_ORDER[j]!;
+            const msg = `Skipped — prerequisite "${SHEET_LABELS[key]}" failed`;
+            patchSheet(skippedKey, { status: "error", error: msg, result: null });
+            finalStates[skippedKey] = { status: "error", result: null, error: msg, expanded: null };
+          }
+          break;
         }
       }
 
-      // Save to history (non-blocking)
-      persistHistory(finalStates, file.name).catch(() => {});
+      // Step 3: activate only on full success (bumps contentRevision)
+      const summaries = SHEET_ORDER.map((k) => {
+        const st = finalStates[k];
+        if (st.status === "done" && st.result) {
+          return {
+            sheetKey: k,
+            totalRows: st.result.totalRows,
+            created: st.result.created,
+            updated: st.result.updated,
+            skipped: st.result.skipped,
+            errorCount: st.result.errors.length,
+            status: "done" as const,
+          };
+        }
+        if (st.status === "skipped-all") {
+          return {
+            sheetKey: k,
+            totalRows: 0, created: 0, updated: 0, skipped: 0, errorCount: 0,
+            status: "missing" as const,
+            error: st.error ?? "missing",
+          };
+        }
+        return {
+          sheetKey: k,
+          totalRows: 0, created: 0, updated: 0, skipped: 0, errorCount: 1,
+          status: "error" as const,
+          error: st.error ?? "Processing failed",
+        };
+      });
+
+      const fin = await finalizeUpload(jobId, file.name, summaries);
+      setFinalizeResult(fin);
+      if (!fin.activated) {
+        setPageError(fin.message || "Import was not activated — previous active master data remains.");
+      } else {
+        setPageError(null);
+        setActiveInfo(
+          `Active master: ${file.name}${fin.contentRevision != null ? ` · rev ${fin.contentRevision}` : ""} · version ${versionId.slice(0, 8)}…`,
+        );
+      }
+
+      const updated = await fetchUploadHistory().catch(() => null);
+      if (updated) setHistory(updated);
     } catch (e) {
       setPageError((e as Error).message);
     } finally {
@@ -252,19 +339,6 @@ export function MasterSheetPage() {
       setDone(true);
       setCurrentStep(0);
     }
-  }
-
-  // Called once after all sheets finish — saves record and refreshes history panel
-  async function persistHistory(sheetStates: Record<SheetKey, SheetState>, fileName: string) {
-    const summaries = SHEET_ORDER
-      .filter((k) => sheetStates[k].status === "done" && sheetStates[k].result)
-      .map((k) => {
-        const r = sheetStates[k].result!;
-        return { sheetKey: k, totalRows: r.totalRows, created: r.created, updated: r.updated, skipped: r.skipped, errorCount: r.errors.length };
-      });
-    await saveUploadHistory(fileName, summaries);
-    const updated = await fetchUploadHistory();
-    setHistory(updated);
   }
 
   function toggleSection(key: SheetKey, section: "skipped" | "errors") {
@@ -289,14 +363,17 @@ export function MasterSheetPage() {
     }
   }
 
-  const completedSheets = SHEET_ORDER.filter((k) => sheets[k].status === "done").length;
+  const completedSheets = SHEET_ORDER.filter(
+    (k) => sheets[k].status === "done" || sheets[k].status === "skipped-all" || sheets[k].status === "error",
+  ).length;
   const totalSheets = SHEET_ORDER.length;
-  // Add 0.5 for the sheet currently in progress so bar moves from the start
   const pct = done ? 100 : running
     ? Math.round(((completedSheets + 0.5) / totalSheets) * 100)
     : 0;
 
-  const hasAnyResult = SHEET_ORDER.some((k) => sheets[k].status === "done" || sheets[k].status === "error");
+  const hasAnyResult = SHEET_ORDER.some(
+    (k) => sheets[k].status === "done" || sheets[k].status === "error" || sheets[k].status === "skipped-all",
+  );
 
   return (
     <div className={styles.wrap}>
@@ -313,8 +390,14 @@ export function MasterSheetPage() {
             <ol className={styles.howToList}>
               <li>Download the master sheet template (one .xlsx with all 6 tabs).</li>
               <li>Fill in data across all tabs: SKU Master, Categories, Category Display Image, Banner Details, Home Page Content and Subcategories.</li>
-              <li>Upload the filled file — each sheet is processed in order and results are shown live.</li>
+              <li>Upload the filled file — each sheet is validated, parsed, stored in the database, then activated as the live master data.</li>
             </ol>
+
+            {activeInfo && (
+              <div className={styles.totalRows} style={{ marginBottom: 12, color: "var(--fg, #166534)" }}>
+                {activeInfo}
+              </div>
+            )}
 
             <div className={styles.sheetList}>
               {SHEET_ORDER.map((key, i) => {
@@ -324,6 +407,7 @@ export function MasterSheetPage() {
                     {st === "processing" && <Loader size={11} className={styles.spin} />}
                     {st === "done"       && <CheckCircle size={11} />}
                     {st === "error"      && <AlertCircle size={11} />}
+                    {st === "skipped-all" && <AlertCircle size={11} />}
                     {(st === "waiting")  && <span className={styles.stepNum}>{i + 1}</span>}
                     {SHEET_LABELS[key]}
                   </div>
@@ -386,6 +470,13 @@ export function MasterSheetPage() {
               </div>
             )}
 
+            {finalizeResult?.activated && (
+              <div className={styles.totalRows} style={{ marginTop: 8, color: "#166534" }}>
+                <CheckCircle size={13} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                {finalizeResult.message}
+              </div>
+            )}
+
             {/* Actions */}
             <div className={styles.uploadActions}>
               <button
@@ -400,7 +491,7 @@ export function MasterSheetPage() {
               </button>
               {file && !running && (
                 <button type="button" className={styles.clearBtn}
-                  onClick={() => { setFile(null); setDone(false); setPageError(null); resetSheets(); }}>
+                  onClick={() => { setFile(null); setDone(false); setPageError(null); setFinalizeResult(null); resetSheets(); }}>
                   Clear
                 </button>
               )}
@@ -430,7 +521,7 @@ export function MasterSheetPage() {
                 {done && (
                   <div className={styles.dismissRow}>
                     <button type="button" className={styles.clearBtn}
-                      onClick={() => { setDone(false); setFile(null); setPageError(null); resetSheets(); }}>
+                      onClick={() => { setDone(false); setFile(null); setPageError(null); setFinalizeResult(null); resetSheets(); }}>
                       <X size={11} style={{ verticalAlign: "middle" }} /> Dismiss results
                     </button>
                   </div>
@@ -484,6 +575,17 @@ export function MasterSheetPage() {
                     <span className={styles.historyTime}>{timeStr}</span>
                     <span className={styles.historyBy}>by {rec.uploadedByName || "Admin"}</span>
                     <span className={styles.historyFile}>· {rec.fileName}</span>
+                    {rec.versionId && (
+                      <span className={styles.historyFile}>· v {rec.versionId.slice(0, 8)}</span>
+                    )}
+                    {rec.status && (
+                      <span
+                        className={styles.chip}
+                        data-t={rec.isActive || rec.status === "active" ? "created" : rec.status === "failed" ? "error" : "skipped"}
+                      >
+                        {rec.isActive ? "active" : rec.status}
+                      </span>
+                    )}
                   </div>
                   <div className={styles.historyStats}>
                     {rec.totalCreated > 0 && <span className={styles.chip} data-t="created">+{rec.totalCreated}</span>}
