@@ -1,5 +1,16 @@
 import { useMemo, useState } from "react";
-import { useRacks, useRackStoreSummaries } from "@/modules/darkstore/hooks/useRacks";
+import { Printer, Trash2, ToggleLeft, ToggleRight, Plus, ChevronDown, ChevronUp, Barcode } from "lucide-react";
+import {
+  useRacks,
+  useRackStoreSummaries,
+  useStagingRackReport,
+  useCreateStagingRack,
+  useUpdateStagingRack,
+  useMarkLabelPrinted,
+  useDeleteStagingRack,
+  type StagingRackInput,
+} from "@/modules/darkstore/hooks/useRacks";
+import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -7,29 +18,58 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
+import { Dialog } from "@/components/ui/Dialog";
 import { usePermission } from "@/hooks/usePermission";
-import { useUiStore } from "@/store/uiStore";
 import type { DsRack } from "@/types/darkstore";
 import type { KpiStat } from "@/types/common";
 import styles from "./RacksPage.module.css";
 
 const CONFIG = DARKSTORE_CONFIGS.racks;
-const TABS = CONFIG?.tabs ?? [];
+const TABS = ["All racks", "By store", "Near capacity", "Inactive", "Report"];
 const NEAR_CAPACITY_THRESHOLD = 0.85;
 
-function RackCard({ rack }: { rack: DsRack }) {
+const EMPTY_FORM: StagingRackInput = {
+  darkStoreId: "",
+  name: "",
+  zone: "",
+  bagSlots: 10,
+  rackIdentifier: "",
+};
+
+// ─── Rack card ────────────────────────────────────────────────────────────────
+
+function RackCard({
+  rack,
+  onToggle,
+  onPrint,
+  onDelete,
+}: {
+  rack: DsRack;
+  onToggle: () => void;
+  onPrint: () => void;
+  onDelete: () => void;
+}) {
   const pct = rack.capacity > 0 ? rack.occupied / rack.capacity : 0;
   const nearCapacity = pct >= NEAR_CAPACITY_THRESHOLD;
+  const isActive = rack.statusRaw === "active";
+
   return (
     <Card className={styles.rackCard}>
       <div className={styles.cardTop}>
-        <span className={styles.rackId}>{rack.id}</span>
+        <div>
+          <div className={styles.rackId}>{rack.rackIdentifier}</div>
+          <div className={styles.rackName}>{rack.name}</div>
+        </div>
         <Badge label={rack.status.label} tone={rack.status.tone} />
       </div>
-      <div className={styles.cardMeta}>
-        {rack.store} · {rack.zone}
+
+      <div className={styles.cardMeta}>{rack.store} · {rack.zone}</div>
+      <div className={styles.barcodeRow}>
+        <Barcode size={10} />
+        <span>{rack.barcode}</span>
+        {rack.labelPrinted && <span className={styles.printedTag}>printed</span>}
       </div>
-      <div className={styles.cardMeta}>{rack.barcode}</div>
+
       <div className={styles.cardMeta}>
         {rack.occupied}/{rack.capacity} slots · {rack.available} available
       </div>
@@ -44,33 +84,217 @@ function RackCard({ rack }: { rack: DsRack }) {
           />
         ))}
       </div>
+
+      <div className={styles.cardActions}>
+        <button
+          type="button"
+          className={styles.actionBtn}
+          onClick={onPrint}
+          title="Print label"
+        >
+          <Printer size={12} />
+        </button>
+        <button
+          type="button"
+          className={styles.actionBtn}
+          onClick={onToggle}
+          title={isActive ? "Set inactive" : "Set active"}
+        >
+          {isActive ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
+        </button>
+        <button
+          type="button"
+          className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
+          onClick={onDelete}
+          title="Delete rack"
+        >
+          <Trash2 size={12} />
+        </button>
+      </div>
     </Card>
   );
 }
 
+// ─── Print label modal ────────────────────────────────────────────────────────
+
+function PrintLabelModal({ rack, onClose, onConfirm }: { rack: DsRack; onClose: () => void; onConfirm: () => void }) {
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title="Print Rack Label" description="Label details for this staging rack.">
+      <div className={styles.printPreview}>
+        <div className={styles.printBarcode}>{rack.barcode}</div>
+        <div className={styles.printMeta}>
+          <span>{rack.name}</span>
+          <span>{rack.store}</span>
+          <span>Zone: {rack.zone}</span>
+          <span>{rack.capacity} bag slots</span>
+        </div>
+        <div className={styles.printSlots}>
+          {Array.from({ length: rack.capacity }).map((_, i) => (
+            <div key={i} className={styles.printSlot}>Slot {i + 1}</div>
+          ))}
+        </div>
+      </div>
+      <div className={styles.formActions}>
+        <Button type="button" variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="primary" size="sm" onClick={onConfirm}>
+          <Printer size={13} /> Mark as Printed
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+// ─── Report panel ─────────────────────────────────────────────────────────────
+
+function ReportPanel() {
+  const { data: report, isLoading } = useStagingRackReport();
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  if (isLoading) return <p className={styles.emptyMsg}>Loading report…</p>;
+  if (!report) return <EmptyState title="No report data" />;
+
+  const { summary, byStore, byZone } = report;
+
+  return (
+    <div className={styles.reportWrap}>
+      <div className={styles.reportSummary}>
+        {[
+          { label: "Total Racks", value: summary.totalRacks },
+          { label: "Active", value: summary.activeRacks },
+          { label: "Inactive", value: summary.inactiveRacks },
+          { label: "Total Slots", value: summary.totalSlots },
+          { label: "Occupied", value: summary.totalOccupied },
+          { label: "Available", value: summary.totalAvailable },
+          { label: "Util %", value: `${summary.overallUtilPct}%` },
+          { label: "Labels Printed", value: summary.labelsPrinted },
+        ].map((s) => (
+          <div key={s.label} className={styles.reportKpi}>
+            <span className={styles.reportKpiVal}>{s.value}</span>
+            <span className={styles.reportKpiLabel}>{s.label}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className={styles.reportSection}>
+        <button
+          type="button"
+          className={styles.reportSectionHeader}
+          onClick={() => setExpanded(expanded === "store" ? null : "store")}
+        >
+          <span>By Dark Store</span>
+          {expanded === "store" ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+        {expanded === "store" && (
+          <div className={styles.reportTable}>
+            <div className={styles.reportTh}>
+              <span>Store</span><span>Racks</span><span>Slots</span><span>Occupied</span><span>Available</span>
+            </div>
+            {byStore.map((s) => (
+              <div key={s.storeCode} className={styles.reportTr}>
+                <span>{s.storeName} <small>({s.storeCode})</small></span>
+                <span>{s.racks}</span>
+                <span>{s.slots}</span>
+                <span>{s.occupied}</span>
+                <span>{s.available}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className={styles.reportSection}>
+        <button
+          type="button"
+          className={styles.reportSectionHeader}
+          onClick={() => setExpanded(expanded === "zone" ? null : "zone")}
+        >
+          <span>By Zone</span>
+          {expanded === "zone" ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+        {expanded === "zone" && (
+          <div className={styles.reportTable}>
+            <div className={styles.reportTh}>
+              <span>Zone</span><span>Racks</span><span>Slots</span><span>Occupied</span>
+            </div>
+            {byZone.map((z, i) => (
+              <div key={i} className={styles.reportTr}>
+                <span>{z.zone}</span>
+                <span>{z.racks}</span>
+                <span>{z.slots}</span>
+                <span>{z.occupied}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className={styles.reportSection}>
+        <button
+          type="button"
+          className={styles.reportSectionHeader}
+          onClick={() => setExpanded(expanded === "racks" ? null : "racks")}
+        >
+          <span>All Racks Detail</span>
+          {expanded === "racks" ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+        {expanded === "racks" && (
+          <div className={styles.reportTable}>
+            <div className={styles.reportTh} style={{ gridTemplateColumns: "1fr 1fr 1fr 60px 60px 60px 50px 60px" }}>
+              <span>Rack</span><span>Store</span><span>Zone</span><span>Slots</span><span>Occ</span><span>Avail</span><span>Util%</span><span>Status</span>
+            </div>
+            {report.racks.map((r) => (
+              <div key={r.rackId} className={styles.reportTr} style={{ gridTemplateColumns: "1fr 1fr 1fr 60px 60px 60px 50px 60px" }}>
+                <span>{r.name} <small>({r.rackId})</small></span>
+                <span>{r.darkStoreName}</span>
+                <span>{r.zone}</span>
+                <span>{r.bagSlots}</span>
+                <span>{r.occupiedSlots}</span>
+                <span>{r.availableSlots}</span>
+                <span>{r.utilPct}%</span>
+                <span>{r.status}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Main page ────────────────────────────────────────────────────────────────
+
 export function RacksPage() {
-  const [tab, setTab] = useState(TABS[0] ?? "All racks");
+  const [tab, setTab] = useState(TABS[0]);
   const { can } = usePermission();
-  const pushToast = useUiStore((s) => s.pushToast);
 
-  const { data: apiRacks } = useRacks();
-  const { data: apiStoreSummaries } = useRackStoreSummaries();
+  const { data: apiRacks = [], isLoading, isError, refetch } = useRacks();
+  const { data: storeSummaries = [] } = useRackStoreSummaries();
+  const { data: darkStores = [] } = useStoreRecords();
 
-  const racks = apiRacks ?? [];
-  const storeSummaries = apiStoreSummaries ?? [];
+  const createRack = useCreateStagingRack();
+  const updateRack = useUpdateStagingRack();
+  const markPrinted = useMarkLabelPrinted();
+  const deleteRack = useDeleteStagingRack();
 
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState<StagingRackInput>(EMPTY_FORM);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [printTarget, setPrintTarget] = useState<DsRack | null>(null);
+
+  const racks = apiRacks;
   const nearCapacity = useMemo(
     () => racks.filter((r) => r.capacity > 0 && r.occupied / r.capacity >= NEAR_CAPACITY_THRESHOLD),
     [racks]
   );
-  const inactive = useMemo(() => racks.filter((r) => r.status.label === "Inactive"), [racks]);
+  const inactive = useMemo(() => racks.filter((r) => r.statusRaw === "inactive"), [racks]);
 
   const liveKpis = useMemo((): KpiStat[] => {
     const totalCapacity = racks.reduce((s, r) => s + r.capacity, 0);
     const totalOccupied = racks.reduce((s, r) => s + r.occupied, 0);
     return [
       { label: "Racks", value: String(racks.length) },
-      { label: "Active", value: String(racks.filter((r) => r.status.label !== "Inactive").length) },
+      { label: "Active", value: String(racks.filter((r) => r.statusRaw === "active").length) },
       { label: "Bag slots", value: String(totalCapacity) },
       { label: "Occupied", value: String(totalOccupied) },
       { label: "Available", value: String(totalCapacity - totalOccupied) },
@@ -78,17 +302,72 @@ export function RacksPage() {
     ];
   }, [racks, inactive]);
 
+  function openCreate() {
+    setForm(EMPTY_FORM);
+    setFormError(null);
+    setShowCreate(true);
+  }
+
+  function handleCreateSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.darkStoreId) { setFormError("Select a dark store."); return; }
+    if (!form.name.trim()) { setFormError("Name is required."); return; }
+    if (!form.zone.trim()) { setFormError("Zone is required."); return; }
+    if (!form.rackIdentifier.trim()) { setFormError("Rack identifier is required."); return; }
+    setFormError(null);
+    createRack.mutate(
+      { ...form, name: form.name.trim(), zone: form.zone.trim(), rackIdentifier: form.rackIdentifier.trim().toUpperCase() },
+      {
+        onSuccess: () => { setShowCreate(false); setForm(EMPTY_FORM); },
+        onError: (err: Error) => setFormError(err.message),
+      }
+    );
+  }
+
+  function handleToggle(rack: DsRack) {
+    const nextStatus = rack.statusRaw === "active" ? "inactive" : "active";
+    updateRack.mutate({ id: rack.id, patch: { status: nextStatus } });
+  }
+
+  function handleMarkPrinted(rack: DsRack) {
+    markPrinted.mutate(rack.id, {
+      onSuccess: () => setPrintTarget(null),
+    });
+  }
+
+  function handleDelete(rack: DsRack) {
+    if (!confirm(`Delete rack "${rack.name}" (${rack.rackIdentifier})?`)) return;
+    deleteRack.mutate(rack.id);
+  }
+
+  function renderRackGrid(list: DsRack[]) {
+    if (list.length === 0) return <EmptyState title="No racks found" />;
+    return (
+      <div className={styles.rackGrid}>
+        {list.map((r) => (
+          <RackCard
+            key={r.id}
+            rack={r}
+            onToggle={() => handleToggle(r)}
+            onPrint={() => setPrintTarget(r)}
+            onDelete={() => handleDelete(r)}
+          />
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className={styles.wrap}>
       <PurposeBanner moduleId="racks" flow={CONFIG?.flow} activeIndex={CONFIG?.flowAt} />
 
       <div className={styles.headerRow}>
         <KpiStrip kpis={liveKpis} moduleId="racks" />
-        {can("racks", "create") ? (
-          <Button variant="primary" onClick={() => pushToast("New staging rack — draft created", "success")}>
-            + New staging rack
+        {can("racks", "create") && (
+          <Button variant="primary" size="sm" onClick={openCreate}>
+            <Plus size={13} /> New staging rack
           </Button>
-        ) : null}
+        )}
       </div>
 
       <div className={styles.tabs}>
@@ -99,7 +378,16 @@ export function RacksPage() {
         ))}
       </div>
 
-      {tab === "By store" ? (
+      {isLoading ? (
+        <p className={styles.emptyMsg}>Loading racks…</p>
+      ) : isError ? (
+        <div className={styles.errorCard}>
+          <p>Failed to load staging racks.</p>
+          <Button size="sm" variant="secondary" onClick={() => refetch()}>Retry</Button>
+        </div>
+      ) : tab === "Report" ? (
+        <ReportPanel />
+      ) : tab === "By store" ? (
         <div className={styles.storeGrid}>
           {storeSummaries.map((s) => (
             <Card key={s.store} className={styles.storeCard}>
@@ -107,52 +395,117 @@ export function RacksPage() {
                 <span className={styles.storeName}>{s.store}</span>
                 <Badge label={s.status.label} tone={s.status.tone} />
               </div>
-              <div className={styles.cardMeta}>
-                {s.rackCount} · {s.zones}
-              </div>
+              <div className={styles.cardMeta}>{s.rackCount} · {s.zones}</div>
               <div className={styles.statRow}>
-                <div className={styles.statCell}>
-                  <span className={styles.statValue}>{s.capacity}</span>
-                  <span className={styles.statLabel}>Capacity</span>
-                </div>
-                <div className={styles.statCell}>
-                  <span className={styles.statValue}>{s.occupied}</span>
-                  <span className={styles.statLabel}>Occupied</span>
-                </div>
-                <div className={styles.statCell}>
-                  <span className={styles.statValue}>{s.available}</span>
-                  <span className={styles.statLabel}>Available</span>
-                </div>
+                {[
+                  { label: "Capacity", value: s.capacity },
+                  { label: "Occupied", value: s.occupied },
+                  { label: "Available", value: s.available },
+                ].map((st) => (
+                  <div key={st.label} className={styles.statCell}>
+                    <span className={styles.statValue}>{st.value}</span>
+                    <span className={styles.statLabel}>{st.label}</span>
+                  </div>
+                ))}
               </div>
             </Card>
           ))}
         </div>
       ) : tab === "Near capacity" ? (
-        nearCapacity.length === 0 ? (
-          <EmptyState title="No racks near capacity" />
-        ) : (
-          <div className={styles.rackGrid}>
-            {nearCapacity.map((r) => (
-              <RackCard key={r.id} rack={r} />
-            ))}
-          </div>
-        )
+        renderRackGrid(nearCapacity)
       ) : tab === "Inactive" ? (
-        inactive.length === 0 ? (
-          <EmptyState title="No inactive racks" />
-        ) : (
-          <div className={styles.rackGrid}>
-            {inactive.map((r) => (
-              <RackCard key={r.id} rack={r} />
-            ))}
-          </div>
-        )
+        renderRackGrid(inactive)
       ) : (
-        <div className={styles.rackGrid}>
-          {racks.map((r) => (
-            <RackCard key={r.id} rack={r} />
-          ))}
-        </div>
+        renderRackGrid(racks)
+      )}
+
+      {/* Create dialog */}
+      <Dialog
+        open={showCreate}
+        onOpenChange={(open) => { if (!open) { setShowCreate(false); setForm(EMPTY_FORM); } }}
+        title="New Staging Rack"
+        description="All fields are required."
+      >
+        <form className={styles.form} onSubmit={handleCreateSubmit}>
+          <div className={styles.formGrid}>
+            <label className={`${styles.label} ${styles.fullWidth}`}>
+              Dark Store *
+              <select
+                className={styles.input}
+                value={form.darkStoreId}
+                onChange={(e) => setForm((f) => ({ ...f, darkStoreId: e.target.value }))}
+                required
+              >
+                <option value="">— Select dark store —</option>
+                {darkStores.map((ds) => (
+                  <option key={ds._id} value={ds._id}>{ds.name} ({ds.code})</option>
+                ))}
+              </select>
+            </label>
+
+            <label className={styles.label}>
+              Name *
+              <input
+                className={styles.input}
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                placeholder="Zone A Rack 1"
+                required
+              />
+            </label>
+            <label className={styles.label}>
+              Rack Identifier *
+              <input
+                className={styles.input}
+                value={form.rackIdentifier}
+                onChange={(e) => setForm((f) => ({ ...f, rackIdentifier: e.target.value.toUpperCase() }))}
+                placeholder="A1"
+                required
+              />
+            </label>
+
+            <label className={styles.label}>
+              Zone *
+              <input
+                className={styles.input}
+                value={form.zone}
+                onChange={(e) => setForm((f) => ({ ...f, zone: e.target.value }))}
+                placeholder="Zone A"
+                required
+              />
+            </label>
+            <label className={styles.label}>
+              Bag Slots (1–50) *
+              <input
+                className={styles.input}
+                type="number"
+                min={1}
+                max={50}
+                value={form.bagSlots}
+                onChange={(e) => setForm((f) => ({ ...f, bagSlots: Number(e.target.value) }))}
+                required
+              />
+            </label>
+          </div>
+
+          {formError && <p className={styles.formError}>{formError}</p>}
+
+          <div className={styles.formActions}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => { setShowCreate(false); setForm(EMPTY_FORM); }}>Cancel</Button>
+            <Button type="submit" variant="primary" size="sm" disabled={createRack.isPending}>
+              {createRack.isPending ? "Creating…" : "Create Rack"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Print label modal */}
+      {printTarget && (
+        <PrintLabelModal
+          rack={printTarget}
+          onClose={() => setPrintTarget(null)}
+          onConfirm={() => handleMarkPrinted(printTarget)}
+        />
       )}
     </div>
   );

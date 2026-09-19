@@ -65,14 +65,15 @@
 .requestRow {
   padding: 0;
   overflow: hidden;
+  cursor: pointer;
 }
+.requestRow:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
 
 .rowHeader {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
-  cursor: pointer;
   flex-wrap: wrap;
 }
 
@@ -117,6 +118,39 @@
   align-items: center;
 }
 
+.rowChevron {
+  color: var(--mu);
+  flex-shrink: 0;
+}
+
+/* ── Detail modal ──────────────────────────────────────── */
+.kpiStrip {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--border-soft, var(--border));
+  margin-bottom: 12px;
+}
+.kpiItem { display: flex; flex-direction: column; gap: 2px; }
+.kpiLabel { font-size: 10px; font-weight: 700; color: var(--mu); text-transform: uppercase; letter-spacing: 0.05em; }
+.kpiValue { font-size: 15px; font-weight: 800; color: var(--tx); }
+
+.driverInfoModal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 7px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
 /* Flow tracker */
 .flowTracker {
   display: flex;
@@ -152,8 +186,8 @@
 }
 
 .flowDot.done {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: #16a34a;
+  border-color: #16a34a;
   color: #fff;
 }
 
@@ -161,7 +195,8 @@
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
+  font-weight: 900;
 }
 
 .flowDot.rejected {
@@ -180,6 +215,7 @@
 
 .flowLabelActive {
   color: var(--accent);
+  font-weight: 800;
 }
 
 .flowLine {
@@ -190,7 +226,7 @@
 }
 
 .flowLine.done {
-  background: var(--accent);
+  background: #16a34a;
 }
 
 /* Items table */

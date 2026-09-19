@@ -31,6 +31,24 @@
   border-color: var(--brand);
   color: var(--brand);
 }
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 9px;
+  background: var(--mu);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.tabChip[data-active="true"] .tabCount {
+  background: var(--brand);
+}
 
 .grid {
   display: grid;
@@ -61,11 +79,16 @@
   margin-top: 3px;
 }
 
+.cardHeaderBody {
+  flex: 1;
+  min-width: 0;
+}
+
 .contactLine {
   font-size: 11px;
   color: var(--mu);
   font-weight: 600;
-  margin-top: 10px;
+  margin-top: 4px;
   font-family: var(--font-mono);
 }
 
@@ -105,4 +128,295 @@
   align-items: center;
   gap: 8px;
   margin-top: 14px;
+}
+
+/* ── Picker detail modal ──────────────────────────────────────────────────── */
+
+.modalLoading {
+  padding: 24px;
+  text-align: center;
+  color: var(--mu);
+  font-size: 13px;
+}
+
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.modalAvatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 50%;
+  background: var(--bsoft);
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.modalHeaderInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modalName {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.modalFields {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+
+.modalField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.modalFieldIcon {
+  color: var(--mu);
+  flex: 0 0 auto;
+}
+
+.modalFieldLabel {
+  color: var(--mu);
+  font-weight: 600;
+  min-width: 70px;
+}
+
+.modalFieldValue {
+  font-weight: 700;
+}
+
+.modalStatsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 8px;
+}
+
+.modalStat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: var(--soft);
+  text-align: center;
+}
+
+.modalStatValue {
+  font-size: 15px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+}
+
+.modalStatLabel {
+  font-size: 9px;
+  color: var(--mu);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.modalSection {
+  border-top: 1px solid var(--bd);
+  padding-top: 14px;
+}
+
+.modalSectionTitle {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mu);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modalDocCount {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.modalFaceRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.modalFaceThumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--bd);
+  flex: 0 0 56px;
+}
+
+.modalFaceImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.modalFacePlaceholder {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  background: var(--soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--mu);
+  font-weight: 600;
+  flex: 0 0 56px;
+}
+
+.modalDocList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modalDocRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+
+.modalDocName {
+  flex: 1;
+  font-weight: 600;
+  min-width: 100px;
+}
+
+.modalDocLink {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.modalDocReject {
+  width: 100%;
+  font-size: 11px;
+  color: var(--red-tx, #b91c1c);
+  font-weight: 600;
+  padding-left: 21px;
+}
+
+.modalEmpty {
+  font-size: 12px;
+  color: var(--mu);
+  font-style: italic;
+}
+
+.modalVerifSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+
+.modalVerifRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.verifPass {
+  color: var(--brand);
+}
+
+.verifFail {
+  color: var(--red-tx, #b91c1c);
+}
+
+/* ── Doc preview modal ───────────────────────────────────────────────────── */
+
+.docPreviewWrap {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 300px;
+  max-height: 70vh;
+  overflow: auto;
+  border-radius: 10px;
+  background: #000;
+}
+
+.docPreviewImg {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  display: block;
+  border-radius: 10px;
+}
+
+.docPreviewFrame {
+  width: 100%;
+  min-height: 500px;
+  border: none;
+  border-radius: 10px;
+}
+
+/* make .modalDocLink work as both <a> and <button> */
+.modalDocLink {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.modalFaceThumb {
+  background: none;
+  border: 1px solid var(--bd);
+  padding: 0;
+  cursor: pointer;
+  border-radius: 8px;
+  overflow: hidden;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
 }

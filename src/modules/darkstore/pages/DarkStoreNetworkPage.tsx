@@ -37,19 +37,16 @@ export function DarkStoreNetworkPage() {
   const updateStore = useUpdateStore();
   const deleteStore = useDeleteStore();
 
-  const { data: warehouseOptions = [] } = useQuery({
+  const { data: warehouseRes } = useQuery({
     queryKey: ["warehouses-for-select"],
-    queryFn: async (): Promise<WarehouseOption[]> => {
-      try {
-        const res = await api.get<WarehouseOption[] | { data?: WarehouseOption[] }>("/api/v1/admin/warehouses");
-        const list = Array.isArray(res) ? res : ((res as { data?: WarehouseOption[] }).data ?? []);
-        return Array.isArray(list) ? list.filter((w: any) => w.type !== "dark_store") : [];
-      } catch {
-        return [];
-      }
-    },
+    queryFn: () => api.get<WarehouseOption[] | { data?: WarehouseOption[] }>("/api/v1/admin/warehouses"),
     staleTime: 120_000,
   });
+
+  const rawWarehouses: WarehouseOption[] = Array.isArray(warehouseRes)
+    ? warehouseRes
+    : ((warehouseRes as { data?: WarehouseOption[] })?.data ?? []);
+  const warehouseOptions = rawWarehouses.filter((w: any) => w.type !== "dark_store");
 
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState<DarkStoreRecord | null>(null);
@@ -123,8 +120,7 @@ export function DarkStoreNetworkPage() {
     }
   }
 
-  const safeOptions = Array.isArray(warehouseOptions) ? warehouseOptions : [];
-  const warehouseMap = Object.fromEntries(safeOptions.map((w) => [w._id, w]));
+  const warehouseMap = Object.fromEntries(warehouseOptions.map((w) => [w._id, w]));
   const isPending = createStore.isPending || updateStore.isPending;
 
   return (
@@ -239,7 +235,7 @@ export function DarkStoreNetworkPage() {
                 required
               >
                 <option value="">— Select a warehouse —</option>
-                {safeOptions.map((w) => (
+                {warehouseOptions.map((w) => (
                   <option key={w._id} value={w._id}>
                     {w.name} ({w.code}) · {w.city}
                   </option>

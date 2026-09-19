@@ -179,41 +179,10 @@ export const COMMERCE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
       label,
       actor: "",
     })),
-    kpis: kpis([
-      ["14", "Active coupons"],
-      ["6", "Live promotions"],
-      ["₹2.8L", "Discount given"],
-      ["3.4%", "Conversion lift"],
-      ["4", "Scheduled"],
-      ["8", "Banners live"],
-    ]),
+    kpis: kpis([]),
     tabs: ["Coupons", "Promotions", "Banners", "Analytics"],
     columns: ["Code / name", "Type", "Scope", "Value", "Min order", "Usage", "Window", "Status"],
-    rows: {
-      Coupons: [
-        ["SELORG100", "Fixed discount", "All stores", "₹100", "₹599", "2,184 / 5,000", "01–31 Aug", b("Live", "green")],
-        ["FIRST50", "First order", "All stores", "50%", "₹299", "908 / 2,000", "Always", b("Live", "green")],
-        ["HSR20", "Store offer", "DS-03 HSR Layout", "20%", "₹399", "142 / 500", "20–31 Aug", b("Live", "green")],
-        ["FRESH15", "Category", "Fruits & vegetables", "15%", "₹249", "0 / 1,000", "01–07 Sep", b("Scheduled", "blue")],
-        ["MONSOON", "Fixed discount", "All stores", "₹75", "₹499", "3,000 / 3,000", "01–15 Aug", b("Expired", "grey")],
-      ] as Row[],
-      Promotions: [
-        ["Dairy Days", "Category discount", "Dairy & eggs", "10%", "—", "4,120 orders", "24–28 Aug", b("Live", "green")],
-        ["Weekend Fresh", "Product discount", "24 SKUs", "₹20 off", "₹199", "2,860 orders", "Sat–Sun", b("Live", "green")],
-        ["Whitefield Launch", "Store offer", "DS-04 Whitefield", "₹150", "₹699", "640 orders", "01–30 Aug", b("Live", "green")],
-        ["Festive Staples", "Category discount", "Staples", "12%", "₹599", "—", "05–15 Sep", b("Draft", "grey")],
-      ] as Row[],
-      Banners: [
-        ["Monsoon Hero", "Home banner", "Customer app", "Slot 1", "—", "118K views", "24–31 Aug", b("Live", "green")],
-        ["Dairy Days", "Home banner", "Customer app", "Slot 2", "—", "86K views", "24–28 Aug", b("Live", "green")],
-        ["Festive Teaser", "Promotional", "Customer app", "Slot 3", "—", "—", "05 Sep", b("Scheduled", "blue")],
-      ] as Row[],
-      Analytics: [
-        ["SELORG100", "Fixed discount", "All stores", "₹2.18L given", "₹14.2L revenue", "2,184 uses", "Aug", b("ROI 6.5×", "green")],
-        ["FIRST50", "First order", "All stores", "₹42K given", "₹2.6L revenue", "908 uses", "Aug", b("ROI 6.2×", "green")],
-        ["HSR20", "Store offer", "DS-03", "₹18K given", "₹88K revenue", "142 uses", "Aug", b("ROI 4.9×", "amber")],
-      ] as Row[],
-    },
+    rows: { Coupons: [] as Row[], Promotions: [] as Row[], Banners: [] as Row[], Analytics: [] as Row[] },
   },
 
   zones: {

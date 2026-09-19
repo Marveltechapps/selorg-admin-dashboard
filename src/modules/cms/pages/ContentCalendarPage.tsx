@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { SEED_SCHEDULED_CONTENT } from "@/services/cms/calendarSeed";
 import { useContentCalendar } from "@/modules/cms/hooks/useContentCalendar";
 import type { ScheduledContent } from "@/types/scheduledContent";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -53,7 +52,7 @@ export function ContentCalendarPage() {
   const canEdit = can("cms-cal", "edit");
 
   const { data: apiContent } = useContentCalendar();
-  const allContent = apiContent && apiContent.length > 0 ? apiContent : SEED_SCHEDULED_CONTENT;
+  const allContent = apiContent ?? [];
 
   const filtered = useMemo(
     () => allContent.filter((c) => tabsFor(c).includes(tab)),

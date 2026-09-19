@@ -1,11 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { earningRuleService } from "@/services/earningRules";
-import type { EarningRuleAction } from "@/services/earningRules/earningRuleService";
+import type { EarningRuleAction, CreateEarningRuleInput } from "@/services/earningRules/earningRuleService";
 
 const KEY = ["earning-rules"];
 
 export function useEarningRules() {
   return useQuery({ queryKey: KEY, queryFn: () => earningRuleService.list() });
+}
+
+export function useCreateEarningRule() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateEarningRuleInput) => earningRuleService.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
 }
 
 export function useEarningRuleAction() {

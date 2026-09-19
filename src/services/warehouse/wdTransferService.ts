@@ -25,67 +25,80 @@ export interface WDTransferService {
   receive(id: string, storeId: string, items?: Array<{ sku: string; received_qty: number }>): Promise<WDTransferRequest>;
 }
 
+function toArray(res: unknown): WDTransferRequest[] {
+  if (Array.isArray(res)) return res as WDTransferRequest[];
+  const r = res as Record<string, unknown>;
+  if (Array.isArray(r?.data)) return r.data as WDTransferRequest[];
+  if (Array.isArray(r?.items)) return r.items as WDTransferRequest[];
+  return [];
+}
+
+function toOne(res: unknown): WDTransferRequest {
+  if (res && typeof res === "object" && "transfer_id" in (res as object)) return res as WDTransferRequest;
+  const r = res as Record<string, unknown>;
+  return (r?.data ?? res) as WDTransferRequest;
+}
+
+function toLogs(res: unknown): WDTransferLog[] {
+  if (Array.isArray(res)) return res as WDTransferLog[];
+  const r = res as Record<string, unknown>;
+  if (Array.isArray(r?.data)) return r.data as WDTransferLog[];
+  return [];
+}
+
 export const wdTransferService: WDTransferService = {
   async listIncoming(params) {
-    const res = await api.get<{ data: WDTransferRequest[] } | WDTransferRequest[]>(WH_BASE, params);
-    if (Array.isArray(res)) return res;
-    return (res as { data?: WDTransferRequest[] }).data ?? [];
+    const res = await api.get<unknown>(WH_BASE, params);
+    return toArray(res);
   },
 
   async getById(id) {
-    const res = await api.get<{ data: WDTransferRequest }>(`${WH_BASE}/${id}`);
-    return (res as any).data ?? res;
+    const res = await api.get<unknown>(`${WH_BASE}/${id}`);
+    return toOne(res);
   },
 
   async fetchLogs(id, side, storeId) {
     const base = side === "warehouse" ? WH_BASE : DS_BASE;
     const qs = storeId ? `?storeId=${storeId}` : "";
-    const res = await api.get<{ data: WDTransferLog[] }>(`${base}/${id}/logs${qs}`);
-    return (res as any).data ?? [];
+    const res = await api.get<unknown>(`${base}/${id}/logs${qs}`);
+    return toLogs(res);
   },
 
   async accept(id, items) {
-    const res = await api.post<{ data: WDTransferRequest }>(`${WH_BASE}/${id}/accept`, { items });
-    return (res as any).data ?? res;
+    const res = await api.post<unknown>(`${WH_BASE}/${id}/accept`, { items });
+    return toOne(res);
   },
 
   async reject(id, notes) {
-    const res = await api.post<{ data: WDTransferRequest }>(`${WH_BASE}/${id}/reject`, { notes });
-    return (res as any).data ?? res;
+    const res = await api.post<unknown>(`${WH_BASE}/${id}/reject`, { notes });
+    return toOne(res);
   },
 
   async pack(id, items) {
-    const res = await api.post<{ data: WDTransferRequest }>(`${WH_BASE}/${id}/pack`, { items });
-    return (res as any).data ?? res;
+    const res = await api.post<unknown>(`${WH_BASE}/${id}/pack`, { items });
+    return toOne(res);
   },
 
   async dispatch(id, details) {
-    const res = await api.post<{ data: WDTransferRequest }>(`${WH_BASE}/${id}/dispatch`, details ?? {});
-    return (res as any).data ?? res;
+    const res = await api.post<unknown>(`${WH_BASE}/${id}/dispatch`, details ?? {});
+    return toOne(res);
   },
 
   async createRequest({ warehouse_id, items, notes, storeId }) {
-    const res = await api.post<{ data: WDTransferRequest }>(
+    const res = await api.post<unknown>(
       `${DS_BASE}${storeId ? `?storeId=${storeId}` : ""}`,
       { warehouse_id, items, notes },
     );
-    return (res as any).data ?? res;
+    return toOne(res);
   },
 
   async listMyRequests(storeId, params) {
-    const res = await api.get<{ data: WDTransferRequest[] } | WDTransferRequest[]>(
-      `${DS_BASE}?storeId=${storeId}`,
-      params,
-    );
-    if (Array.isArray(res)) return res;
-    return (res as { data?: WDTransferRequest[] }).data ?? [];
+    const res = await api.get<unknown>(`${DS_BASE}?storeId=${storeId}`, params);
+    return toArray(res);
   },
 
   async receive(id, storeId, items) {
-    const res = await api.post<{ data: WDTransferRequest }>(
-      `${DS_BASE}/${id}/receive?storeId=${storeId}`,
-      { items },
-    );
-    return (res as any).data ?? res;
+    const res = await api.post<unknown>(`${DS_BASE}/${id}/receive?storeId=${storeId}`, { items });
+    return toOne(res);
   },
 };

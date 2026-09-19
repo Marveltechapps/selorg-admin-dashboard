@@ -2,7 +2,7 @@ import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_COUPONS, SEED_PROMOTIONS, SEED_BANNERS } from "@/services/catalog/promotionsSeed";
 import { COMMERCE_CONFIGS } from "@/services/workspace/data/commerce";
 import type { PromoCard, PromoKind } from "@/types/promotions";
-import type { PromotionsService } from "@/services/catalog/promotionsService";
+import type { PromotionsService, CreateCouponInput } from "@/services/catalog/promotionsService";
 
 const couponsTable = createMockTable<PromoCard>("selorg.promotions.coupons", SEED_COUPONS);
 const promotionsTable = createMockTable<PromoCard>("selorg.promotions.promotions", SEED_PROMOTIONS);
@@ -30,6 +30,12 @@ export const mockPromotionsService: PromotionsService = {
   async listAnalytics() {
     await mockDelay();
     return COMMERCE_CONFIGS.promotions?.rows.Analytics ?? [];
+  },
+
+  async listStats() { return null; },
+
+  async createCoupon(_input: CreateCouponInput): Promise<PromoCard> {
+    throw new MockApiError("createCoupon not supported in mock");
   },
 
   async setCampaignStatus(kind, code, action) {

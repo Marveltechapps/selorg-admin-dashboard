@@ -27,6 +27,24 @@
   border-color: var(--brand);
   color: var(--brand);
 }
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 9px;
+  background: var(--mu);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.tabChip[data-active="true"] .tabCount {
+  background: var(--brand);
+}
 
 .board {
   display: flex;
@@ -351,3 +369,509 @@
   resize: vertical;
 }
 
+/* ── Document verification section ─────────────────────────────────────────── */
+
+.docSection {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--bd);
+}
+
+.docSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.docCount {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.docLoading {
+  font-size: 12px;
+  color: var(--mu);
+  padding: 8px 0;
+}
+
+.docEmpty {
+  font-size: 12px;
+  color: var(--mu);
+  padding: 8px 0;
+  font-style: italic;
+}
+
+.docGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.docCard {
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.docCardTop {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.docThumbWrap {
+  flex: 0 0 60px;
+}
+
+.docThumbLink {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--bd);
+}
+
+.docThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.docThumbOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.38);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.docThumbLink:hover .docThumbOverlay {
+  opacity: 1;
+}
+
+.docThumbPlaceholder {
+  width: 60px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--bsoft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mu);
+  border: 1px solid var(--bd);
+}
+
+.docCardBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.docCardLabel {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.docRejectionReason {
+  font-size: 11px;
+  color: var(--red-tx, #d9534f);
+  font-weight: 600;
+}
+
+.docCardActions {
+  display: flex;
+  gap: 7px;
+}
+
+.docActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 8px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--tx);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.12s;
+}
+.docActionBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.docActionBtn[data-tone="green"]:not(:disabled) {
+  background: var(--bsoft);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.docActionBtn[data-tone="red"]:not(:disabled) {
+  background: var(--red-bg, #fff5f5);
+  border-color: var(--red-tx, #d9534f);
+  color: var(--red-tx, #d9534f);
+}
+
+.docRejectRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.docRejectInput {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--tx);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+/* ── Face row ───────────────────────────────────────────────────────────────── */
+
+.faceRow {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.faceThumb {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.faceActions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  justify-content: center;
+}
+
+/* ── Start Review Modal ─────────────────────────────────────────────────────── */
+
+.rvHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 12px;
+  margin-bottom: 4px;
+}
+
+.rvAvatar {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 50%;
+  background: var(--bsoft);
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.rvHeaderBody {
+  flex: 1;
+}
+
+.rvName {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.rvId {
+  font-size: 11px;
+  color: var(--mu);
+  font-weight: 600;
+  font-family: var(--font-mono);
+  margin-top: 2px;
+}
+
+.rvSection {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--bd);
+}
+
+.rvSectionTitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rvFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.rvField {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  background: var(--soft);
+  border-radius: 9px;
+}
+
+.rvFieldLabel {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--mu);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rvFieldValue {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.rvMuted {
+  font-size: 12px;
+  color: var(--mu);
+  font-style: italic;
+}
+
+.rvFaceLink {
+  position: relative;
+  display: inline-block;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--bd);
+}
+
+.rvFaceThumb {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  display: block;
+}
+
+.rvFaceOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.46);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.rvFaceLink:hover .rvFaceOverlay {
+  opacity: 1;
+}
+
+.rvDocCount {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.rvDocList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rvDocRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--soft);
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+}
+
+.rvDocThumbLink {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 36px;
+  flex: 0 0 48px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--bd);
+}
+
+.rvDocThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rvDocThumbPlaceholder {
+  width: 48px;
+  height: 36px;
+  flex: 0 0 48px;
+  border-radius: 6px;
+  background: var(--bsoft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mu);
+  border: 1px solid var(--bd);
+}
+
+.rvDocInfo {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rvDocName {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.rvDocReject {
+  font-size: 11px;
+  color: var(--red-tx, #d9534f);
+  font-weight: 600;
+}
+
+.rvChecklistTitle {
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.rvChecklistHint {
+  font-size: 10.5px;
+  color: var(--mu);
+  font-weight: 600;
+}
+
+.rvChecklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rvCheckRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.rvCheckRow[data-checked="true"] {
+  background: var(--bsoft);
+  border-color: var(--brand);
+}
+
+.rvCheckbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand);
+  cursor: pointer;
+  flex: 0 0 16px;
+}
+
+.rvCheckLabel {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.rvCheckIcon {
+  color: var(--brand);
+  flex: 0 0 auto;
+}
+
+
+.actionLogSection {
+  margin-top: 14px;
+  border-top: 1px solid var(--bd);
+  padding-top: 12px;
+}
+.actionLogTitle {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--mu);
+  margin-bottom: 8px;
+}
+.actionLogList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.actionLogRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.actionLogBadge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  background: var(--bsoft);
+  color: var(--brand);
+  white-space: nowrap;
+}
+.actionLogBadge[data-action*="approved"] { background: #dcfce7; color: #15803d; }
+.actionLogBadge[data-action*="rejected"] { background: #fee2e2; color: #b91c1c; }
+.actionLogBadge[data-action*="docs_required"] { background: #fef9c3; color: #92400e; }
+.actionLogBadge[data-action*="start_review"] { background: #fef3c7; color: #b45309; }
+.actionLogMeta {
+  flex: 1;
+  color: var(--mu);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.actionLogTime {
+  color: var(--mu);
+  font-size: 11px;
+  white-space: nowrap;
+  margin-left: auto;
+}

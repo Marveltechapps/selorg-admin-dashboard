@@ -45,17 +45,25 @@ export interface Bag {
   createdAt?: string; // ISO date-time from API, used for day-based client-side filtering
 }
 
-/** A single staging rack — `racks` slots layout, "All racks" tab (columns: Rack, Barcode, Dark
- * store, Zone, Capacity, Occupied, Available, Status). Read-only. */
+/** A single staging rack — admin-managed record from /api/v1/admin/staging-racks */
 export interface DsRack {
   id: string;
+  rackId: string;
+  name: string;
+  rackIdentifier: string;
+  darkStoreId: string;
   barcode: string;
   store: string;
+  darkStoreCode: string;
   zone: string;
   capacity: number;
   occupied: number;
   available: number;
+  statusRaw: string;
+  labelPrinted: boolean;
   status: Badge;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 /** A dark store's rack rollup — `racks` "By store" tab. Read-only. */

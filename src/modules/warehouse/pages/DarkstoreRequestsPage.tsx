@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle, XCircle, Package, Truck, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
+import { CheckCircle, XCircle, Package, Truck, ChevronDown, RefreshCw } from "lucide-react";
 import {
   useWDTransferRequests,
   useAcceptWDTransfer,
@@ -288,6 +288,121 @@ function FlowTracker({ status }: { status: WDTransferRequest["status"] }) {
   );
 }
 
+// ── Detail modal ───────────────────────────────────────────────────────────────
+
+function DetailModal({
+  request,
+  open,
+  onClose,
+  onAccept,
+  onPack,
+  onDispatch,
+  acceptLoading,
+  packLoading,
+  dispatchLoading,
+}: {
+  request: WDTransferRequest;
+  open: boolean;
+  onClose: () => void;
+  onAccept: () => void;
+  onPack: () => void;
+  onDispatch: () => void;
+  acceptLoading: boolean;
+  packLoading: boolean;
+  dispatchLoading: boolean;
+}) {
+  const [detailTab, setDetailTab] = useState<"items" | "log">("items");
+  const { data: logs = [], isLoading: logsLoading } = useWDTransferLogs(request.transfer_id, open && detailTab === "log");
+  const totalRequested = request.items.reduce((s, i) => s + i.requested_qty, 0);
+  const totalPacked = request.items.reduce((s, i) => s + (i.packed_qty ?? 0), 0);
+
+  const footerActions = (
+    <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+      {request.status === "pending" && (
+        <Button size="sm" variant="primary" isLoading={acceptLoading} onClick={onAccept}>
+          <CheckCircle size={12} /> Accept
+        </Button>
+      )}
+      {request.status === "accepted" && (
+        <Button size="sm" variant="primary" isLoading={packLoading} onClick={onPack}>
+          <Package size={12} /> Pack Items
+        </Button>
+      )}
+      {request.status === "packed" && (
+        <Button size="sm" variant="primary" isLoading={dispatchLoading} onClick={onDispatch}>
+          <Truck size={12} /> Dispatch
+        </Button>
+      )}
+    </div>
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => !v && onClose()}
+      title={request.transfer_id}
+      description={`${request.dark_store_id} ← Warehouse`}
+      footer={footerActions}
+    >
+      {/* KPI strip */}
+      <div className={styles.kpiStrip}>
+        <div className={styles.kpiItem}><span className={styles.kpiLabel}>Status</span><Badge label={request.status.charAt(0).toUpperCase() + request.status.slice(1)} tone={statusTone(request.status)} /></div>
+        <div className={styles.kpiItem}><span className={styles.kpiLabel}>SKUs</span><span className={styles.kpiValue}>{request.items.length}</span></div>
+        <div className={styles.kpiItem}><span className={styles.kpiLabel}>Requested</span><span className={styles.kpiValue}>{totalRequested}</span></div>
+        <div className={styles.kpiItem}><span className={styles.kpiLabel}>Packed</span><span className={styles.kpiValue}>{totalPacked || "—"}</span></div>
+        {request.dispatch_date && <div className={styles.kpiItem}><span className={styles.kpiLabel}>Dispatched</span><span className={styles.kpiValue}>{new Date(request.dispatch_date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span></div>}
+      </div>
+
+      {/* Flow tracker */}
+      <FlowTracker status={request.status} />
+
+      {/* Driver info */}
+      {request.driver_name && (
+        <div className={styles.driverInfoModal}>
+          <Truck size={12} />
+          <span>Driver: <strong>{request.driver_name}</strong></span>
+          {request.driver_phone && <span>· {request.driver_phone}</span>}
+          {request.vehicle_no && <span>· Vehicle: <strong>{request.vehicle_no}</strong></span>}
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className={styles.detailTabs}>
+        <button className={`${styles.detailTab} ${detailTab === "items" ? styles.detailTabActive : ""}`} onClick={() => setDetailTab("items")}>Items</button>
+        <button className={`${styles.detailTab} ${detailTab === "log" ? styles.detailTabActive : ""}`} onClick={() => setDetailTab("log")}>Activity Log</button>
+      </div>
+
+      {detailTab === "items" ? (
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+          <thead>
+            <tr style={{ borderBottom: "1px solid var(--border)" }}>
+              {["SKU", "Product", "Requested", "Approved", "Packed", "Received"].map((h, i) => (
+                <th key={h} style={{ textAlign: i < 2 ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: "var(--mu)", fontSize: 11, textTransform: "uppercase" }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {request.items.map((item: WDTransferItem) => (
+              <tr key={item.sku} style={{ borderBottom: "1px solid var(--border-soft)" }}>
+                <td style={{ padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11 }}>{item.sku}</td>
+                <td style={{ padding: "6px 8px" }}>{item.product_name || "—"}</td>
+                <td style={{ padding: "6px 8px", textAlign: "right" }}>{item.requested_qty}</td>
+                <td style={{ padding: "6px 8px", textAlign: "right", color: item.approved_qty > 0 ? "inherit" : "var(--mu)" }}>{item.approved_qty || "—"}</td>
+                <td style={{ padding: "6px 8px", textAlign: "right", color: item.packed_qty > 0 ? "inherit" : "var(--mu)" }}>{item.packed_qty || "—"}</td>
+                <td style={{ padding: "6px 8px", textAlign: "right", color: item.received_qty > 0 ? "inherit" : "var(--mu)" }}>{item.received_qty || "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <ActionTimeline logs={logs} isLoading={logsLoading} />
+      )}
+
+      {request.notes && <div className={styles.notes}>Note: {request.notes}</div>}
+    </Dialog>
+  );
+}
+
 // ── Request row ────────────────────────────────────────────────────────────────
 
 function RequestRow({
@@ -311,105 +426,69 @@ function RequestRow({
   packLoading: boolean;
   dispatchLoading: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [detailTab, setDetailTab] = useState<"items" | "log">("items");
-  const { data: logs = [], isLoading: logsLoading } = useWDTransferLogs(request.transfer_id, expanded && detailTab === "log");
+  const [detailOpen, setDetailOpen] = useState(false);
   const totalRequested = request.items.reduce((s, i) => s + i.requested_qty, 0);
 
   return (
-    <Card className={styles.requestRow}>
-      <div className={styles.rowHeader} onClick={() => setExpanded((v) => !v)}>
-        <div className={styles.rowLeft}>
-          <span className={styles.transferId}>{request.transfer_id}</span>
-          <Badge label={request.status.charAt(0).toUpperCase() + request.status.slice(1)} tone={statusTone(request.status)} />
-        </div>
-        <div className={styles.rowMeta}>
-          <span>{request.dark_store_id}</span>
-          <span>·</span>
-          <span>{request.items.length} SKU{request.items.length !== 1 ? "s" : ""}</span>
-          <span>·</span>
-          <span>{totalRequested} units requested</span>
-          {request.dispatch_date && (
-            <>
-              <span>·</span>
-              <span>Dispatched {new Date(request.dispatch_date).toLocaleDateString()}</span>
-            </>
-          )}
-        </div>
-        <div className={styles.rowActions}>
-          {request.status === "pending" && (
-            <>
-              <Button size="sm" variant="primary" isLoading={acceptLoading} onClick={(e) => { e.stopPropagation(); onAccept(request); }}>
-                <CheckCircle size={12} /> Accept
-              </Button>
-              <Button size="sm" variant="ghost" isLoading={rejectLoading} onClick={(e) => { e.stopPropagation(); onReject(request); }}>
-                <XCircle size={12} /> Reject
-              </Button>
-            </>
-          )}
-          {request.status === "accepted" && (
-            <Button size="sm" variant="primary" isLoading={packLoading} onClick={(e) => { e.stopPropagation(); onPack(request); }}>
-              <Package size={12} /> Pack Items
-            </Button>
-          )}
-          {request.status === "packed" && (
-            <Button size="sm" variant="primary" isLoading={dispatchLoading} onClick={(e) => { e.stopPropagation(); onDispatch(request); }}>
-              <Truck size={12} /> Dispatch
-            </Button>
-          )}
-          <button className={styles.expandBtn} onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}>
-            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-        </div>
-      </div>
-
-      <FlowTracker status={request.status} />
-
-      {expanded && (
-        <div className={styles.itemsTable}>
-          <div className={styles.detailTabs}>
-            <button className={`${styles.detailTab} ${detailTab === "items" ? styles.detailTabActive : ""}`} onClick={() => setDetailTab("items")}>Items</button>
-            <button className={`${styles.detailTab} ${detailTab === "log" ? styles.detailTabActive : ""}`} onClick={() => setDetailTab("log")}>Activity Log</button>
+    <>
+      <Card className={styles.requestRow} onClick={() => setDetailOpen(true)}>
+        <div className={styles.rowHeader}>
+          <div className={styles.rowLeft}>
+            <span className={styles.transferId}>{request.transfer_id}</span>
+            <Badge label={request.status.charAt(0).toUpperCase() + request.status.slice(1)} tone={statusTone(request.status)} />
           </div>
-
-          {detailTab === "items" ? (
-            <>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                    {["SKU", "Product", "Requested", "Approved", "Packed", "Received"].map((h, i) => (
-                      <th key={h} style={{ textAlign: i < 2 ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: "var(--mu)", fontSize: 11, textTransform: "uppercase" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {request.items.map((item) => (
-                    <tr key={item.sku} style={{ borderBottom: "1px solid var(--border-soft)" }}>
-                      <td style={{ padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11 }}>{item.sku}</td>
-                      <td style={{ padding: "6px 8px" }}>{item.product_name || "—"}</td>
-                      <td style={{ padding: "6px 8px", textAlign: "right" }}>{item.requested_qty}</td>
-                      <td style={{ padding: "6px 8px", textAlign: "right", color: item.approved_qty > 0 ? "inherit" : "var(--mu)" }}>{item.approved_qty || "—"}</td>
-                      <td style={{ padding: "6px 8px", textAlign: "right", color: item.packed_qty > 0 ? "inherit" : "var(--mu)" }}>{item.packed_qty || "—"}</td>
-                      <td style={{ padding: "6px 8px", textAlign: "right", color: item.received_qty > 0 ? "inherit" : "var(--mu)" }}>{item.received_qty || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {request.driver_name && (
-                <div className={styles.driverInfo}>
-                  <span>Driver: <strong>{request.driver_name}</strong></span>
-                  {request.driver_phone && <span>· {request.driver_phone}</span>}
-                  {request.vehicle_no && <span>· Vehicle: <strong>{request.vehicle_no}</strong></span>}
-                </div>
-              )}
-              {request.notes && <div className={styles.notes}>Note: {request.notes}</div>}
-            </>
-          ) : (
-            <ActionTimeline logs={logs} isLoading={logsLoading} />
-          )}
+          <div className={styles.rowMeta}>
+            <span>{request.dark_store_id}</span>
+            <span>·</span>
+            <span>{request.items.length} SKU{request.items.length !== 1 ? "s" : ""}</span>
+            <span>·</span>
+            <span>{totalRequested} units requested</span>
+            {request.dispatch_date && (
+              <>
+                <span>·</span>
+                <span>Dispatched {new Date(request.dispatch_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
+              </>
+            )}
+          </div>
+          <div className={styles.rowActions}>
+            {request.status === "pending" && (
+              <>
+                <Button size="sm" variant="primary" isLoading={acceptLoading} onClick={(e) => { e.stopPropagation(); onAccept(request); }}>
+                  <CheckCircle size={12} /> Accept
+                </Button>
+                <Button size="sm" variant="ghost" isLoading={rejectLoading} onClick={(e) => { e.stopPropagation(); onReject(request); }}>
+                  <XCircle size={12} /> Reject
+                </Button>
+              </>
+            )}
+            {request.status === "accepted" && (
+              <Button size="sm" variant="primary" isLoading={packLoading} onClick={(e) => { e.stopPropagation(); onPack(request); }}>
+                <Package size={12} /> Pack Items
+              </Button>
+            )}
+            {request.status === "packed" && (
+              <Button size="sm" variant="primary" isLoading={dispatchLoading} onClick={(e) => { e.stopPropagation(); onDispatch(request); }}>
+                <Truck size={12} /> Dispatch
+              </Button>
+            )}
+            <ChevronDown size={14} className={styles.rowChevron} />
+          </div>
         </div>
-      )}
-    </Card>
+        <FlowTracker status={request.status} />
+      </Card>
+
+      <DetailModal
+        request={request}
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        onAccept={() => { setDetailOpen(false); onAccept(request); }}
+        onPack={() => { setDetailOpen(false); onPack(request); }}
+        onDispatch={() => { setDetailOpen(false); onDispatch(request); }}
+        acceptLoading={acceptLoading}
+        packLoading={packLoading}
+        dispatchLoading={dispatchLoading}
+      />
+    </>
   );
 }
 
@@ -444,7 +523,7 @@ export function DarkstoreRequestsPage() {
     <div className={styles.page}>
       {/* Flow overview banner */}
       <Card className={styles.flowBanner}>
-        <div className={styles.bannerTitle}>🏭 Warehouse → Dark Store Transfer Flow</div>
+        <div className={styles.bannerTitle}>🏭 Goods Requests — Dark Store → Warehouse</div>
         <div className={styles.bannerSteps}>
           <span>1. Dark Store Requests</span>
           <span className={styles.arrow}>→</span>

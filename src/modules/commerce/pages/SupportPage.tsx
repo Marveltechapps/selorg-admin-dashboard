@@ -183,10 +183,10 @@ export function SupportPage() {
               </div>
 
               <div className={styles.thread}>
-                {selected.thread.length === 0 ? (
+                {(selected.thread ?? []).length === 0 ? (
                   <div className={styles.emptyThread}>No messages yet.</div>
                 ) : (
-                  selected.thread.map((m, i) => (
+                  (selected.thread ?? []).map((m, i) => (
                     <div key={i} className={styles.message}>
                       <div className={styles.messageHead}>
                         <span className={styles.messageFrom}>{m.from}</span>

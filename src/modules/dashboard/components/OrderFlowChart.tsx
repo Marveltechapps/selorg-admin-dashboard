@@ -1,16 +1,23 @@
 import type { HourlyBar } from "@/modules/dashboard/types";
+import type { DashboardRange } from "@/modules/dashboard/hooks/useDashboard";
 import { Card } from "@/components/ui/Card";
 import styles from "./OrderFlowChart.module.css";
 
-export function OrderFlowChart({ hourly }: { hourly: HourlyBar[] }) {
+const RANGE_LABEL: Record<DashboardRange, string> = {
+  "7d": "last 7 days",
+  "30d": "last 30 days",
+  "90d": "last 90 days",
+};
+
+export function OrderFlowChart({ hourly, range = "30d" }: { hourly: HourlyBar[]; range?: DashboardRange }) {
   const hasData = hourly.some((h) => h.heightPct > 0);
 
   return (
     <Card className={styles.card}>
       <div className={styles.header}>
         <div>
-          <div className={styles.title}>Order flow — today</div>
-          <div className={styles.sub}>Orders per hour, all dark stores</div>
+          <div className={styles.title}>Order flow by hour</div>
+          <div className={styles.sub}>Orders per hour · {RANGE_LABEL[range]}</div>
         </div>
         {hasData && (
           <div className={styles.legend}>

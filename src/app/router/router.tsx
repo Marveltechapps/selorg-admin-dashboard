@@ -145,6 +145,12 @@ const CustomersPage = lazy(() =>
 const SupportPage = lazy(() =>
   import("@/modules/commerce/pages/SupportPage").then((m) => ({ default: m.SupportPage }))
 );
+const PaymentsPage = lazy(() =>
+  import("@/modules/commerce/pages/PaymentsPage").then((m) => ({ default: m.PaymentsPage }))
+);
+const ReturnsPage = lazy(() =>
+  import("@/modules/commerce/pages/ReturnsPage").then((m) => ({ default: m.ReturnsPage }))
+);
 const ExceptionsTriagePage = lazy(() =>
   import("@/modules/monitoring/pages/ExceptionsTriagePage").then((m) => ({ default: m.ExceptionsTriagePage }))
 );
@@ -165,6 +171,21 @@ const SettingsPage = lazy(() =>
 );
 const ReportsCatalogPage = lazy(() =>
   import("@/modules/system/pages/ReportsCatalogPage").then((m) => ({ default: m.ReportsCatalogPage }))
+);
+const OverallReportPage = lazy(() =>
+  import("@/modules/analytics/pages/OverallReportPage").then((m) => ({ default: m.OverallReportPage }))
+);
+const SalesReportPage = lazy(() =>
+  import("@/modules/analytics/pages/SalesReportPage").then((m) => ({ default: m.SalesReportPage }))
+);
+const OperationsReportPage = lazy(() =>
+  import("@/modules/analytics/pages/OperationsReportPage").then((m) => ({ default: m.OperationsReportPage }))
+);
+const EmployeeReportPage = lazy(() =>
+  import("@/modules/analytics/pages/EmployeeReportPage").then((m) => ({ default: m.EmployeeReportPage }))
+);
+const CustomerReportPage = lazy(() =>
+  import("@/modules/analytics/pages/CustomerReportPage").then((m) => ({ default: m.CustomerReportPage }))
 );
 
 /** Routes with a real page built so far — every other ModuleId falls back to the placeholder. */
@@ -217,6 +238,8 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   account: AccountPage,
   customers: CustomersPage,
   support: SupportPage,
+  payments: PaymentsPage,
+  returns: ReturnsPage,
   exceptions: ExceptionsTriagePage,
   scanner: ScannerPage,
   "scan-history": ScanHistoryPage,
@@ -224,6 +247,11 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   users: UsersDirectoryPage,
   settings: SettingsPage,
   reports: ReportsCatalogPage,
+  "rpt-overall": OverallReportPage,
+  "rpt-sales": SalesReportPage,
+  "rpt-ops": OperationsReportPage,
+  "rpt-people": EmployeeReportPage,
+  "rpt-customer": CustomerReportPage,
   ...Object.fromEntries(WORKSPACE_MODULE_IDS.map((id) => [id, WorkspaceModulePage])),
 };
 

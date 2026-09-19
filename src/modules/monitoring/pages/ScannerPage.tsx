@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { SEED_SCANNER_DEVICES, SEED_SCANNER_FEED } from "@/services/monitoring/scannerSeed";
 import { useScannerDevices, useScannerFeed } from "@/modules/monitoring/hooks/useScanner";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -20,8 +19,8 @@ export function ScannerPage() {
   const { data: apiDevices } = useScannerDevices();
   const { data: apiFeed } = useScannerFeed();
 
-  const devices = apiDevices && apiDevices.length > 0 ? apiDevices : SEED_SCANNER_DEVICES;
-  const feedAll = apiFeed && apiFeed.length > 0 ? apiFeed : SEED_SCANNER_FEED;
+  const devices = apiDevices ?? [];
+  const feedAll = apiFeed ?? [];
 
   const feed = useMemo<ScannerFeedEvent[]>(
     () => (FEED_TABS.has(tab) ? feedAll.filter((e) => e.tab === tab) : []),

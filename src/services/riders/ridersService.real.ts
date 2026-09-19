@@ -1,7 +1,7 @@
 import { api } from "@/lib/apiClient";
 import type { LiveRider, RiderDirectoryEntry } from "@/types/rider";
 import type { Tone } from "@/types/common";
-import type { RidersService, RiderStats } from "./ridersService";
+import type { RidersService, RiderStats, RiderPerformanceRow, RiderEarningsRow, RiderIncidentRow } from "./ridersService";
 
 function tone(status?: string): Tone {
   const s = (status ?? "").toLowerCase();
@@ -78,6 +78,78 @@ export const realRidersService: RidersService = {
       };
     } catch {
       return { online: 0, onDelivery: 0, available: 0, delayed: 0, unassignedOrders: 0, onTimePercent: "—" };
+    }
+  },
+
+  async getPerformance(): Promise<RiderPerformanceRow[]> {
+    try {
+      const res = await api.get<unknown>("/api/v1/admin/picker/pickers?role=rider&limit=50");
+      return extract<Record<string, unknown>>(res).map((r) => {
+        const rated = Number(r["onTimeDeliveries"] ?? 0) + Number(r["lateDeliveries"] ?? 0);
+        const onTime = rated === 0 ? "—" : `${Math.round((Number(r["onTimeDeliveries"] ?? 0) / rated) * 100)}% on-time`;
+        const acceptRate = "—";
+        const avgTime = "—";
+        const rating = (Number(r["ratingCount"] ?? 0) >= 5)
+          ? `${(Math.round((Number(r["ratingSum"] ?? 0) / Number(r["ratingCount"] ?? 1)) * 10) / 10).toFixed(1)}`
+          : "—";
+        const trips = String(r["totalTrips"] ?? 0);
+        const label = String(r["status"] ?? "ACTIVE");
+        return [
+          String(r["name"] ?? "—"),
+          String(r["currentLocationId"] ?? "—"),
+          `${trips} deliveries`,
+          acceptRate,
+          onTime,
+          avgTime,
+          rating,
+          badge(label),
+        ];
+      });
+    } catch {
+      return [];
+    }
+  },
+
+  async getEarnings(): Promise<RiderEarningsRow[]> {
+    try {
+      const res = await api.get<unknown>("/api/v1/admin/picker/earnings?role=rider");
+      return extract<Record<string, unknown>>(res).map((r) => {
+        const metrics = (r["metrics"] as Array<{ label: string; value: string }> | undefined) ?? [];
+        const base = metrics.find((m) => m.label === "Base")?.value ?? "—";
+        const incentive = metrics.find((m) => m.label === "Incentive")?.value ?? "—";
+        const deduction = metrics.find((m) => m.label === "Deduction")?.value ?? "—";
+        const s = r["status"] as { label: string; tone: Tone } | undefined;
+        return [
+          String(r["person"] ?? "—"),
+          String(metrics.find((m) => m.label === "Store")?.value ?? "—"),
+          base,
+          incentive,
+          deduction,
+          String(r["net"] ?? "—"),
+          String(metrics.find((m) => m.label === "Cycle")?.value ?? "—"),
+          s ?? badge(String(r["status"] ?? "—")),
+        ];
+      });
+    } catch {
+      return [];
+    }
+  },
+
+  async getIncidents(): Promise<RiderIncidentRow[]> {
+    try {
+      const res = await api.get<unknown>("/api/v1/rider/compliance?limit=50");
+      return extract<Record<string, unknown>>(res).map((r) => [
+        String(r["incidentId"] ?? r["_id"] ?? "—"),
+        String(r["riderName"] ?? r["riderId"] ?? "—"),
+        String(r["type"] ?? r["incidentType"] ?? "—"),
+        String(r["orderId"] ?? "—"),
+        String(r["zone"] ?? "—"),
+        String(r["details"] ?? r["description"] ?? "—"),
+        String(r["age"] ?? "—"),
+        badge(String(r["status"] ?? "Open")),
+      ]);
+    } catch {
+      return [];
     }
   },
 };

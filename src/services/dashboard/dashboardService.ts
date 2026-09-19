@@ -1,5 +1,6 @@
 import type { DashboardSnapshot } from "@/modules/dashboard/types";
+import type { DashboardRange } from "@/modules/dashboard/hooks/useDashboard";
 
 export interface DashboardService {
-  getSnapshot(): Promise<DashboardSnapshot>;
+  getSnapshot(range?: DashboardRange): Promise<DashboardSnapshot>;
 }

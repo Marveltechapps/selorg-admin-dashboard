@@ -4,6 +4,29 @@
   gap: 16px;
 }
 
+.rangeBar {
+  display: flex;
+  gap: 6px;
+}
+
+.rangeChip {
+  padding: 5px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.rangeChip[data-active="true"] {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
 .row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));

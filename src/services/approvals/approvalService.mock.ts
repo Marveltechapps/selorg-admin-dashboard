@@ -1,7 +1,9 @@
 import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_RIDER_APPLICATIONS, SEED_PICKER_APPLICATIONS } from "@/services/approvals/seed";
-import type { ApprovalApplication, WorkerKind } from "@/types/approval";
+import type { ApprovalApplication, WorkerKind, PickerVerificationData, ReviewerOption, ActionLogEntry } from "@/types/approval";
 import type { ApprovalService } from "@/services/approvals/approvalService";
+
+const mockLogs: Record<string, ActionLogEntry[]> = {};
 
 const riderTable = createMockTable<ApprovalApplication>("selorg.approvals.rider", SEED_RIDER_APPLICATIONS);
 const pickerTable = createMockTable<ApprovalApplication>("selorg.approvals.picker", SEED_PICKER_APPLICATIONS);
@@ -42,11 +44,48 @@ export const mockApprovalService: ApprovalService = {
             ? { label: "Under review", tone: "amber" as const }
             : { label: "Documents required", tone: "red" as const };
     const notes = note ? [...application.notes, note] : application.notes;
-    return updateApplication(kind, id, { status, notes });
+    const updated = updateApplication(kind, id, { status, notes });
+    if (!mockLogs[id]) mockLogs[id] = [];
+    mockLogs[id].unshift({ id: String(Date.now()), action: decision.toUpperCase().replace(/ /g, "_"), details: { note: note || null }, createdAt: new Date().toISOString() });
+    return updated;
   },
 
   async assignReviewer(kind, id, reviewer) {
     await mockDelay(220);
     return updateApplication(kind, id, { reviewer, status: { label: "Under review", tone: "amber" } });
+  },
+
+  async getVerificationData(_kind, _pickerId): Promise<PickerVerificationData> {
+    await mockDelay(200);
+    return { documents: [], faceImageUrl: null, faceVerificationStatus: "pending" };
+  },
+
+  async reviewDocument(_kind, _pickerId, _docId, _action, _rejectionReason) {
+    await mockDelay(200);
+  },
+
+  async overrideFaceVerification(_kind, _pickerId, _action) {
+    await mockDelay(200);
+  },
+
+  async requestInformation(kind, pickerId, items, message) {
+    await mockDelay(200);
+    updateApplication(kind, pickerId, { status: { label: "DOCS_REQUIRED", tone: "red" } });
+    if (!mockLogs[pickerId]) mockLogs[pickerId] = [];
+    mockLogs[pickerId].unshift({ id: String(Date.now()), action: "DOCS_REQUIRED", details: { items, message }, createdAt: new Date().toISOString() });
+  },
+
+  async getAvailableReviewers(_kind, _pickerId): Promise<ReviewerOption[]> {
+    await mockDelay(200);
+    return [
+      { id: "r1", name: "Store Ops · Nisha", email: "nisha@selorg.in", role: "store_ops" },
+      { id: "r2", name: "Store Ops · Divya", email: "divya@selorg.in", role: "store_ops" },
+      { id: "r3", name: "Store Ops · Sanjay", email: "sanjay@selorg.in", role: "store_ops" },
+    ];
+  },
+
+  async getActionLogs(_kind, pickerId): Promise<ActionLogEntry[]> {
+    await mockDelay(150);
+    return mockLogs[pickerId] ?? [];
   },
 };

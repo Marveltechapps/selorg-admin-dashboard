@@ -16,3 +16,34 @@ export interface ApprovalApplication {
   status: Badge;
   notes: string[];
 }
+
+export interface DocItem {
+  _id: string;
+  type: string;
+  side?: "front" | "back";
+  url?: string;
+  fileName?: string;
+  status: "pending" | "approved" | "rejected";
+  rejectionReason?: string | null;
+  createdAt: string;
+}
+
+export interface PickerVerificationData {
+  documents: DocItem[];
+  faceImageUrl: string | null;
+  faceVerificationStatus: string;
+}
+
+export interface ReviewerOption {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface ActionLogEntry {
+  id: string;
+  action: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}

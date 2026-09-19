@@ -69,7 +69,10 @@ export function Sidebar() {
                         key={item.id}
                         to={`/${item.id}`}
                         title={item.label}
-                        onClick={() => setMobileNavOpen(false)}
+                        onClick={() => {
+                          setMobileNavOpen(false);
+                          window.scrollTo({ top: 0, behavior: "instant" });
+                        }}
                         className={({ isActive }) =>
                           [styles.item, isActive ? styles.itemActive : ""].join(" ")
                         }

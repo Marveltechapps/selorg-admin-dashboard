@@ -19,6 +19,18 @@ export const mockEarningRuleService: EarningRuleService = {
     return table.all();
   },
 
+  async create(input) {
+    await mockDelay(220);
+    const newRule: EarningRule = {
+      id: `RUL-${Date.now()}`,
+      version: "v1",
+      status: { label: "Active", tone: "green" },
+      ...input,
+    };
+    table.update((rows) => [...rows, newRule]);
+    return newRule;
+  },
+
   async applyAction(id, action) {
     await mockDelay(280);
     let updated: EarningRule | undefined;

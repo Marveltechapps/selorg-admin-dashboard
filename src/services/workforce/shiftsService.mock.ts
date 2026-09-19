@@ -11,6 +11,17 @@ export const mockShiftsService: ShiftsService = {
     return table.all();
   },
 
+  async create(input) {
+    await mockDelay(220);
+    const copy: ShiftTemplate = {
+      id: `shift-${Date.now()}`,
+      status: { label: "Draft", tone: "grey" },
+      ...input,
+    };
+    table.update((rows) => [...rows, copy]);
+    return copy;
+  },
+
   async activate(id) {
     await mockDelay(220);
     let updated: ShiftTemplate | undefined;

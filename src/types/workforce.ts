@@ -29,6 +29,7 @@ export interface WorkforceEarning {
   kind: WorkerKind;
   ref: string;
   person: string;
+  personLine?: string | null;
   /** Kind/tab-specific figures between the id and the net amount, e.g. Deliveries, Base,
    * Incentive, Deduction for riders; Orders, Items, Base, Incentive for pickers. */
   metrics: { label: string; value: string }[];
@@ -72,8 +73,22 @@ export interface RosterEntry {
   assigned: string;
   target: string;
   confirmed: string;
+  noShows?: string;
   gap: string;
   starts: string;
+  hours?: string;
+  days?: string;
   status: Badge;
   tab: string;
+  pickers?: { id: string; name: string }[];
+  pickerNames?: string[];
+}
+
+export interface RosterKpis {
+  rosteredToday: number;
+  confirmed: number;
+  unfilled: number;
+  noShows: number;
+  swapRequests: number;
+  fillRate: number;
 }

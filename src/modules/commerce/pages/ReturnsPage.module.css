@@ -1,0 +1,166 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tabChip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border: 1px solid var(--bd);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--mu);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.tabChip[data-active="true"] {
+  background: var(--bsoft);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.tabCount {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.board {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.queue {
+  flex: 1 1 280px;
+  max-width: 320px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
+}
+
+.queueRow {
+  text-align: left;
+  width: 100%;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 10px 11px;
+  background: var(--card);
+  cursor: pointer;
+  font-family: inherit;
+}
+.queueRow[data-selected="true"] {
+  background: var(--bsoft);
+  border-color: var(--brand);
+}
+
+.queueTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.queueId {
+  font-size: 11.5px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+}
+
+.queueCustomer {
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 5px;
+}
+
+.queueReason {
+  font-size: 11px;
+  color: var(--mu);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.queueMeta {
+  font-size: 10.5px;
+  color: var(--mu);
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.detail {
+  flex: 2 1 420px;
+  padding: 20px;
+}
+
+.detailHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detailTitle {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.detailMeta {
+  font-size: 11.5px;
+  color: var(--mu);
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.field {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.fieldLabel {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--mu);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  display: block;
+}
+
+.fieldValue {
+  font-size: 12.5px;
+  font-weight: 800;
+  margin-top: 4px;
+  display: block;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}

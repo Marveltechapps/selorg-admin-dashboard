@@ -1,4 +1,5 @@
-import { useDashboard } from "@/modules/dashboard/hooks/useDashboard";
+import { useState } from "react";
+import { useDashboard, type DashboardRange } from "@/modules/dashboard/hooks/useDashboard";
 import { HeroKpis } from "@/modules/dashboard/components/HeroKpis";
 import { OrderFlowChart } from "@/modules/dashboard/components/OrderFlowChart";
 import { LiveAlerts } from "@/modules/dashboard/components/LiveAlerts";
@@ -9,8 +10,15 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import styles from "./DashboardPage.module.css";
 
+const RANGES: { label: string; value: DashboardRange }[] = [
+  { label: "7 days", value: "7d" },
+  { label: "30 days", value: "30d" },
+  { label: "90 days", value: "90d" },
+];
+
 export function DashboardPage() {
-  const { data, isLoading, isError, refetch } = useDashboard();
+  const [range, setRange] = useState<DashboardRange>("30d");
+  const { data, isLoading, isError, refetch } = useDashboard(range);
 
   if (isLoading) {
     return (
@@ -29,12 +37,26 @@ export function DashboardPage() {
 
   return (
     <div className={styles.wrap}>
+      <div className={styles.rangeBar}>
+        {RANGES.map((r) => (
+          <button
+            key={r.value}
+            type="button"
+            className={styles.rangeChip}
+            data-active={r.value === range}
+            onClick={() => setRange(r.value)}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+
       <HeroKpis kpis={data.heroKpis ?? []} />
 
       <KpiStrip kpis={data.opsKpis ?? []} moduleId="dashboard" />
 
       <div className={styles.row}>
-        <OrderFlowChart hourly={data.hourly ?? []} />
+        <OrderFlowChart hourly={data.hourly ?? []} range={range} />
         <LiveAlerts alerts={data.alerts ?? []} />
       </div>
 

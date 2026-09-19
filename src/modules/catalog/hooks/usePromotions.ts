@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { promotionsService } from "@/services/catalog";
 import type { PromoKind } from "@/types/promotions";
+import type { CreateCouponInput } from "@/services/catalog/promotionsService";
 
 const COUPONS_KEY = ["promotions-coupons"];
 const PROMOTIONS_KEY = ["promotions-promotions"];
@@ -23,6 +24,10 @@ export function usePromoAnalytics() {
   return useQuery({ queryKey: ANALYTICS_KEY, queryFn: () => promotionsService.listAnalytics() });
 }
 
+export function usePromoStats() {
+  return useQuery({ queryKey: ["promotions-stats"], queryFn: () => promotionsService.listStats() });
+}
+
 export function useSetCampaignStatus() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -30,5 +35,13 @@ export function useSetCampaignStatus() {
       promotionsService.setCampaignStatus(kind, code, action),
     onSuccess: (_, vars) =>
       queryClient.invalidateQueries({ queryKey: vars.kind === "coupon" ? COUPONS_KEY : PROMOTIONS_KEY }),
+  });
+}
+
+export function useCreateCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCouponInput) => promotionsService.createCoupon(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: COUPONS_KEY }),
   });
 }

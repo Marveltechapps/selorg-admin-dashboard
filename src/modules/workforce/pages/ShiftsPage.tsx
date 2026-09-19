@@ -1,12 +1,15 @@
 import { useMemo, useState } from "react";
-import { PlayCircle } from "lucide-react";
+import { PlayCircle, Plus } from "lucide-react";
 import {
   useShiftTemplates,
+  useCreateShift,
   useActivateShift,
   useUpdateShift,
   useDuplicateShift,
   useDeleteShift,
 } from "@/modules/workforce/hooks/useShifts";
+
+const EMPTY_TEMPLATE = { name: "", appliesTo: "Picker" as "Picker" | "Rider", hours: "", days: "Mon–Sun", breakTime: "30 min", headcountTarget: "", scope: "All dark stores" };
 import { WORKFORCE_CONFIGS } from "@/services/workspace/data/workforce";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -36,6 +39,7 @@ function matchesTab(template: ShiftTemplate, tab: string): boolean {
 
 export function ShiftsPage() {
   const { data: templates, isLoading, isError, refetch } = useShiftTemplates();
+  const create = useCreateShift();
   const activate = useActivateShift();
   const update = useUpdateShift();
   const duplicate = useDuplicateShift();
@@ -44,6 +48,8 @@ export function ShiftsPage() {
   const pushToast = useUiStore((s) => s.pushToast);
   const [tab, setTab] = useState(CONFIG?.tabs[0] ?? "All templates");
   const [activatingId, setActivatingId] = useState<string | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const [newTemplate, setNewTemplate] = useState({ ...EMPTY_TEMPLATE });
   const [editing, setEditing] = useState<ShiftTemplate | undefined>(undefined);
   const [editDraft, setEditDraft] = useState({ hours: "", days: "", breakTime: "", headcountTarget: "" });
   const [deleting, setDeleting] = useState<ShiftTemplate | undefined>(undefined);
@@ -55,6 +61,18 @@ export function ShiftsPage() {
 
   const canEdit = can("shifts", "edit");
   const canDelete = can("shifts", "delete");
+
+  function submitCreate() {
+    if (!newTemplate.name.trim()) return;
+    create.mutate(newTemplate, {
+      onSuccess: () => {
+        pushToast("Shift template created", "success");
+        setCreating(false);
+        setNewTemplate({ ...EMPTY_TEMPLATE });
+      },
+      onError: () => pushToast("Couldn't create template", "error"),
+    });
+  }
 
   function handleActivate(id: string) {
     setActivatingId(id);
@@ -122,6 +140,11 @@ export function ShiftsPage() {
             {t}
           </button>
         ))}
+        {canEdit ? (
+          <Button size="sm" variant="primary" onClick={() => setCreating(true)} style={{ marginLeft: "auto" }}>
+            <Plus size={13} /> New template
+          </Button>
+        ) : null}
       </div>
 
       {filtered.length === 0 ? (
@@ -197,6 +220,55 @@ export function ShiftsPage() {
           ))}
         </div>
       )}
+
+      <Dialog
+        open={creating}
+        onOpenChange={(v) => { if (!v) setCreating(false); }}
+        title="New shift template"
+        footer={
+          <Button variant="primary" isLoading={create.isPending} onClick={submitCreate}>
+            Create template
+          </Button>
+        }
+      >
+        <div className={styles.editForm}>
+          <div>
+            <FieldLabel>Template name</FieldLabel>
+            <Input value={newTemplate.name} onChange={(e) => setNewTemplate((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Morning Early" />
+          </div>
+          <div>
+            <FieldLabel>Applies to</FieldLabel>
+            <select
+              style={{ display: "block", width: "100%", padding: "8px 10px", border: "1px solid var(--bd)", borderRadius: 8, background: "var(--card)", color: "inherit", fontFamily: "inherit", fontSize: 13, fontWeight: 600 }}
+              value={newTemplate.appliesTo}
+              onChange={(e) => setNewTemplate((d) => ({ ...d, appliesTo: e.target.value as "Picker" | "Rider" }))}
+            >
+              <option value="Picker">Picker</option>
+              <option value="Rider">Rider</option>
+            </select>
+          </div>
+          <div>
+            <FieldLabel>Hours</FieldLabel>
+            <Input value={newTemplate.hours} onChange={(e) => setNewTemplate((d) => ({ ...d, hours: e.target.value }))} placeholder="e.g. 06:00 – 14:00" />
+          </div>
+          <div>
+            <FieldLabel>Days</FieldLabel>
+            <Input value={newTemplate.days} onChange={(e) => setNewTemplate((d) => ({ ...d, days: e.target.value }))} placeholder="e.g. Mon–Sun" />
+          </div>
+          <div>
+            <FieldLabel>Break</FieldLabel>
+            <Input value={newTemplate.breakTime} onChange={(e) => setNewTemplate((d) => ({ ...d, breakTime: e.target.value }))} placeholder="e.g. 30 min" />
+          </div>
+          <div>
+            <FieldLabel>Headcount target</FieldLabel>
+            <Input value={newTemplate.headcountTarget} onChange={(e) => setNewTemplate((d) => ({ ...d, headcountTarget: e.target.value }))} placeholder="e.g. 8 per store" />
+          </div>
+          <div>
+            <FieldLabel>Scope</FieldLabel>
+            <Input value={newTemplate.scope} onChange={(e) => setNewTemplate((d) => ({ ...d, scope: e.target.value }))} placeholder="e.g. All dark stores" />
+          </div>
+        </div>
+      </Dialog>
 
       <Dialog
         open={!!editing}

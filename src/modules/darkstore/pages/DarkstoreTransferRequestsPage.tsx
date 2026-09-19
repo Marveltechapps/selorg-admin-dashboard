@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { Plus, Trash2, CheckCircle, RefreshCw, ChevronDown, ChevronUp, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, CheckCircle, RefreshCw, ChevronDown, AlertTriangle, Search } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/apiClient";
+import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import {
   useDarkstoreWDRequests,
   useCreateWDTransferRequest,
@@ -19,7 +22,9 @@ import type { Tone } from "@/types/common";
 import type { WDTransferRequest } from "@/types/warehouse";
 import styles from "./DarkstoreTransferRequestsPage.module.css";
 
-const DEFAULT_STORE_ID = "DS-Adyar-01";
+interface WarehouseOption { _id: string; name: string; code: string; }
+interface InventoryItem { productId: string; quantity: number; product: { name: string; sku: string } | null; }
+
 
 // ── Flow step tracker ──────────────────────────────────────────────────────────
 
@@ -65,9 +70,130 @@ const TAB_FILTERS: Record<string, WDTransferRequest["status"][]> = {
 // ── New request form ───────────────────────────────────────────────────────────
 
 interface NewItem {
+  id: string;          // local row id
+  productId: string;
   sku: string;
   product_name: string;
   requested_qty: number;
+}
+
+const inp: React.CSSProperties = {
+  fontSize: 12, padding: "5px 8px", border: "1px solid var(--border)",
+  borderRadius: 6, outline: "none", boxShadow: "none", background: "var(--surface)",
+  width: "100%", boxSizing: "border-box" as const,
+};
+
+// One row in the product table — has its own search + inline dropdown
+function ProductRow({
+  row,
+  inventory,
+  onChange,
+  onRemove,
+}: {
+  row: NewItem;
+  inventory: InventoryItem[];
+  onChange: (id: string, patch: Partial<Omit<NewItem, "id">>) => void;
+  onRemove: (id: string) => void;
+}) {
+  const [q, setQ] = useState(row.product_name);
+  const [open, setOpen] = useState(false);
+
+  const matches = q.trim()
+    ? inventory.filter((inv) => {
+        if (!inv.product) return false;
+        const s = q.toLowerCase();
+        return inv.product.name.toLowerCase().includes(s) || inv.product.sku.toLowerCase().includes(s);
+      })
+    : inventory;
+
+  function pick(inv: InventoryItem) {
+    if (!inv.product) return;
+    setQ(inv.product.name);
+    setOpen(false);
+    onChange(row.id, { productId: inv.productId, sku: inv.product.sku, product_name: inv.product.name });
+  }
+
+  const filled = !!row.sku;
+
+  return (
+    <>
+      {/* Product search cell */}
+      <div style={{ position: "relative" }}>
+        <div style={{ position: "relative" }}>
+          <Search size={11} style={{ position: "absolute", left: 7, top: "50%", transform: "translateY(-50%)", color: "var(--mu)", pointerEvents: "none" }} />
+          <input
+            value={q}
+            placeholder="Search product…"
+            onChange={(e) => { setQ(e.target.value); setOpen(true); onChange(row.id, { sku: "", product_name: e.target.value }); }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(() => setOpen(false), 150)}
+            style={{ ...inp, paddingLeft: 24, border: `1px solid ${filled ? "#16a34a" : "var(--border)"}` }}
+          />
+        </div>
+        {open && (
+          <div style={{
+            position: "absolute", top: "calc(100% + 2px)", left: 0, minWidth: "260px",
+            background: "var(--card, #fff)", border: "1px solid var(--border)",
+            borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.14)",
+            zIndex: 200, maxHeight: 200, overflowY: "auto",
+          }}>
+            {matches.length === 0 ? (
+              <div style={{ padding: "10px 12px", fontSize: 12, color: "var(--mu)" }}>No matches</div>
+            ) : matches.map((inv) => inv.product && (
+              <button
+                key={inv.productId}
+                onMouseDown={(e) => { e.preventDefault(); pick(inv); }}
+                style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, padding: "8px 12px", background: "none", border: "none", borderBottom: "1px solid var(--border-soft)", cursor: "pointer", textAlign: "left" }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = "var(--soft, #f5f5f5)"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = "none"; }}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600 }}>{inv.product.name}</div>
+                  <div style={{ fontSize: 10, color: "var(--mu)", fontFamily: "var(--font-mono)" }}>{inv.product.sku}</div>
+                </div>
+                <span style={{ fontSize: 11, fontWeight: 600, color: inv.quantity > 0 ? "#16a34a" : "#dc2626", whiteSpace: "nowrap", flexShrink: 0 }}>
+                  {inv.quantity} in stock
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* SKU — read-only after selection, editable manually */}
+      <input
+        value={row.sku}
+        placeholder="—"
+        onChange={(e) => onChange(row.id, { sku: e.target.value })}
+        style={{ ...inp, fontFamily: "var(--font-mono)", fontSize: 11 }}
+      />
+
+      {/* Product name */}
+      <input
+        value={row.product_name}
+        placeholder="—"
+        onChange={(e) => { setQ(e.target.value); onChange(row.id, { product_name: e.target.value }); }}
+        style={inp}
+      />
+
+      {/* Qty */}
+      <input
+        type="number" min={1}
+        value={row.requested_qty}
+        onChange={(e) => onChange(row.id, { requested_qty: Math.max(1, Number(e.target.value)) })}
+        style={{ ...inp, textAlign: "right" }}
+      />
+
+      {/* Remove */}
+      <button onClick={() => onRemove(row.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--mu)", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Trash2 size={13} />
+      </button>
+    </>
+  );
+}
+
+function newRow(): NewItem {
+  return { id: Math.random().toString(36).slice(2), productId: "", sku: "", product_name: "", requested_qty: 1 };
 }
 
 function NewRequestDialog({
@@ -83,103 +209,140 @@ function NewRequestDialog({
 }) {
   const [warehouseId, setWarehouseId] = useState("");
   const [notes, setNotes] = useState("");
-  const [items, setItems] = useState<NewItem[]>([{ sku: "", product_name: "", requested_qty: 1 }]);
+  const [rows, setRows] = useState<NewItem[]>([newRow()]);
 
-  function addItem() {
-    setItems((p) => [...p, { sku: "", product_name: "", requested_qty: 1 }]);
+  // Fetch all warehouses
+  const { data: warehouseRes } = useQuery({
+    queryKey: ["warehouses-for-select"],
+    queryFn: () => api.get<WarehouseOption[] | { data?: WarehouseOption[] }>("/api/v1/admin/warehouses"),
+    staleTime: 60_000,
+  });
+  const warehouses: WarehouseOption[] = Array.isArray(warehouseRes)
+    ? warehouseRes
+    : ((warehouseRes as { data?: WarehouseOption[] })?.data ?? []);
+  const warehouseList = warehouses.filter((w: { type?: string }) => (w as { type?: string }).type !== "dark_store");
+
+  // Fetch inventory for selected warehouse
+  const { data: invRes, isLoading: invLoading } = useQuery({
+    queryKey: ["wh-inventory-for-request", warehouseId],
+    queryFn: () => api.get<{ items?: InventoryItem[]; data?: InventoryItem[] } | InventoryItem[]>(
+      `/api/v1/admin/store-warehouse/warehouse-inventory?warehouseId=${warehouseId}`
+    ),
+    enabled: !!warehouseId,
+    staleTime: 30_000,
+  });
+  const inventory: InventoryItem[] = Array.isArray(invRes)
+    ? invRes
+    : ((invRes as { items?: InventoryItem[] })?.items ?? (invRes as { data?: InventoryItem[] })?.data ?? []);
+
+  function addRow() { setRows((p) => [...p, newRow()]); }
+
+  function changeRow(id: string, patch: Partial<Omit<NewItem, "id">>) {
+    setRows((p) => p.map((r) => r.id === id ? { ...r, ...patch } : r));
   }
 
-  function removeItem(idx: number) {
-    setItems((p) => p.filter((_, i) => i !== idx));
+  function removeRow(id: string) {
+    setRows((p) => p.length > 1 ? p.filter((r) => r.id !== id) : p);
   }
 
-  function update(idx: number, field: keyof NewItem, value: string | number) {
-    setItems((p) => p.map((item, i) => (i === idx ? { ...item, [field]: value } : item)));
+  function handleClose() {
+    setWarehouseId(""); setNotes(""); setRows([newRow()]);
+    onClose();
   }
 
-  function handleSubmit() {
-    onSubmit(warehouseId, items, notes);
-  }
+  const validRows = rows.filter((r) => r.sku.trim());
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(v) => !v && onClose()}
+      onOpenChange={(v) => !v && handleClose()}
       title="New Transfer Request"
-      description="Select a warehouse and add the products you need. The warehouse will review and approve before packing."
+      description="Select a warehouse, add rows and search products to fill each line."
       footer={
         <>
-          <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button size="sm" variant="primary" isLoading={loading} onClick={handleSubmit}>
-            <Plus size={13} /> Submit Request
+          <Button size="sm" variant="ghost" onClick={handleClose}>Cancel</Button>
+          <Button
+            size="sm" variant="primary" isLoading={loading}
+            disabled={!warehouseId || validRows.length === 0}
+            onClick={() => onSubmit(warehouseId, validRows, notes)}
+          >
+            <Plus size={13} /> Submit Request ({validRows.length})
           </Button>
         </>
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+
+        {/* Warehouse */}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <label style={{ fontSize: 11, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-            Warehouse ID
-          </label>
-          <input
-            placeholder="Enter warehouse ObjectId"
+          <label style={{ fontSize: 11, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Warehouse</label>
+          <select
             value={warehouseId}
-            onChange={(e) => setWarehouseId(e.target.value)}
-            style={{ fontSize: 13, padding: "7px 10px", border: "1px solid var(--border)", borderRadius: 6 }}
-          />
+            onChange={(e) => { setWarehouseId(e.target.value); setRows([newRow()]); }}
+            style={{ ...inp, fontSize: 13, padding: "7px 10px", cursor: "pointer" }}
+          >
+            <option value="">— Select a warehouse —</option>
+            {warehouseList.map((w) => (
+              <option key={w._id} value={w._id}>{w.name} ({w.code})</option>
+            ))}
+          </select>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {/* Product rows table */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <label style={{ fontSize: 11, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Products ({items.length})
+              Products
             </label>
-            <Button size="sm" variant="ghost" onClick={addItem}>
-              <Plus size={11} /> Add row
+            <Button size="sm" variant="ghost" onClick={addRow} disabled={!warehouseId}>
+              <Plus size={11} /> Add Row
             </Button>
           </div>
 
-          {items.map((item, idx) => (
-            <div key={idx} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input
-                placeholder="SKU"
-                style={{ flex: "0 0 110px", fontSize: 12, padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, fontFamily: "var(--font-mono)" }}
-                value={item.sku}
-                onChange={(e) => update(idx, "sku", e.target.value)}
-              />
-              <input
-                placeholder="Product name"
-                style={{ flex: 1, fontSize: 12, padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6 }}
-                value={item.product_name}
-                onChange={(e) => update(idx, "product_name", e.target.value)}
-              />
-              <input
-                type="number"
-                min={1}
-                placeholder="Qty"
-                style={{ flex: "0 0 70px", fontSize: 12, padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6, textAlign: "right" }}
-                value={item.requested_qty}
-                onChange={(e) => update(idx, "requested_qty", Math.max(1, Number(e.target.value)))}
-              />
-              {items.length > 1 && (
-                <button onClick={() => removeItem(idx)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--mu)", padding: 2 }}>
-                  <Trash2 size={14} />
-                </button>
-              )}
+          {!warehouseId ? (
+            <div style={{ padding: "14px", fontSize: 12, color: "var(--mu)", textAlign: "center", border: "1px dashed var(--border)", borderRadius: 8 }}>
+              Select a warehouse first
             </div>
-          ))}
+          ) : invLoading ? (
+            <div style={{ padding: "14px", fontSize: 12, color: "var(--mu)", textAlign: "center", border: "1px dashed var(--border)", borderRadius: 8 }}>
+              Loading warehouse products…
+            </div>
+          ) : (
+            <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "visible" }}>
+              {/* Table header */}
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1.4fr 72px 28px", gap: 8, padding: "7px 12px", background: "var(--soft)", borderBottom: "1px solid var(--border)", borderRadius: "8px 8px 0 0" }}>
+                {["Product", "SKU", "Name", "Qty", ""].map((h) => (
+                  <span key={h} style={{ fontSize: 10, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{h}</span>
+                ))}
+              </div>
+
+              {/* Rows — each ProductRow manages its own search dropdown */}
+              {rows.map((row, idx) => (
+                <div
+                  key={row.id}
+                  style={{
+                    display: "grid", gridTemplateColumns: "2fr 1fr 1.4fr 72px 28px",
+                    gap: 8, padding: "6px 12px", alignItems: "center",
+                    borderBottom: idx < rows.length - 1 ? "1px solid var(--border-soft)" : "none",
+                    position: "relative", overflow: "visible",
+                  }}
+                >
+                  <ProductRow row={row} inventory={inventory} onChange={changeRow} onRemove={removeRow} />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
+        {/* Notes */}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <label style={{ fontSize: 11, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-            Notes (optional)
-          </label>
+          <label style={{ fontSize: 11, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Notes (optional)</label>
           <textarea
             rows={2}
             placeholder="Priority notes, delivery instructions..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            style={{ fontSize: 12, padding: "7px 10px", border: "1px solid var(--border)", borderRadius: 6, resize: "vertical" }}
+            style={{ ...inp, resize: "vertical" }}
           />
         </div>
       </div>
@@ -293,113 +456,278 @@ function ReceiveDialog({
   );
 }
 
+// ── Detail modal ───────────────────────────────────────────────────────────────
+
+function DetailModal({
+  request,
+  storeId,
+  warehouses,
+  open,
+  onClose,
+  onReceive,
+}: {
+  request: WDTransferRequest;
+  storeId: string;
+  warehouses: WarehouseOption[];
+  open: boolean;
+  onClose: () => void;
+  onReceive: (r: WDTransferRequest) => void;
+}) {
+  const [detailTab, setDetailTab] = useState<"items" | "log">("items");
+  const { data: logs = [], isLoading: logsLoading } = useDarkstoreWDTransferLogs(request.transfer_id, storeId, detailTab === "log");
+
+  const warehouseName = warehouses.find((w) => w._id === request.warehouse_id)?.name ?? request.warehouse_id;
+  const step = currentStep(request.status);
+  const totalUnits = request.items.reduce((s, i) => s + i.requested_qty, 0);
+  const totalPacked = request.items.reduce((s, i) => s + i.packed_qty, 0);
+  const totalReceived = request.items.reduce((s, i) => s + i.received_qty, 0);
+
+  const fmtDate = (d?: string) => d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
+
+  const pill = (label: string, value: string, accent?: boolean) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 90 }}>
+      <span style={{ fontSize: 10, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: accent ? "#16a34a" : "inherit" }}>{value}</span>
+    </div>
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => !v && onClose()}
+      title={request.transfer_id}
+      description={`${request.dark_store_id} ← ${warehouseName}`}
+      footer={
+        <div style={{ display: "flex", gap: 8, width: "100%", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 12, color: "var(--mu)" }}>
+            Created {fmtDate(request.createdAt)} · by <strong>{request.requested_by}</strong>
+          </span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
+            {request.status === "dispatched" && (
+              <Button size="sm" variant="primary" onClick={() => { onClose(); onReceive(request); }}>
+                <CheckCircle size={12} /> Receive &amp; Verify
+              </Button>
+            )}
+          </div>
+        </div>
+      }
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+
+        {/* Status + flow tracker */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <Badge label={request.status.charAt(0).toUpperCase() + request.status.slice(1)} tone={statusTone(request.status)} />
+          {request.status === "rejected" && request.notes && (
+            <span style={{ fontSize: 12, color: "#dc2626" }}>Reason: {request.notes}</span>
+          )}
+        </div>
+
+        {/* Step tracker — each step is clickable, opens Activity Log */}
+        <div className={styles.stepTracker}>
+          {FLOW_STEPS.map((s, idx) => {
+            const done = request.status !== "rejected" && step > s.step;
+            const current = request.status !== "rejected" && step === s.step;
+            const rejected = request.status === "rejected";
+            const reachable = done || current;
+            return (
+              <div key={s.step} className={styles.stepItem}>
+                <button
+                  type="button"
+                  className={`${styles.stepBtn} ${reachable ? styles.stepBtnReachable : ""}`}
+                  onClick={() => reachable && setDetailTab("log")}
+                  title={reachable ? `View activity log for ${s.label}` : s.label}
+                  disabled={!reachable}
+                >
+                  <div className={`${styles.stepDot} ${done ? styles.done : ""} ${current ? styles.current : ""} ${rejected && s.step <= 1 ? styles.rejected : ""}`}>
+                    {done ? "✓" : s.step}
+                  </div>
+                  <span className={`${styles.stepLabel} ${current ? styles.stepLabelActive : ""}`}>{s.label}</span>
+                </button>
+                {idx < FLOW_STEPS.length - 1 && <div className={`${styles.stepLine} ${done ? styles.done : ""}`} />}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* KPI strip */}
+        <div style={{ display: "flex", gap: 0, border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
+          {[
+            { label: "Warehouse", value: warehouseName },
+            { label: "Dark Store", value: request.dark_store_id },
+            { label: "SKUs", value: String(request.items.length) },
+            { label: "Units Requested", value: String(totalUnits) },
+            { label: "Packed", value: String(totalPacked) },
+            { label: "Received", value: String(totalReceived), accent: totalReceived > 0 },
+          ].map((k, i, arr) => (
+            <div key={k.label} style={{
+              flex: 1, padding: "10px 12px",
+              borderRight: i < arr.length - 1 ? "1px solid var(--border)" : "none",
+              background: i % 2 === 0 ? "var(--soft)" : "transparent",
+            }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 3 }}>{k.label}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: k.accent ? "#16a34a" : "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{k.value}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Driver info — shown when dispatched/completed */}
+        {request.driver_name && (
+          <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: "10px 14px", display: "flex", gap: 24, flexWrap: "wrap", fontSize: 12 }}>
+            <div>{pill("Driver", request.driver_name)}</div>
+            {request.driver_phone && <div>{pill("Phone", request.driver_phone)}</div>}
+            {request.vehicle_no && <div>{pill("Vehicle", request.vehicle_no)}</div>}
+            {request.dispatch_date && <div>{pill("Dispatch Date", fmtDate(request.dispatch_date))}</div>}
+            {request.accepted_by && <div>{pill("Accepted By", request.accepted_by)}</div>}
+          </div>
+        )}
+
+        {/* Tabs: Items / Log */}
+        <div>
+          <div className={styles.detailTabs}>
+            <button className={`${styles.detailTab} ${detailTab === "items" ? styles.detailTabActive : ""}`} onClick={() => setDetailTab("items")}>
+              Items ({request.items.length})
+            </button>
+            <button className={`${styles.detailTab} ${detailTab === "log" ? styles.detailTabActive : ""}`} onClick={() => setDetailTab("log")}>
+              Activity Log
+            </button>
+          </div>
+
+          {detailTab === "items" ? (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 8 }}>
+              <thead>
+                <tr style={{ background: "var(--soft)" }}>
+                  {["SKU", "Product Name", "Requested", "Approved", "Packed", "Received"].map((h, i) => (
+                    <th key={h} style={{ textAlign: i < 2 ? "left" : "right", padding: "7px 10px", fontWeight: 700, color: "var(--mu)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "1px solid var(--border)" }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {request.items.map((item) => (
+                  <tr key={item.sku} style={{ borderBottom: "1px solid var(--border-soft)" }}>
+                    <td style={{ padding: "8px 10px", fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--mu)" }}>{item.sku}</td>
+                    <td style={{ padding: "8px 10px", fontWeight: 500 }}>{item.product_name || "—"}</td>
+                    <td style={{ padding: "8px 10px", textAlign: "right" }}>{item.requested_qty}</td>
+                    <td style={{ padding: "8px 10px", textAlign: "right", color: item.approved_qty > 0 ? "inherit" : "var(--mu)" }}>{item.approved_qty || "—"}</td>
+                    <td style={{ padding: "8px 10px", textAlign: "right", color: item.packed_qty > 0 ? "inherit" : "var(--mu)" }}>{item.packed_qty || "—"}</td>
+                    <td style={{ padding: "8px 10px", textAlign: "right", color: item.received_qty > 0 ? "#16a34a" : "var(--mu)", fontWeight: item.received_qty > 0 ? 700 : 400 }}>{item.received_qty || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div style={{ marginTop: 8 }}>
+              <ActionTimeline logs={logs} isLoading={logsLoading} />
+            </div>
+          )}
+        </div>
+
+        {/* Notes */}
+        {request.notes && request.status !== "rejected" && (
+          <div style={{ background: "var(--soft)", borderRadius: 8, padding: "10px 14px", fontSize: 12, color: "var(--mu)" }}>
+            <strong>Notes:</strong> {request.notes}
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 // ── Request row ────────────────────────────────────────────────────────────────
 
 function RequestRow({
   request,
   storeId,
+  warehouses,
   onReceive,
 }: {
   request: WDTransferRequest;
   storeId: string;
+  warehouses: WarehouseOption[];
   onReceive: (r: WDTransferRequest) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [detailTab, setDetailTab] = useState<"items" | "log">("items");
-  const { data: logs = [], isLoading: logsLoading } = useDarkstoreWDTransferLogs(request.transfer_id, storeId, expanded && detailTab === "log");
+  const [showDetail, setShowDetail] = useState(false);
   const step = currentStep(request.status);
   const totalUnits = request.items.reduce((s, i) => s + i.requested_qty, 0);
 
   return (
-    <Card className={styles.requestRow}>
-      <div className={styles.rowHeader} onClick={() => setExpanded((v) => !v)}>
-        <div className={styles.rowLeft}>
-          <span className={styles.transferId}>{request.transfer_id}</span>
-          <Badge label={request.status.charAt(0).toUpperCase() + request.status.slice(1)} tone={statusTone(request.status)} />
-        </div>
-        <div className={styles.rowMeta}>
-          <span>{request.items.length} SKU{request.items.length !== 1 ? "s" : ""} · {totalUnits} units</span>
-          {request.dispatch_date && <span>· Dispatched {new Date(request.dispatch_date).toLocaleDateString()}</span>}
-          {request.driver_name && <span>· Driver: {request.driver_name}</span>}
-        </div>
-        <div className={styles.rowActions}>
-          {request.status === "dispatched" && (
-            <Button size="sm" variant="primary" onClick={(e) => { e.stopPropagation(); onReceive(request); }}>
-              <CheckCircle size={12} /> Receive &amp; Verify
-            </Button>
-          )}
-          <button className={styles.expandBtn} onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}>
-            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-        </div>
-      </div>
-
-      <div className={styles.stepTracker}>
-        {FLOW_STEPS.map((s, idx) => {
-          const done = request.status !== "rejected" && step > s.step;
-          const current = request.status !== "rejected" && step === s.step;
-          const rejected = request.status === "rejected";
-          return (
-            <div key={s.step} className={styles.stepItem}>
-              <div className={`${styles.stepDot} ${done ? styles.done : ""} ${current ? styles.current : ""} ${rejected && s.step <= 1 ? styles.rejected : ""}`}>
-                {done ? "✓" : s.step}
-              </div>
-              <span className={`${styles.stepLabel} ${current ? styles.stepLabelActive : ""}`}>{s.label}</span>
-              {idx < FLOW_STEPS.length - 1 && <div className={`${styles.stepLine} ${done ? styles.done : ""}`} />}
-            </div>
-          );
-        })}
-      </div>
-
-      {expanded && (
-        <div className={styles.itemsSection}>
-          <div className={styles.detailTabs}>
-            <button className={`${styles.detailTab} ${detailTab === "items" ? styles.detailTabActive : ""}`} onClick={() => setDetailTab("items")}>Items</button>
-            <button className={`${styles.detailTab} ${detailTab === "log" ? styles.detailTabActive : ""}`} onClick={() => setDetailTab("log")}>Activity Log</button>
+    <>
+      <Card className={styles.requestRow} style={{ cursor: "pointer" }} onClick={() => setShowDetail(true)}>
+        <div className={styles.rowHeader}>
+          <div className={styles.rowLeft}>
+            <span className={styles.transferId}>{request.transfer_id}</span>
+            <Badge label={request.status.charAt(0).toUpperCase() + request.status.slice(1)} tone={statusTone(request.status)} />
           </div>
-
-          {detailTab === "items" ? (
-            <>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                    {["SKU", "Product", "Requested", "Approved", "Packed", "Received"].map((h, i) => (
-                      <th key={h} style={{ textAlign: i < 2 ? "left" : "right", padding: "6px 8px", fontWeight: 700, color: "var(--mu)", fontSize: 11, textTransform: "uppercase" }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {request.items.map((item) => (
-                    <tr key={item.sku} style={{ borderBottom: "1px solid var(--border-soft)" }}>
-                      <td style={{ padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11 }}>{item.sku}</td>
-                      <td style={{ padding: "6px 8px" }}>{item.product_name || "—"}</td>
-                      <td style={{ padding: "6px 8px", textAlign: "right" }}>{item.requested_qty}</td>
-                      <td style={{ padding: "6px 8px", textAlign: "right", color: item.approved_qty > 0 ? "inherit" : "var(--mu)" }}>{item.approved_qty || "—"}</td>
-                      <td style={{ padding: "6px 8px", textAlign: "right", color: item.packed_qty > 0 ? "inherit" : "var(--mu)" }}>{item.packed_qty || "—"}</td>
-                      <td style={{ padding: "6px 8px", textAlign: "right", color: item.received_qty > 0 ? "var(--accent)" : "var(--mu)", fontWeight: item.received_qty > 0 ? 700 : 400 }}>{item.received_qty || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {request.notes && <div className={styles.notes}>Note: {request.notes}</div>}
-            </>
-          ) : (
-            <ActionTimeline logs={logs} isLoading={logsLoading} />
-          )}
+          <div className={styles.rowMeta}>
+            <span>{request.items.length} SKU{request.items.length !== 1 ? "s" : ""} · {totalUnits} units</span>
+            {request.dispatch_date && <span>· Dispatched {new Date(request.dispatch_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>}
+            {request.driver_name && <span>· {request.driver_name}</span>}
+          </div>
+          <div className={styles.rowActions}>
+            {request.status === "dispatched" && (
+              <Button size="sm" variant="primary" onClick={(e) => { e.stopPropagation(); onReceive(request); }}>
+                <CheckCircle size={12} /> Receive &amp; Verify
+              </Button>
+            )}
+            <ChevronDown size={14} style={{ color: "var(--mu)", flexShrink: 0 }} />
+          </div>
         </div>
+
+        {/* Mini step tracker on the card */}
+        <div className={styles.stepTracker}>
+          {FLOW_STEPS.map((s, idx) => {
+            const done = request.status !== "rejected" && step > s.step;
+            const current = request.status !== "rejected" && step === s.step;
+            const rejected = request.status === "rejected";
+            return (
+              <div key={s.step} className={styles.stepItem}>
+                <div className={`${styles.stepDot} ${done ? styles.done : ""} ${current ? styles.current : ""} ${rejected && s.step <= 1 ? styles.rejected : ""}`}>
+                  {done ? "✓" : s.step}
+                </div>
+                <span className={`${styles.stepLabel} ${current ? styles.stepLabelActive : ""}`}>{s.label}</span>
+                {idx < FLOW_STEPS.length - 1 && <div className={`${styles.stepLine} ${done ? styles.done : ""}`} />}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      {showDetail && (
+        <DetailModal
+          request={request}
+          storeId={storeId}
+          warehouses={warehouses}
+          open={showDetail}
+          onClose={() => setShowDetail(false)}
+          onReceive={onReceive}
+        />
       )}
-    </Card>
+    </>
   );
 }
 
 // ── Main page ──────────────────────────────────────────────────────────────────
 
 export function DarkstoreTransferRequestsPage() {
-  const storeId = DEFAULT_STORE_ID;
+  const { data: storeRecords = [] } = useStoreRecords();
+  const [selectedStoreCode, setSelectedStoreCode] = useState("");
+
+  // Auto-select first store once loaded
+  const storeId = selectedStoreCode || storeRecords[0]?.code || "";
+
   const { data: requests = [], isLoading, isError, refetch } = useDarkstoreWDRequests(storeId);
   const createRequest = useCreateWDTransferRequest(storeId);
   const receiveTransfer = useReceiveWDTransfer(storeId);
   const pushToast = useUiStore((s) => s.pushToast);
+
+  const { data: warehouseRes } = useQuery({
+    queryKey: ["warehouses-for-select"],
+    queryFn: () => api.get<WarehouseOption[] | { data?: WarehouseOption[] }>("/api/v1/admin/warehouses"),
+    staleTime: 60_000,
+  });
+  const warehouses: WarehouseOption[] = Array.isArray(warehouseRes)
+    ? warehouseRes
+    : ((warehouseRes as { data?: WarehouseOption[] })?.data ?? []);
 
   const [tab, setTab] = useState("Active");
   const [showNewForm, setShowNewForm] = useState(false);
@@ -438,10 +766,26 @@ export function DarkstoreTransferRequestsPage() {
       </Card>
 
       <div className={styles.toolbar}>
-        <Tabs value={tab} onValueChange={setTab} tabs={Object.keys(TAB_FILTERS)} />
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", flex: 1 }}>
+          {storeRecords.length > 1 && (
+            <select
+              value={storeId}
+              onChange={(e) => setSelectedStoreCode(e.target.value)}
+              style={{ height: 32, padding: "0 10px", border: "1px solid var(--bd)", borderRadius: 6, background: "var(--bg)", color: "var(--tx)", fontSize: 13, outline: "none" }}
+            >
+              {storeRecords.map((s) => (
+                <option key={s._id} value={s.code}>{s.name} ({s.code})</option>
+              ))}
+            </select>
+          )}
+          {storeRecords.length === 1 && (
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--mu)" }}>{storeRecords[0].name} ({storeRecords[0].code})</span>
+          )}
+          <Tabs value={tab} onValueChange={setTab} tabs={Object.keys(TAB_FILTERS)} />
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           <Button size="sm" variant="ghost" onClick={() => refetch()}><RefreshCw size={13} /> Refresh</Button>
-          <Button size="sm" variant="primary" onClick={() => setShowNewForm(true)}><Plus size={13} /> New Request</Button>
+          <Button size="sm" variant="primary" onClick={() => setShowNewForm(true)} disabled={!storeId}><Plus size={13} /> New Request</Button>
         </div>
       </div>
 
@@ -459,7 +803,7 @@ export function DarkstoreTransferRequestsPage() {
           </div>
         ) : (
           filtered.map((r) => (
-            <RequestRow key={r.transfer_id} request={r} storeId={storeId} onReceive={(req) => setReceiveTarget(req)} />
+            <RequestRow key={r.transfer_id} request={r} storeId={storeId} warehouses={warehouses} onReceive={(req) => setReceiveTarget(req)} />
           ))
         )}
       </div>
@@ -473,7 +817,7 @@ export function DarkstoreTransferRequestsPage() {
           const validItems = items.filter((i) => i.sku.trim());
           if (validItems.length === 0) { pushToast("Add at least one item with a SKU", "error"); return; }
           createRequest.mutate(
-            { warehouse_id: warehouseId, items: validItems, notes: notes || undefined },
+            { warehouse_id: warehouseId, items: validItems.map((i) => ({ product_id: i.productId || undefined, sku: i.sku, product_name: i.product_name, requested_qty: i.requested_qty })), notes: notes || undefined },
             {
               onSuccess: () => { pushToast("Transfer request submitted to warehouse", "success"); setShowNewForm(false); },
               onError: () => pushToast("Failed to create request", "error"),

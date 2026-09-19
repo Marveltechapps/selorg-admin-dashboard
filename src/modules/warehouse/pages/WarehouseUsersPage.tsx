@@ -1,24 +1,50 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
-import { warehouseUsersService, type CreateWarehouseUserPayload, type WarehouseUserMapping } from "@/services/warehouseUsers/warehouseUsersService";
+import { Plus, Trash2, Search, Link2 } from "lucide-react";
+import { api } from "@/lib/apiClient";
+import {
+  warehouseUsersService,
+  type CreateWarehouseUserPayload,
+  type WarehouseRole,
+  type WarehouseShift,
+} from "@/services/warehouseUsers/warehouseUsersService";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
 import styles from "./WarehouseUsersPage.module.css";
 
-const ROLES: WarehouseUserMapping["role"][] = ["manager", "picker", "delivery_boy"];
-const ROLE_LABELS: Record<WarehouseUserMapping["role"], string> = {
-  manager: "Manager",
-  picker: "Picker",
-  delivery_boy: "Delivery Boy",
+interface WarehouseOption { _id: string; name: string; code: string; type?: string; }
+interface SystemUser { id: string; name: string; email: string; role?: string; }
+
+const ROLES: { value: WarehouseRole; label: string }[] = [
+  { value: "manager", label: "Manager" },
+  { value: "picker", label: "Picker" },
+  { value: "delivery_boy", label: "Delivery Boy" },
+];
+
+const SHIFTS: { value: WarehouseShift; label: string }[] = [
+  { value: "morning", label: "Morning (6 AM – 2 PM)" },
+  { value: "afternoon", label: "Afternoon (2 PM – 10 PM)" },
+  { value: "evening", label: "Evening (4 PM – 12 AM)" },
+  { value: "night", label: "Night (10 PM – 6 AM)" },
+  { value: "full_day", label: "Full Day" },
+];
+
+const ROLE_TONE: Record<WarehouseRole, "blue" | "amber" | "grey"> = {
+  manager: "blue",
+  picker: "amber",
+  delivery_boy: "grey",
 };
 
 const EMPTY_FORM: CreateWarehouseUserPayload = {
   warehouseId: "",
   userId: "",
+  name: "",
+  email: "",
+  phone: "",
   role: "picker",
+  shift: "morning",
   status: true,
 };
 
@@ -28,11 +54,48 @@ export function WarehouseUsersPage() {
   const [form, setForm] = useState<CreateWarehouseUserPayload>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [filterWarehouse, setFilterWarehouse] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  const [userDropOpen, setUserDropOpen] = useState(false);
+
+  const { data: warehouseRes } = useQuery({
+    queryKey: ["warehouses-for-select"],
+    queryFn: () => api.get<{ data?: WarehouseOption[] } | WarehouseOption[]>("/api/v1/admin/warehouses"),
+    staleTime: 60_000,
+  });
+  const warehouses: WarehouseOption[] = Array.isArray(warehouseRes)
+    ? warehouseRes
+    : ((warehouseRes as { data?: WarehouseOption[] })?.data ?? []);
+  const warehouseList = warehouses.filter((w) => w.type !== "dark_store");
+
+  const { data: systemUsersRaw = [] } = useQuery({
+    queryKey: ["admin-users-list"],
+    queryFn: () => api.get<{ data?: SystemUser[]; list?: SystemUser[] } | SystemUser[]>("/api/v1/admin/users"),
+    staleTime: 60_000,
+    select: (res) => {
+      if (Array.isArray(res)) return res as SystemUser[];
+      const r = res as { data?: SystemUser[]; list?: SystemUser[] };
+      return (r.data ?? r.list ?? []) as SystemUser[];
+    },
+  });
+
+  const filteredUsers = userSearch.trim()
+    ? systemUsersRaw.filter((u) => {
+        const q = userSearch.toLowerCase();
+        return u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q);
+      })
+    : systemUsersRaw;
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["warehouse-users", filterWarehouse],
     queryFn: () => warehouseUsersService.list(filterWarehouse || undefined),
   });
+
+  const { data: existingForWarehouse } = useQuery({
+    queryKey: ["warehouse-users-check", form.warehouseId],
+    queryFn: () => warehouseUsersService.list(form.warehouseId),
+    enabled: !!form.warehouseId && showForm,
+  });
+  const warehouseHasManager = (existingForWarehouse?.items ?? []).some((u) => u.role === "manager");
 
   const createMutation = useMutation({
     mutationFn: warehouseUsersService.create,
@@ -40,14 +103,13 @@ export function WarehouseUsersPage() {
       queryClient.invalidateQueries({ queryKey: ["warehouse-users"] });
       setShowForm(false);
       setForm(EMPTY_FORM);
+      setUserSearch("");
       setFormError(null);
     },
-    onError: (err: Error) => {
-      setFormError(err.message ?? "Failed to create mapping.");
-    },
+    onError: (err: Error) => setFormError(err.message ?? "Failed to create user."),
   });
 
-  const toggleStatusMutation = useMutation({
+  const toggleMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: boolean }) =>
       warehouseUsersService.update(id, { status }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["warehouse-users"] }),
@@ -58,12 +120,40 @@ export function WarehouseUsersPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["warehouse-users"] }),
   });
 
+  function set<K extends keyof CreateWarehouseUserPayload>(key: K, val: CreateWarehouseUserPayload[K]) {
+    setForm((f) => ({ ...f, [key]: val }));
+  }
+
+  function pickUser(u: SystemUser) {
+    setForm((f) => ({ ...f, userId: u.id, name: f.name || u.name, email: f.email || u.email }));
+    setUserSearch(u.name);
+    setUserDropOpen(false);
+  }
+
+  function clearUser() {
+    setForm((f) => ({ ...f, userId: "" }));
+    setUserSearch("");
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.warehouseId.trim()) { setFormError("Warehouse ID is required."); return; }
-    if (!form.userId.trim()) { setFormError("User ID is required."); return; }
+    if (!form.warehouseId) { setFormError("Select a warehouse."); return; }
+    if (!form.name.trim()) { setFormError("Full name is required."); return; }
+    if (!form.email.trim()) { setFormError("Email is required."); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { setFormError("Enter a valid email."); return; }
+    if (form.role === "manager" && warehouseHasManager) {
+      setFormError("This warehouse already has a manager. Only one manager is allowed per warehouse."); return;
+    }
     setFormError(null);
-    createMutation.mutate(form);
+    const payload = { ...form, userId: form.userId || undefined };
+    createMutation.mutate(payload);
+  }
+
+  function openForm() {
+    setForm(EMPTY_FORM);
+    setUserSearch("");
+    setFormError(null);
+    setShowForm(true);
   }
 
   const items = data?.items ?? [];
@@ -74,22 +164,25 @@ export function WarehouseUsersPage() {
       <div className={styles.header}>
         <div>
           <h2 className={styles.title}>Warehouse Users</h2>
-          <p className={styles.subtitle}>Map staff to warehouses with their assigned roles.</p>
+          <p className={styles.subtitle}>Create and manage staff assigned to warehouse locations.</p>
         </div>
-        <Button size="sm" onClick={() => { setShowForm(true); setFormError(null); setForm(EMPTY_FORM); }}>
-          <Plus size={14} />
-          Add User
+        <Button size="sm" onClick={openForm}>
+          <Plus size={14} /> Add User
         </Button>
       </div>
 
       <div className={styles.filterRow}>
-        <input
+        <select
           className={styles.filterInput}
-          placeholder="Filter by warehouse ID…"
           value={filterWarehouse}
           onChange={(e) => setFilterWarehouse(e.target.value)}
-        />
-        <span className={styles.count}>{total} mapping{total !== 1 ? "s" : ""}</span>
+        >
+          <option value="">All warehouses</option>
+          {warehouseList.map((w) => (
+            <option key={w._id} value={w._id}>{w.name} ({w.code})</option>
+          ))}
+        </select>
+        <span className={styles.count}>{total} staff member{total !== 1 ? "s" : ""}</span>
       </div>
 
       <Card className={styles.tableCard}>
@@ -98,49 +191,59 @@ export function WarehouseUsersPage() {
         ) : isError ? (
           <p className={styles.error}>Failed to load warehouse users.</p>
         ) : items.length === 0 ? (
-          <p className={styles.empty}>No warehouse user mappings found. Add one to get started.</p>
+          <p className={styles.empty}>No staff members found. Click <strong>Add User</strong> to create one.</p>
         ) : (
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Warehouse ID</th>
-                <th>User ID</th>
+                <th>Warehouse</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
                 <th>Role</th>
+                <th>Shift</th>
+                <th>Linked User</th>
                 <th>Status</th>
-                <th>Created</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item._id}>
-                  <td className={styles.idCell}>{item.warehouseId}</td>
-                  <td className={styles.idCell}>{item.userId}</td>
                   <td>
-                    <Badge
-                      label={ROLE_LABELS[item.role]}
-                      tone={item.role === "manager" ? "blue" : item.role === "picker" ? "amber" : "grey"}
-                    />
+                    <span className={styles.storeName}>{item.warehouseName ?? "—"}</span>
+                    {item.warehouseCode && <span className={styles.storeCode}> · {item.warehouseCode}</span>}
+                  </td>
+                  <td className={styles.nameCell}>{item.name}</td>
+                  <td className={styles.emailCell}>{item.email}</td>
+                  <td className={styles.phoneCell}>{item.phone || "—"}</td>
+                  <td>
+                    <Badge label={ROLES.find((r) => r.value === item.role)?.label ?? item.role} tone={ROLE_TONE[item.role]} />
+                  </td>
+                  <td className={styles.shiftCell}>
+                    {SHIFTS.find((s) => s.value === item.shift)?.label.split(" ")[0] ?? item.shift}
+                  </td>
+                  <td>
+                    {item.userId
+                      ? <span className={styles.linkedBadge}><Link2 size={10} /> Linked</span>
+                      : <span className={styles.unlinkedText}>—</span>}
                   </td>
                   <td>
                     <button
                       type="button"
                       className={styles.toggleBtn}
-                      onClick={() => toggleStatusMutation.mutate({ id: item._id, status: !item.status })}
+                      onClick={() => toggleMutation.mutate({ id: item._id, status: !item.status })}
                       title={item.status ? "Click to deactivate" : "Click to activate"}
                     >
                       <Badge label={item.status ? "Active" : "Inactive"} tone={item.status ? "green" : "grey"} />
                     </button>
                   </td>
-                  <td className={styles.dateCell}>
-                    {new Date(item.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                  </td>
                   <td>
                     <button
                       type="button"
                       className={styles.deleteBtn}
-                      onClick={() => { if (confirm("Remove this user mapping?")) deleteMutation.mutate(item._id); }}
-                      title="Remove mapping"
+                      onClick={() => { if (confirm(`Remove ${item.name}?`)) deleteMutation.mutate(item._id); }}
+                      title="Remove"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -156,58 +259,174 @@ export function WarehouseUsersPage() {
         open={showForm}
         onOpenChange={(open) => { if (!open) { setShowForm(false); setFormError(null); } }}
         title="Add Warehouse User"
+        description="Create a new staff member and assign them to a warehouse."
       >
-          <form className={styles.form} onSubmit={handleSubmit}>
-            <label className={styles.label}>
-              Warehouse ID
-              <input
-                className={styles.input}
-                placeholder="e.g. 6780abc123…"
-                value={form.warehouseId}
-                onChange={(e) => setForm((f) => ({ ...f, warehouseId: e.target.value }))}
-                required
-              />
-            </label>
-            <label className={styles.label}>
-              User ID
-              <input
-                className={styles.input}
-                placeholder="e.g. 6780def456…"
-                value={form.userId}
-                onChange={(e) => setForm((f) => ({ ...f, userId: e.target.value }))}
-                required
-              />
-            </label>
-            <label className={styles.label}>
-              Role
+        <form className={styles.form} onSubmit={handleSubmit}>
+          <div className={styles.formGrid}>
+
+            {/* Warehouse — full width */}
+            <label className={`${styles.label} ${styles.fullWidth}`}>
+              Warehouse *
               <select
                 className={styles.input}
-                value={form.role}
-                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value as WarehouseUserMapping["role"] }))}
+                value={form.warehouseId}
+                onChange={(e) => set("warehouseId", e.target.value)}
+                required
               >
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                <option value="">— Select warehouse —</option>
+                {warehouseList.map((w) => (
+                  <option key={w._id} value={w._id}>{w.name} ({w.code})</option>
                 ))}
               </select>
             </label>
-            <label className={styles.checkLabel}>
+
+            {/* Manager warning */}
+            {form.warehouseId && warehouseHasManager && form.role === "manager" && (
+              <div className={`${styles.warnBox} ${styles.fullWidth}`}>
+                This warehouse already has a manager. Only one manager is allowed per warehouse.
+              </div>
+            )}
+
+            {/* Link System User — full width, optional */}
+            <div className={`${styles.fullWidth}`}>
+              <div className={styles.sectionLabel}>
+                <Link2 size={11} /> Link to System User <span className={styles.optionalTag}>(optional — for action tracking)</span>
+              </div>
+              <div style={{ position: "relative" }}>
+                <Search size={12} style={{ position: "absolute", left: 9, top: "50%", transform: "translateY(-50%)", color: "var(--mu)", pointerEvents: "none" }} />
+                <input
+                  className={styles.input}
+                  style={{ paddingLeft: 28 }}
+                  placeholder="Search admin users by name or email…"
+                  value={userSearch}
+                  onChange={(e) => { setUserSearch(e.target.value); setUserDropOpen(true); if (!e.target.value) clearUser(); }}
+                  onFocus={() => setUserDropOpen(true)}
+                  onBlur={() => setTimeout(() => setUserDropOpen(false), 150)}
+                />
+                {userDropOpen && (
+                  <div className={styles.userDrop}>
+                    {filteredUsers.length === 0 ? (
+                      <div className={styles.userDropEmpty}>No users found</div>
+                    ) : filteredUsers.slice(0, 8).map((u) => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        className={styles.userDropItem}
+                        onMouseDown={(e) => { e.preventDefault(); pickUser(u); }}
+                      >
+                        <div>
+                          <div className={styles.userDropName}>{u.name}</div>
+                          <div className={styles.userDropEmail}>{u.email}</div>
+                        </div>
+                        {u.role && <span className={styles.userDropRole}>{u.role}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {form.userId && (
+                <div className={styles.linkedConfirm}>
+                  ✓ Linked to system user — actions in Goods Requests will be tracked to this account
+                </div>
+              )}
+            </div>
+
+            {/* Full Name */}
+            <label className={styles.label}>
+              Full Name *
+              <input
+                className={styles.input}
+                value={form.name}
+                onChange={(e) => set("name", e.target.value)}
+                placeholder="e.g. Ravi Kumar"
+                required
+              />
+            </label>
+
+            {/* Email */}
+            <label className={styles.label}>
+              Email *
+              <input
+                className={styles.input}
+                type="email"
+                value={form.email}
+                onChange={(e) => set("email", e.target.value)}
+                placeholder="ravi@example.com"
+                required
+              />
+            </label>
+
+            {/* Phone */}
+            <label className={styles.label}>
+              Phone
+              <input
+                className={styles.input}
+                value={form.phone ?? ""}
+                onChange={(e) => set("phone", e.target.value)}
+                placeholder="+91 98765 43210"
+              />
+            </label>
+
+            {/* Role */}
+            <label className={styles.label}>
+              Role *
+              <select
+                className={styles.input}
+                value={form.role}
+                onChange={(e) => set("role", e.target.value as WarehouseRole)}
+                required
+              >
+                {ROLES.map((r) => (
+                  <option
+                    key={r.value}
+                    value={r.value}
+                    disabled={r.value === "manager" && warehouseHasManager}
+                  >
+                    {r.label}{r.value === "manager" && warehouseHasManager ? " (already assigned)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {/* Shift — full width */}
+            <label className={`${styles.label} ${styles.fullWidth}`}>
+              Shift *
+              <select
+                className={styles.input}
+                value={form.shift}
+                onChange={(e) => set("shift", e.target.value as WarehouseShift)}
+                required
+              >
+                {SHIFTS.map((s) => (
+                  <option key={s.value} value={s.value}>{s.label}</option>
+                ))}
+              </select>
+            </label>
+
+            {/* Active */}
+            <label className={`${styles.checkLabel} ${styles.fullWidth}`}>
               <input
                 type="checkbox"
                 checked={form.status ?? true}
-                onChange={(e) => setForm((f) => ({ ...f, status: e.target.checked }))}
+                onChange={(e) => set("status", e.target.checked)}
               />
               Active
             </label>
-            {formError && <p className={styles.error}>{formError}</p>}
-            <div className={styles.formActions}>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setShowForm(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" disabled={createMutation.isPending}>
-                {createMutation.isPending ? "Saving…" : "Add Mapping"}
-              </Button>
-            </div>
-          </form>
+          </div>
+
+          {formError && <p className={styles.error}>{formError}</p>}
+
+          <div className={styles.formActions}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={createMutation.isPending || (form.role === "manager" && warehouseHasManager)}
+            >
+              {createMutation.isPending ? "Saving…" : "Create User"}
+            </Button>
+          </div>
+        </form>
       </Dialog>
     </div>
   );

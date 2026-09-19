@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
-import { useEarningRules, useEarningRuleAction } from "@/modules/earningRules/hooks/useEarningRules";
+import { Plus } from "lucide-react";
+import { useEarningRules, useEarningRuleAction, useCreateEarningRule } from "@/modules/earningRules/hooks/useEarningRules";
 import { parseRuleAmount } from "@/modules/earningRules/calculatePreview";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Input, FieldLabel } from "@/components/ui/Input";
+import { Dialog } from "@/components/ui/Dialog";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { FlowStrip } from "@/components/workspace/FlowStrip";
@@ -13,6 +15,8 @@ import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { EarningRuleAction } from "@/services/earningRules/earningRuleService";
 import styles from "./EarningRulesPage.module.css";
+
+const EMPTY_RULE = { name: "", appliesTo: "Picker" as "Picker" | "Rider", component: "", condition: "", amount: "", scope: "Global" };
 
 const TABS = ["Active rules", "Rider rules", "Picker rules", "Scheduled", "Conflicts"];
 
@@ -27,7 +31,10 @@ export function EarningRulesPage() {
   const [tab, setTab] = useState(TABS[0] as string);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [previewUnits, setPreviewUnits] = useState("1");
+  const [creating, setCreating] = useState(false);
+  const [newRule, setNewRule] = useState({ ...EMPTY_RULE });
   const action = useEarningRuleAction();
+  const createRule = useCreateEarningRule();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
@@ -55,6 +62,18 @@ export function EarningRulesPage() {
   const conflicts = rules.filter((r) => r.conflictWith).length;
   const canApprove = can("earn-rules", "approve");
   const canEdit = can("earn-rules", "edit");
+
+  function submitCreate() {
+    if (!newRule.name.trim()) return;
+    createRule.mutate(newRule, {
+      onSuccess: () => {
+        pushToast("Earning rule created", "success");
+        setCreating(false);
+        setNewRule({ ...EMPTY_RULE });
+      },
+      onError: () => pushToast("Couldn't create rule", "error"),
+    });
+  }
 
   function runAction(a: EarningRuleAction) {
     if (!selected) return;
@@ -101,6 +120,11 @@ export function EarningRulesPage() {
             {t}
           </button>
         ))}
+        {canEdit ? (
+          <Button size="sm" variant="primary" onClick={() => setCreating(true)} style={{ marginLeft: "auto" }}>
+            <Plus size={13} /> New rule
+          </Button>
+        ) : null}
       </div>
 
       {filtered.length === 0 ? (
@@ -217,6 +241,50 @@ export function EarningRulesPage() {
           ) : null}
         </div>
       )}
+      <Dialog
+        open={creating}
+        onOpenChange={(v) => { if (!v) setCreating(false); }}
+        title="New earning rule"
+        footer={
+          <Button variant="primary" isLoading={createRule.isPending} onClick={submitCreate}>
+            Create rule
+          </Button>
+        }
+      >
+        <div className={styles.editForm}>
+          <div>
+            <FieldLabel>Rule name</FieldLabel>
+            <Input value={newRule.name} onChange={(e) => setNewRule((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Peak hour bonus" />
+          </div>
+          <div>
+            <FieldLabel>Applies to</FieldLabel>
+            <select
+              className={styles.select}
+              value={newRule.appliesTo}
+              onChange={(e) => setNewRule((d) => ({ ...d, appliesTo: e.target.value as "Picker" | "Rider" }))}
+            >
+              <option value="Picker">Picker</option>
+              <option value="Rider">Rider</option>
+            </select>
+          </div>
+          <div>
+            <FieldLabel>Component</FieldLabel>
+            <Input value={newRule.component} onChange={(e) => setNewRule((d) => ({ ...d, component: e.target.value }))} placeholder="e.g. Base order earning" />
+          </div>
+          <div>
+            <FieldLabel>Condition (If…)</FieldLabel>
+            <Input value={newRule.condition} onChange={(e) => setNewRule((d) => ({ ...d, condition: e.target.value }))} placeholder="e.g. Every completed delivery" />
+          </div>
+          <div>
+            <FieldLabel>Amount (Then apply…)</FieldLabel>
+            <Input value={newRule.amount} onChange={(e) => setNewRule((d) => ({ ...d, amount: e.target.value }))} placeholder="e.g. ₹32 or ₹6 per km" />
+          </div>
+          <div>
+            <FieldLabel>Scope</FieldLabel>
+            <Input value={newRule.scope} onChange={(e) => setNewRule((d) => ({ ...d, scope: e.target.value }))} placeholder="e.g. Global" />
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

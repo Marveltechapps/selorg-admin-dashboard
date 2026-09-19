@@ -37,6 +37,8 @@
   color: var(--brand);
 }
 
+/* ── Rack grid ── */
+
 .rackGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -45,33 +47,61 @@
 
 .rackCard {
   padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .cardTop {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 
 .rackId {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   font-family: var(--font-mono);
+}
+
+.rackName {
+  font-size: 11px;
+  color: var(--mu);
+  font-weight: 600;
 }
 
 .cardMeta {
   font-size: 11px;
   color: var(--mu);
   font-weight: 600;
-  margin-top: 4px;
+}
+
+.barcodeRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--mu);
+  font-family: var(--font-mono);
+}
+
+.printedTag {
+  background: var(--green-soft, #d1fae5);
+  color: var(--green-tx, #065f46);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .slotGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16px, 1fr));
   gap: 4px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .slotCell {
@@ -88,6 +118,42 @@
   background: var(--red-tx);
   border-color: var(--red-tx);
 }
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bd);
+}
+
+.actionBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--mu);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.12s;
+}
+.actionBtn:hover {
+  background: var(--card);
+  color: var(--tx);
+}
+.actionBtnDanger {
+  color: var(--red-tx);
+}
+.actionBtnDanger:hover {
+  background: var(--red-soft, #fee2e2);
+  border-color: var(--red-tx);
+}
+
+/* ── Store summary grid ── */
 
 .storeGrid {
   display: grid;
@@ -133,4 +199,232 @@
   color: var(--mu);
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+/* ── Create form ── */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.fullWidth {
+  grid-column: 1 / -1;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.input {
+  padding: 7px 10px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--tx);
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+.input:focus {
+  border-color: var(--brand);
+}
+
+.formError {
+  font-size: 11px;
+  color: var(--red-tx);
+  font-weight: 600;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ── Print preview ── */
+
+.printPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: var(--soft);
+  margin-bottom: 12px;
+}
+
+.printBarcode {
+  font-size: 18px;
+  font-weight: 900;
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+  text-align: center;
+  color: var(--tx);
+}
+
+.printMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--mu);
+  font-weight: 600;
+}
+
+.printSlots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+.printSlot {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border: 1px solid var(--bd);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--mu);
+  text-transform: uppercase;
+}
+
+/* ── Report ── */
+
+.reportWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reportSummary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+.reportKpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 10px 8px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--bd);
+  text-align: center;
+}
+
+.reportKpiVal {
+  font-size: 18px;
+  font-weight: 900;
+  font-family: var(--font-mono);
+  color: var(--tx);
+}
+
+.reportKpiLabel {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--mu);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.reportSection {
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.reportSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--soft);
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tx);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.reportTable {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--bd);
+}
+
+.reportTh,
+.reportTr {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 80px 80px;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 11px;
+}
+
+.reportTh {
+  background: var(--soft);
+  font-weight: 700;
+  color: var(--mu);
+  border-bottom: 1px solid var(--bd);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+
+.reportTr {
+  border-bottom: 1px solid var(--bd);
+  color: var(--tx);
+  font-weight: 500;
+}
+.reportTr:last-child {
+  border-bottom: none;
+}
+.reportTr:hover {
+  background: var(--soft);
+}
+
+.reportTr small {
+  color: var(--mu);
+  font-size: 10px;
+}
+
+/* ── Misc ── */
+
+.emptyMsg {
+  font-size: 12px;
+  color: var(--mu);
+  font-weight: 600;
+  padding: 20px 0;
+}
+
+.errorCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--red-tx);
 }

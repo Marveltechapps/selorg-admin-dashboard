@@ -1,12 +1,17 @@
 import { useState } from "react";
 import {
-  SEED_LIVE_RIDERS,
-  SEED_RIDER_DIRECTORY,
   RIDER_PERFORMANCE_ROWS,
   RIDER_EARNINGS_ROWS,
   RIDER_INCIDENT_ROWS,
 } from "@/services/riders/seed";
-import { useRidersLive, useRidersDirectory, useRidersStats } from "@/modules/riders/hooks/useRidersData";
+import {
+  useRidersLive,
+  useRidersDirectory,
+  useRidersStats,
+  useRidersPerformance,
+  useRidersEarnings,
+  useRidersIncidents,
+} from "@/modules/riders/hooks/useRidersData";
 import { RiderFleetMap } from "@/modules/riders/components/RiderFleetMap";
 import { LiveGpsMap } from "@/modules/riders/components/LiveGpsMap";
 import { useLiveRiderPositions } from "@/modules/riders/hooks/useLiveRiderPositions";
@@ -59,11 +64,17 @@ export function RidersLivePage() {
   const { data: liveData } = useRidersLive();
   const { data: dirData } = useRidersDirectory();
   const { data: stats } = useRidersStats();
+  const { data: performanceData } = useRidersPerformance();
+  const { data: earningsData } = useRidersEarnings();
+  const { data: incidentsData } = useRidersIncidents();
   const gpsPositions = useLiveRiderPositions();
 
   // Use real API data; fall back to seed when the DB is empty
-  const liveRiders = liveData && liveData.length > 0 ? liveData : SEED_LIVE_RIDERS;
-  const directory = dirData && dirData.length > 0 ? dirData : SEED_RIDER_DIRECTORY;
+  const liveRiders = liveData ?? [];
+  const directory = dirData ?? [];
+  const performanceRows = performanceData && performanceData.length > 0 ? performanceData : RIDER_PERFORMANCE_ROWS;
+  const earningsRows = earningsData && earningsData.length > 0 ? earningsData : RIDER_EARNINGS_ROWS;
+  const incidentRows = incidentsData && incidentsData.length > 0 ? incidentsData : RIDER_INCIDENT_ROWS;
 
   const [selectedId, setSelectedId] = useState<string | undefined>(liveRiders[0]?.id);
   const selected = liveRiders.find((r) => r.id === selectedId) ?? liveRiders[0];
@@ -184,21 +195,21 @@ export function RidersLivePage() {
         <Card>
           <SimpleTable
             cols={["Rider", "Hub", "Deliveries", "Accept rate", "On-time", "Avg time", "Rating", "Status"]}
-            rows={RIDER_PERFORMANCE_ROWS}
+            rows={performanceRows}
           />
         </Card>
       ) : tab === "Earnings" ? (
         <Card>
           <SimpleTable
             cols={["Rider", "Hub", "Base", "Incentive", "Deduction", "Net", "Cycle", "Status"]}
-            rows={RIDER_EARNINGS_ROWS}
+            rows={earningsRows}
           />
         </Card>
       ) : (
         <Card>
           <SimpleTable
             cols={["Incident", "Rider", "Type", "Order", "Zone", "Detail", "Age", "Status"]}
-            rows={RIDER_INCIDENT_ROWS}
+            rows={incidentRows}
           />
         </Card>
       )}

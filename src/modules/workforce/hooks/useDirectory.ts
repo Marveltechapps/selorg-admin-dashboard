@@ -4,9 +4,18 @@ import type { Badge } from "@/types/common";
 import type { WorkerKind } from "@/types/workforce";
 
 const key = (kind: WorkerKind) => ["workforce-directory", kind];
+const detailKey = (kind: WorkerKind, id: string) => ["workforce-directory-detail", kind, id];
 
 export function useDirectory(kind: WorkerKind) {
   return useQuery({ queryKey: key(kind), queryFn: () => directoryService.list(kind) });
+}
+
+export function usePickerDetail(kind: WorkerKind, id: string | undefined) {
+  return useQuery({
+    queryKey: detailKey(kind, id ?? ""),
+    queryFn: () => directoryService.getById(kind, id!),
+    enabled: !!id,
+  });
 }
 
 export function useSetPersonStatus(kind: WorkerKind) {
@@ -14,6 +23,9 @@ export function useSetPersonStatus(kind: WorkerKind) {
   return useMutation({
     mutationFn: ({ id, status, tab }: { id: string; status: Badge; tab: string }) =>
       directoryService.setStatus(kind, id, status, tab),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: key(kind) }),
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: key(kind) });
+      queryClient.invalidateQueries({ queryKey: detailKey(kind, vars.id) });
+    },
   });
 }

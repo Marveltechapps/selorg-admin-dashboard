@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, ScrollRestoration } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { ToastContainer } from "@/components/ui/ToastContainer";
@@ -10,6 +10,7 @@ import styles from "./AdminLayout.module.css";
 export function AdminLayout() {
   return (
     <TooltipProvider>
+      <ScrollRestoration getKey={(location) => location.pathname} />
       <div className={styles.shell}>
         <Sidebar />
         <div className={styles.main}>

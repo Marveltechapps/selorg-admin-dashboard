@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Download, RefreshCw } from "lucide-react";
-import { SEED_REPORT_CATALOG } from "@/services/system/reportsSeed";
 import { REPORTS_CONFIGS } from "@/services/workspace/data/reports";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -52,7 +51,21 @@ export function ReportsCatalogPage() {
     }
   }
 
-  const filtered = useMemo(() => SEED_REPORT_CATALOG.filter((r) => r.tab === tab), [tab]);
+  const filtered = useMemo((): ReportCatalogItem[] => {
+    const rows = (CONFIG?.rows as Record<string, unknown[][]> | undefined)?.[tab] ?? [];
+    return rows.map((r, i) => ({
+      id: `${tab}-${i}`,
+      name:   String(r[0] ?? ""),
+      scope:  String(r[1] ?? ""),
+      period: String(r[2] ?? ""),
+      metric: String(r[3] ?? ""),
+      change: String(r[4] ?? ""),
+      owner:  String(r[5] ?? ""),
+      format: String(r[6] ?? ""),
+      status: (r[7] as ReportCatalogItem["status"]) ?? { label: "Ready", tone: "green" },
+      tab: tab as ReportCatalogItem["tab"],
+    }));
+  }, [tab]);
 
   return (
     <div className={styles.wrap}>

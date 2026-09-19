@@ -1,0 +1,23 @@
+.wrap { display: flex; flex-direction: column; gap: 14px; }
+.section { padding: 16px 18px; }
+.sectionTitle { font-size: 13px; font-weight: 800; margin-bottom: 12px; }
+.rangeBar { display: flex; gap: 6px; margin-bottom: 2px; }
+.rangeBtn { padding: 5px 12px; border-radius: 16px; border: 1px solid var(--bd); background: var(--card); font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; color: var(--mu); }
+.rangeBtn[data-active="true"] { background: var(--bsoft); border-color: var(--brand); color: var(--brand); }
+.table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.th { text-align: left; padding: 7px 10px; font-size: 10.5px; font-weight: 700; color: var(--mu); border-bottom: 1px solid var(--bd); white-space: nowrap; }
+.td { padding: 8px 10px; border-bottom: 1px solid var(--soft); vertical-align: middle; }
+.num { font-family: var(--font-mono); font-weight: 700; }
+.bar { height: 6px; border-radius: 3px; background: var(--brand); min-width: 2px; }
+.barTrack { flex: 1; height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+.muted { color: var(--mu); font-size: 12px; }
+.barCell { display: flex; align-items: center; gap: 8px; }
+.stubNote { padding: 20px; text-align: center; color: var(--mu); font-size: 13px; border: 1px dashed var(--bd); border-radius: 8px; }
+.heatCell { width: 28px; height: 24px; border-radius: 4px; display: inline-block; }
+.heatTable { width: 100%; border-collapse: collapse; font-size: 11px; }
+.heatTh { padding: 4px 6px; font-size: 10px; font-weight: 700; color: var(--mu); }
+.heatTd { padding: 3px 4px; text-align: center; }
+.metricsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.metricCard { background: var(--soft); border-radius: 8px; padding: 14px 16px; }
+.metricLabel { font-size: 11px; color: var(--mu); font-weight: 600; margin-bottom: 4px; }
+.metricValue { font-size: 20px; font-weight: 800; font-family: var(--font-mono); }

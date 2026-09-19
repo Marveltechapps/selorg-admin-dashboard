@@ -1,10 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { shiftsService } from "@/services/workforce";
+import type { CreateShiftTemplateInput } from "@/services/workforce/shiftsService";
 
 const KEY = ["workforce-shifts"];
 
 export function useShiftTemplates() {
   return useQuery({ queryKey: KEY, queryFn: () => shiftsService.list() });
+}
+
+export function useCreateShift() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateShiftTemplateInput) => shiftsService.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
 }
 
 export function useActivateShift() {

@@ -1,19 +1,31 @@
 import { api } from "@/lib/apiClient";
 
+export type WarehouseRole = "manager" | "picker" | "delivery_boy";
+export type WarehouseShift = "morning" | "afternoon" | "evening" | "night" | "full_day";
+
 export interface WarehouseUserMapping {
   _id: string;
   warehouseId: string;
   warehouseName?: string;
-  userId: string;
-  role: "manager" | "picker" | "delivery_boy";
+  warehouseCode?: string;
+  userId?: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: WarehouseRole;
+  shift: WarehouseShift;
   status: boolean;
   createdAt: string;
 }
 
 export interface CreateWarehouseUserPayload {
   warehouseId: string;
-  userId: string;
-  role: "manager" | "picker" | "delivery_boy";
+  userId?: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: WarehouseRole;
+  shift: WarehouseShift;
   status?: boolean;
 }
 
@@ -30,7 +42,7 @@ export const warehouseUsersService = {
     return api.post<WarehouseUserMapping>(BASE, payload);
   },
 
-  async update(id: string, payload: Partial<CreateWarehouseUserPayload>): Promise<WarehouseUserMapping> {
+  async update(id: string, payload: Partial<CreateWarehouseUserPayload> & { status?: boolean }): Promise<WarehouseUserMapping> {
     return api.put<WarehouseUserMapping>(`${BASE}/${id}`, payload);
   },
 

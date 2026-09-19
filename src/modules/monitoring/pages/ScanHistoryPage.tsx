@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { SEED_SCAN_HISTORY } from "@/services/monitoring/scanHistorySeed";
 import { useScanHistory } from "@/modules/monitoring/hooks/useScanHistory";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -27,7 +26,7 @@ function matchesTab(event: ScanHistoryEvent, tab: string): boolean {
 export function ScanHistoryPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All scans");
   const { data: apiScans } = useScanHistory();
-  const allScans = apiScans && apiScans.length > 0 ? apiScans : SEED_SCAN_HISTORY;
+  const allScans = apiScans ?? [];
 
   const filtered = useMemo(() => allScans.filter((e) => matchesTab(e, tab)), [tab, allScans]);
 

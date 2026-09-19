@@ -1,12 +1,30 @@
 import type { PromoCard, PromoBanner, PromoKind } from "@/types/promotions";
 import type { WorkspaceRow } from "@/types/common";
 
+export interface CreateCouponInput {
+  code: string;
+  name?: string;
+  discountType: "percent" | "flat" | "free_delivery";
+  discountValue: number;
+  minOrderAmount?: number;
+  validFrom?: string;
+  validTo?: string;
+}
+
+export interface CouponStats {
+  total: number;
+  active: number;
+  expired: number;
+  inactive: number;
+  totalRedemptions: number;
+}
+
 export interface PromotionsService {
   listCoupons(): Promise<PromoCard[]>;
   listPromotions(): Promise<PromoCard[]>;
   listBanners(): Promise<PromoBanner[]>;
-  /** Already analytics-shaped in the source data — read-only, no service-level reshape needed. */
   listAnalytics(): Promise<WorkspaceRow[]>;
-  /** The one real mutation: pause a Live campaign, or activate a Scheduled/Paused one. */
+  listStats(): Promise<CouponStats | null>;
   setCampaignStatus(kind: PromoKind, code: string, action: "pause" | "activate"): Promise<PromoCard>;
+  createCoupon(input: CreateCouponInput): Promise<PromoCard>;
 }

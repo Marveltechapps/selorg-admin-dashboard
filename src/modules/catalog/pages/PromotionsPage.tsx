@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Pause, Play, Plus } from "lucide-react";
+import { Pause, Play, Plus, X } from "lucide-react";
 import {
   useCoupons,
   usePromotionCampaigns,
   useBanners,
   usePromoAnalytics,
+  usePromoStats,
   useSetCampaignStatus,
+  useCreateCoupon,
 } from "@/modules/catalog/hooks/usePromotions";
 import { COMMERCE_CONFIGS } from "@/services/workspace/data/commerce";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
@@ -26,6 +28,7 @@ import styles from "./PromotionsPage.module.css";
 const CONFIG = COMMERCE_CONFIGS.promotions;
 const TABS = CONFIG?.tabs ?? [];
 const ANALYTICS_COLUMNS = CONFIG?.columns ?? [];
+const TABLE_COLUMNS = CONFIG?.columns ?? [];
 
 const TOGGLEABLE_STATUSES = ["Live", "Scheduled", "Paused"];
 
@@ -129,11 +132,90 @@ function CampaignGrid({
   );
 }
 
+function CreateCouponModal({
+  onClose,
+  onCreate,
+  isLoading,
+}: {
+  onClose: () => void;
+  onCreate: (data: { code: string; name: string; discountType: "percent" | "flat" | "free_delivery"; discountValue: number; minOrderAmount: number; validFrom: string; validTo: string }) => void;
+  isLoading: boolean;
+}) {
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [discountType, setDiscountType] = useState<"percent" | "flat" | "free_delivery">("percent");
+  const [discountValue, setDiscountValue] = useState("");
+  const [minOrder, setMinOrder] = useState("");
+  const [validFrom, setValidFrom] = useState("");
+  const [validTo, setValidTo] = useState("");
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!code.trim() || !discountValue) return;
+    onCreate({ code: code.trim().toUpperCase(), name: name.trim(), discountType, discountValue: Number(discountValue), minOrderAmount: Number(minOrder) || 0, validFrom, validTo });
+  }
+
+  return (
+    <div className={styles.modalOverlay} onClick={onClose}>
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <div className={styles.modalHeader}>
+          <span className={styles.modalTitle}>New coupon</span>
+          <button type="button" className={styles.modalClose} onClick={onClose}><X size={16} /></button>
+        </div>
+        <form onSubmit={submit} className={styles.modalForm}>
+          <div className={styles.formRow}>
+            <label className={styles.formLabel}>Code *</label>
+            <input className={styles.formInput} placeholder="e.g. SAVE20" value={code} onChange={e => setCode(e.target.value.toUpperCase())} required />
+          </div>
+          <div className={styles.formRow}>
+            <label className={styles.formLabel}>Name</label>
+            <input className={styles.formInput} placeholder="Display name (optional)" value={name} onChange={e => setName(e.target.value)} />
+          </div>
+          <div className={styles.formRow}>
+            <label className={styles.formLabel}>Discount type</label>
+            <select className={styles.formInput} value={discountType} onChange={e => setDiscountType(e.target.value as typeof discountType)}>
+              <option value="percent">Percentage off</option>
+              <option value="flat">Flat amount off</option>
+              <option value="free_delivery">Free delivery</option>
+            </select>
+          </div>
+          {discountType !== "free_delivery" && (
+            <div className={styles.formRow}>
+              <label className={styles.formLabel}>{discountType === "percent" ? "Discount %" : "Amount (₹)"} *</label>
+              <input className={styles.formInput} type="number" min="0" placeholder={discountType === "percent" ? "e.g. 20" : "e.g. 50"} value={discountValue} onChange={e => setDiscountValue(e.target.value)} required />
+            </div>
+          )}
+          <div className={styles.formRow}>
+            <label className={styles.formLabel}>Min order (₹)</label>
+            <input className={styles.formInput} type="number" min="0" placeholder="0" value={minOrder} onChange={e => setMinOrder(e.target.value)} />
+          </div>
+          <div className={styles.formTwoCol}>
+            <div className={styles.formRow}>
+              <label className={styles.formLabel}>Valid from</label>
+              <input className={styles.formInput} type="date" value={validFrom} onChange={e => setValidFrom(e.target.value)} />
+            </div>
+            <div className={styles.formRow}>
+              <label className={styles.formLabel}>Valid to</label>
+              <input className={styles.formInput} type="date" value={validTo} onChange={e => setValidTo(e.target.value)} />
+            </div>
+          </div>
+          <div className={styles.modalActions}>
+            <Button size="sm" type="button" onClick={onClose}>Cancel</Button>
+            <Button size="sm" variant="primary" type="submit" isLoading={isLoading}>Create coupon</Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export function PromotionsPage() {
   const [tab, setTab] = useState(TABS[0] ?? "Coupons");
   const [pendingCode, setPendingCode] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ViewMode>("workspace");
+  const [showCreate, setShowCreate] = useState(false);
 
+  const { data: stats } = usePromoStats();
   const { data: coupons, isLoading: couponsLoading, isError: couponsError, refetch: refetchCoupons } = useCoupons();
   const {
     data: promotions,
@@ -150,6 +232,7 @@ export function PromotionsPage() {
   } = usePromoAnalytics();
 
   const setStatus = useSetCampaignStatus();
+  const createCoupon = useCreateCoupon();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const canEdit = can("promotions", "edit");
@@ -171,7 +254,14 @@ export function PromotionsPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="promotions" />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="promotions" /> : null}
+      <KpiStrip moduleId="promotions" kpis={[
+        { label: "Active coupons",   value: stats ? String(stats.active)  : String((coupons ?? []).filter(c => c.status?.label === "Live").length) },
+        { label: "Scheduled",        value: stats ? String(stats.inactive) : String((coupons ?? []).filter(c => c.status?.label === "Scheduled").length) },
+        { label: "Expired",          value: stats ? String(stats.expired)  : String((coupons ?? []).filter(c => c.status?.label === "Expired").length) },
+        { label: "Total coupons",    value: stats ? String(stats.total)    : String((coupons ?? []).length) },
+        { label: "Total redemptions",value: stats ? String(stats.totalRedemptions) : "—" },
+        { label: "Live promotions",  value: String((promotions ?? []).filter(p => p.status?.label === "Live").length) },
+      ]} />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (
@@ -182,7 +272,7 @@ export function PromotionsPage() {
         <div className={styles.tabsSpacer} />
         {(tab === "Coupons" || tab === "Promotions") && <ViewToggle view={view} onChange={setView} />}
         {canEdit ? (
-          <Button size="sm" variant="primary" onClick={() => pushToast("New campaign draft created", "success")}>
+          <Button size="sm" variant="primary" onClick={() => setShowCreate(true)}>
             <Plus size={13} /> New campaign
           </Button>
         ) : null}
@@ -248,6 +338,19 @@ export function PromotionsPage() {
           </div>
         )
       ) : null}
+
+      {showCreate && (
+        <CreateCouponModal
+          isLoading={createCoupon.isPending}
+          onClose={() => setShowCreate(false)}
+          onCreate={(data) => {
+            createCoupon.mutate(data, {
+              onSuccess: () => { pushToast("Coupon created", "success"); setShowCreate(false); setTab("Coupons"); },
+              onError: (err) => pushToast((err as Error).message || "Couldn't create coupon", "error"),
+            });
+          }}
+        />
+      )}
 
       {tab === "Analytics" ? (
         analyticsLoading ? (

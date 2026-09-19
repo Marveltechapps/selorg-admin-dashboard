@@ -27,7 +27,7 @@ function todayIso(): string {
 export function OrdersWorkspacePage() {
   const { orderId: routeOrderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState("");
   const { data: orders, isLoading, isError, refetch } = useOrders(date);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [query, setQuery] = useState("");
@@ -99,6 +99,7 @@ export function OrdersWorkspacePage() {
           max={todayIso()}
           onChange={(e) => setDate(e.target.value)}
           aria-label="Filter by date"
+          title="Leave empty to show all orders"
         />
         <input
           className={styles.search}

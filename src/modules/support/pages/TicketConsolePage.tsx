@@ -57,13 +57,14 @@ const RESPONSE_STATS: Record<SupportWorkerKind, { firstResponse: string; csat: s
 
 const TABS = ["My queue", "Open", "Urgent", "Waiting", "Escalated", "Resolved"];
 
-function tabsFor(status: string, priority: string): string[] {
+function tabsFor(status: string | undefined, priority: string | undefined): string[] {
+  const s = status ?? "";
   const tabs = ["My queue"];
-  if (status === "Investigating" || status === "Open") tabs.push("Open");
+  if (s === "Investigating" || s === "Open") tabs.push("Open");
   if (priority === "P1") tabs.push("Urgent");
-  if (status.startsWith("Waiting")) tabs.push("Waiting");
-  if (status === "Escalated") tabs.push("Escalated");
-  if (status === "Resolved") tabs.push("Resolved");
+  if (s.startsWith("Waiting")) tabs.push("Waiting");
+  if (s === "Escalated") tabs.push("Escalated");
+  if (s === "Resolved") tabs.push("Resolved");
   return tabs;
 }
 
@@ -89,10 +90,10 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
   if (isLoading) return <CardSkeleton />;
   if (isError || !tickets) return <ErrorState message="Couldn't load tickets." onRetry={() => refetch()} />;
 
-  const open = tickets.filter((t) => t.status.label !== "Resolved").length;
+  const open = tickets.filter((t) => (t.status?.label ?? "") !== "Resolved").length;
   const urgent = tickets.filter((t) => t.priority === "P1").length;
-  const waiting = tickets.filter((t) => t.status.label.startsWith("Waiting")).length;
-  const escalated = tickets.filter((t) => t.status.label === "Escalated").length;
+  const waiting = tickets.filter((t) => (t.status?.label ?? "").startsWith("Waiting")).length;
+  const escalated = tickets.filter((t) => (t.status?.label ?? "") === "Escalated").length;
 
   const canReply = can(moduleId, "edit");
   const canAssign = can(moduleId, "assign");
