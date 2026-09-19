@@ -113,6 +113,7 @@ export const NAV_ICONS: Record<ModuleId, IconComponent> = {
   "wh-products": PackageSearch,
   vendors: Building2,
   "ds-overview": Globe,
+  "ds-orders": ShoppingCart,
   "ds-users": UserPlus,
   "ds-products": ShoppingBag,
   "ds-request": ClipboardPlus,

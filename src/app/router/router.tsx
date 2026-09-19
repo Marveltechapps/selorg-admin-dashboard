@@ -129,6 +129,9 @@ const DarkstoreRequestsPage = lazy(() =>
 const DarkstoreReceivePage = lazy(() =>
   import("@/modules/darkstore/pages/DarkstoreReceivePage").then((m) => ({ default: m.DarkstoreReceivePage }))
 );
+const DarkStoreOrdersPage = lazy(() =>
+  import("@/modules/darkstore/pages/DarkStoreOrdersPage").then((m) => ({ default: m.DarkStoreOrdersPage }))
+);
 const CatalogPage = lazy(() => import("@/modules/catalog/pages/CatalogPage").then((m) => ({ default: m.CatalogPage })));
 const PromotionsPage = lazy(() =>
   import("@/modules/catalog/pages/PromotionsPage").then((m) => ({ default: m.PromotionsPage }))
@@ -228,6 +231,7 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "store-inv": StoreInventoryPage,
   stores: StoresPage,
   "ds-overview": DarkStoreNetworkPage,
+  "ds-orders": DarkStoreOrdersPage,
   "ds-users": DarkStoreUsersPage,
   "ds-products": DarkStoreProductsPage,
   "ds-request": DarkstoreTransferRequestsPage,

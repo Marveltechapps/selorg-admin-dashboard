@@ -42,6 +42,7 @@ export type ModuleId =
   | "ds-request"
   | "ds-receive"
   | "ds-audit"
+  | "ds-orders"
   | "bulk-orders"
   | "bulk-dispatch"
   | "bulk-track"
@@ -154,6 +155,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Dark Stores",
     items: [
       { id: "ds-overview", label: "Dark Store Network" },
+      { id: "ds-orders", label: "Store Orders" },
       { id: "stores", label: "Store Directory" },
       { id: "ds-users", label: "Store Users" },
       { id: "ds-products", label: "Store Products" },
@@ -307,6 +309,7 @@ export const MODULE_BREADCRUMBS: Record<ModuleId, [string, string]> = {
   "ds-request": ["Dark Stores", "Goods Requests"],
   "ds-receive": ["Dark Stores", "Inbound to Store"],
   "ds-audit": ["Dark Stores", "Store Stock Audit"],
+  "ds-orders": ["Dark Stores", "Store Orders"],
   picking: ["Order Management", "Picking"],
   bags: ["Order Management", "Bags & Packing"],
   racks: ["Dark Stores", "Staging Racks"],
