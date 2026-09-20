@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { usePickingOrders, useReassignPicker } from "@/modules/darkstore/hooks/usePicking";
-import { PICKER_ROSTER } from "@/services/darkstore/pickingSeed";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -25,21 +24,18 @@ function progressColor(pct: number): string {
   return "var(--red-tx)";
 }
 
-function nextPicker(current: string): string {
-  const idx = PICKER_ROSTER.indexOf(current);
-  return PICKER_ROSTER[(idx + 1) % PICKER_ROSTER.length]!;
-}
-
 function ProgressCard({
   order,
   canAssign,
   onReassign,
   isPending,
+  availablePickers,
 }: {
   order: PickingOrder;
   canAssign: boolean;
   onReassign?: (id: string, picker: string) => void;
   isPending?: boolean;
+  availablePickers?: string[];
 }) {
   const pct = order.items > 0 ? Math.round((order.picked / order.items) * 100) : 0;
   return (
@@ -72,7 +68,10 @@ function ProgressCard({
           <Button
             size="sm"
             isLoading={isPending}
-            onClick={() => onReassign(order.id, nextPicker(order.picker))}
+            onClick={() => {
+              const others = (availablePickers ?? []).filter((p) => p !== order.picker);
+              onReassign(order.id, others[0] ?? order.picker);
+            }}
           >
             Reassign picker
           </Button>
@@ -238,6 +237,7 @@ export function PickingQueuePage() {
                 canAssign={canAssign}
                 onReassign={handleReassign}
                 isPending={reassign.isPending && reassigningId === order.id}
+                availablePickers={pickers.filter((p) => p !== "All")}
               />
             ))}
           </div>

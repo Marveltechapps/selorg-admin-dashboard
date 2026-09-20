@@ -306,3 +306,81 @@
   gap: 8px;
   margin-top: 16px;
 }
+
+/* FAQ management */
+.faqSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.faqHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.faqCount {
+  font-size: 13px;
+  color: var(--mu);
+}
+.faqTableCard { padding: 0; overflow: hidden; }
+.faqTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.faqTable th {
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--mu);
+  border-bottom: 1px solid var(--bd);
+  background: var(--soft);
+}
+.faqTable td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--bd);
+  color: var(--tx);
+  vertical-align: top;
+}
+.faqTable tr:last-child td { border-bottom: none; }
+.faqTable tr:hover td { background: var(--soft); }
+.faqQuestion {
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.faqVotes { display: flex; gap: 8px; font-size: 12px; }
+.voteUp { color: var(--green-tx, #16a34a); }
+.voteDn { color: var(--red-tx, #dc2626); }
+.faqActions { text-align: right; white-space: nowrap; }
+.faqIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px; height: 28px;
+  border: none; background: none;
+  border-radius: 4px;
+  color: var(--mu);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.faqIconBtn:hover { background: var(--soft); color: var(--tx); }
+.faqIconBtn[data-danger]:hover { color: var(--red-tx, #dc2626); background: var(--red-soft, #fee2e2); }
+
+.faqForm { display: flex; flex-direction: column; gap: 14px; }
+.faqLabel { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 500; color: var(--tx); }
+.faqCheckLabel { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--tx); cursor: pointer; }
+.faqReq { color: var(--red-tx, #dc2626); }
+.faqInput {
+  padding: 7px 10px;
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  font-size: 13px;
+  background: var(--card);
+  color: var(--tx);
+  width: 100%;
+  box-sizing: border-box;
+}
+.faqInput:focus { outline: none; border-color: var(--brand); }
+.faqDialogFooter { display: flex; justify-content: flex-end; gap: 8px; }

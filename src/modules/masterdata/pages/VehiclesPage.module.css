@@ -1,0 +1,113 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spacer { flex: 1; }
+
+.tableCard { padding: 0; overflow: hidden; }
+.tableScroll { overflow-x: auto; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.table th {
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--mu);
+  border-bottom: 1px solid var(--bd);
+  background: var(--soft);
+  white-space: nowrap;
+}
+.table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--bd);
+  color: var(--tx);
+  vertical-align: middle;
+}
+.table tr:last-child td { border-bottom: none; }
+.table tr:hover td { background: var(--soft); }
+
+.code {
+  font-family: monospace;
+  font-size: 12px;
+  padding: 2px 6px;
+  background: var(--soft);
+  border-radius: 4px;
+}
+
+.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: none;
+  border-radius: 4px;
+  color: var(--mu);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.iconBtn:hover { background: var(--soft); color: var(--tx); }
+.iconBtn[data-danger]:hover { color: var(--red-tx, #dc2626); background: var(--red-soft, #fee2e2); }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tx);
+}
+
+.checkLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tx);
+  cursor: pointer;
+}
+
+.req { color: var(--red-tx, #dc2626); }
+
+.input {
+  padding: 7px 10px;
+  border: 1px solid var(--bd);
+  border-radius: 6px;
+  font-size: 13px;
+  background: var(--card);
+  color: var(--tx);
+  width: 100%;
+  box-sizing: border-box;
+}
+.input:focus { outline: none; border-color: var(--brand); }
+
+.dialogFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

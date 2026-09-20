@@ -13,15 +13,15 @@ import type { ModuleId } from "@/constants/nav";
  * are deliberately omitted — each has its own bespoke module page registered in BUILT_PAGES.
  */
 export const WORKSPACE_MODULE_IDS: ModuleId[] = [
-  "zones",
   "inbound-asn",
   "wh-transfer",
   "wh-transfer-approve",
   "wh-audit",
+  "ds-audit",
+  "barcodes",
   "bulk-orders",
   "bulk-dispatch",
   "bulk-track",
-  "vehicles",
   "deliveries",
   "bd-overview",
   "bd-queue",

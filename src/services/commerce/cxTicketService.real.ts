@@ -2,7 +2,6 @@ import { api } from "@/lib/apiClient";
 import type { CxTicket } from "@/types/commerce";
 import type { Badge } from "@/types/common";
 import type { CxTicketService } from "./cxTicketService";
-import { SEED_CX_TICKETS } from "./cxTicketSeed";
 
 // Maps backend status strings → frontend badge shape
 function statusBadge(raw: unknown): Badge {
@@ -62,24 +61,16 @@ function normalise(raw: any): CxTicket {
 
 export const realCxTicketService: CxTicketService = {
   async list(): Promise<CxTicket[]> {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await api.get<any>("/api/v1/admin/support/tickets?limit=100");
-      const raw: unknown[] = Array.isArray(res) ? res
-        : res.data ?? res.list ?? res.tickets ?? [];
-      if (raw.length > 0) return raw.map(normalise);
-    } catch { /* fall through */ }
-    return SEED_CX_TICKETS;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await api.get<any>("/api/v1/admin/support/tickets?limit=100");
+    const raw: unknown[] = Array.isArray(res) ? res
+      : res.data ?? res.list ?? res.tickets ?? [];
+    return raw.map(normalise);
   },
 
   async reply(id: string, text: string): Promise<CxTicket> {
-    try {
-      // id here is ticketNumber — look up _id first via the list, or post by ticketNumber
-      const res = await api.post<unknown>(`/api/v1/admin/support/tickets/${id}/notes`, { content: text, type: "reply" });
-      return normalise(res);
-    } catch {
-      return SEED_CX_TICKETS.find((t) => t.id === id) ?? SEED_CX_TICKETS[0];
-    }
+    const res = await api.post<unknown>(`/api/v1/admin/support/tickets/${id}/notes`, { content: text, type: "reply" });
+    return normalise(res);
   },
 
   async setStatus(id: string, status: Badge): Promise<CxTicket> {
@@ -87,22 +78,14 @@ export const realCxTicketService: CxTicketService = {
       "Open": "open", "In progress": "in_progress",
       "Resolved": "resolved", "Closed": "closed", "Escalated": "escalated",
     };
-    try {
-      const res = await api.patch<unknown>(`/api/v1/admin/support/tickets/${id}`, {
-        status: backendStatus[status.label] ?? "open",
-      });
-      return normalise(res);
-    } catch {
-      return SEED_CX_TICKETS.find((t) => t.id === id) ?? SEED_CX_TICKETS[0];
-    }
+    const res = await api.patch<unknown>(`/api/v1/admin/support/tickets/${id}`, {
+      status: backendStatus[status.label] ?? "open",
+    });
+    return normalise(res);
   },
 
   async assignAgent(id: string, agent: string): Promise<CxTicket> {
-    try {
-      const res = await api.post<unknown>(`/api/v1/admin/support/tickets/${id}/assign`, { agentName: agent });
-      return normalise(res);
-    } catch {
-      return SEED_CX_TICKETS.find((t) => t.id === id) ?? SEED_CX_TICKETS[0];
-    }
+    const res = await api.post<unknown>(`/api/v1/admin/support/tickets/${id}/assign`, { agentName: agent });
+    return normalise(res);
   },
 };

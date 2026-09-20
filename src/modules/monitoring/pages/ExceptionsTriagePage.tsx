@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { UserPlus } from "lucide-react";
 import { useExceptions, useAssignException } from "@/modules/monitoring/hooks/useExceptions";
-import { EXCEPTION_OWNER_OPTIONS } from "@/services/monitoring/exceptionsSeed";
 import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -81,6 +80,11 @@ export function ExceptionsTriagePage() {
       ? exceptions.filter((e) => e.category !== "Resolved")
       : exceptions.filter((e) => e.category === tab);
   }, [exceptions, tab]);
+
+  const ownerOptions = useMemo(
+    () => Array.from(new Set((exceptions ?? []).map((e) => e.owner).filter(Boolean))).sort(),
+    [exceptions],
+  );
 
   const grouped = useMemo(() => {
     const groups: Record<Severity, ExceptionCase[]> = { Critical: [], High: [], Medium: [] };
@@ -375,7 +379,7 @@ export function ExceptionsTriagePage() {
                                   Reassign ⋯
                                 </button>
                               }
-                              items={EXCEPTION_OWNER_OPTIONS.map((owner) => ({
+                              items={ownerOptions.map((owner) => ({
                                 label: owner,
                                 onSelect: () => assignTo(exception, owner),
                               }))}

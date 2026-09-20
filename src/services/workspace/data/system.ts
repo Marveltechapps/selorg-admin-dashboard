@@ -272,4 +272,47 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
       ] as Row[],
     },
   },
+
+  barcodes: {
+    hint: "All barcode types used in the platform — bag labels, product barcodes, shelf labels and scanner device codes",
+    flow: ["Generated", "Printed", "Assigned", "Scanned", "Verified", "Retired"].map((label) => ({ label, actor: "" })),
+    kpis: kpis([
+      ["8,412", "Total barcodes"],
+      ["5,204", "Bag labels", ""],
+      ["2,841", "Product codes", ""],
+      ["367", "Shelf labels", ""],
+      ["14", "Unassigned", "var(--amber-tx)"],
+      ["3", "Duplicates", "var(--red-tx)"],
+    ]),
+    tabs: ["Bag Labels", "Product Codes", "Shelf Labels", "Scanner Devices"],
+    columns: ["Barcode", "Type", "Assigned to", "Store / Location", "Last scan", "Scans", "Status"],
+    rows: {
+      "Bag Labels": [
+        ["BAG-00412", "Bag label", "Order SEL-104821", "DS-02 Koramangala", "Today 18:59", "3", b("Active", "green")],
+        ["BAG-00411", "Bag label", "Order SEL-104818", "DS-01 Indiranagar", "Today 19:12", "1", b("Active", "green")],
+        ["BAG-00410", "Bag label", "Order SEL-104815", "DS-04 Whitefield", "Today 18:47", "2", b("Active", "green")],
+        ["BAG-00409", "Bag label", "Unassigned", "—", "—", "0", b("Unassigned", "amber")],
+        ["BAG-00408", "Bag label", "Order SEL-104802", "DS-05 Jayanagar", "Today 17:58", "4", b("Active", "green")],
+        ["BAG-00301", "Bag label", "Order SEL-103981", "DS-03 HSR Layout", "Yesterday", "5", b("Retired", "grey")],
+      ] as Row[],
+      "Product Codes": [
+        ["SKU-MK-2841", "Product", "Amul Milk 500ml", "Shelf A-3", "Today 19:01", "28", b("Active", "green")],
+        ["SKU-CK-1902", "Product", "Britannia Cookies", "Shelf B-1", "Today 18:22", "14", b("Active", "green")],
+        ["SKU-GH-0441", "Product", "Ghee 500ml", "Shelf A-5", "Today 18:47", "9", b("Active", "green")],
+        ["SKU-RT-9812", "Product", "Discontinued product", "—", "2 weeks ago", "0", b("Retired", "grey")],
+      ] as Row[],
+      "Shelf Labels": [
+        ["SHF-A1", "Shelf", "Rack Row A · Col 1", "DS-01 Indiranagar", "Today 17:30", "22", b("Active", "green")],
+        ["SHF-B3", "Shelf", "Rack Row B · Col 3", "DS-02 Koramangala", "Today 16:45", "18", b("Active", "green")],
+        ["SHF-C2", "Shelf", "Rack Row C · Col 2", "DS-03 HSR Layout", "Yesterday", "8", b("Active", "green")],
+        ["SHF-D1", "Shelf", "Unassigned", "—", "—", "0", b("Unassigned", "amber")],
+      ] as Row[],
+      "Scanner Devices": [
+        ["HSD-01", "Scanner", "Picker Ravi Kumar", "DS-01 Indiranagar", "Today 19:13", "412", b("Online", "green")],
+        ["HSD-02", "Scanner", "Picker Meena S.", "DS-01 Indiranagar", "Today 19:10", "388", b("Online", "green")],
+        ["HSD-03", "Scanner", "Picker Suresh N.", "DS-02 Koramangala", "Today 19:14", "519", b("Online", "green")],
+        ["HSD-07", "Scanner", "Unassigned", "DS-03 HSR Layout", "Today 08:12", "0", b("Offline", "red")],
+      ] as Row[],
+    },
+  },
 };

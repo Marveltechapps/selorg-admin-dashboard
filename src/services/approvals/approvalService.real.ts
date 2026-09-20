@@ -2,7 +2,6 @@ import { api } from "@/lib/apiClient";
 import type { ApprovalApplication, WorkerKind, PickerVerificationData, ReviewerOption, ActionLogEntry } from "@/types/approval";
 import type { ApprovalService, ApprovalDecision } from "./approvalService";
 import type { Tone } from "@/types/common";
-import { seedFor } from "./seed";
 
 function statusBadge(raw: string): { label: string; tone: Tone } {
   const s = (raw ?? "").toLowerCase().replace(/[\s-]+/g, "_");
@@ -66,20 +65,17 @@ function pickerBase(id?: string): string {
 
 export const realApprovalService: ApprovalService = {
   async list(kind: WorkerKind): Promise<ApprovalApplication[]> {
-    try {
-      const url = kind === "rider" ? "/api/v1/admin/rider-applications" : "/api/v1/admin/picker/approvals";
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await api.get<any>(url);
-      const rows: unknown[] = Array.isArray(res)
-        ? res
-        : ((res as { data?: unknown[]; list?: unknown[]; riders?: unknown[]; pickers?: unknown[] })?.data
-            ?? (res as { list?: unknown[] })?.list
-            ?? (res as { riders?: unknown[] })?.riders
-            ?? (res as { pickers?: unknown[] })?.pickers
-            ?? []);
-      if (rows.length > 0) return rows.map((r) => normalise(r, kind));
-    } catch { /* fall through */ }
-    return seedFor(kind);
+    const url = kind === "rider" ? "/api/v1/admin/rider-applications" : "/api/v1/admin/picker/approvals";
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await api.get<any>(url);
+    const rows: unknown[] = Array.isArray(res)
+      ? res
+      : ((res as { data?: unknown[]; list?: unknown[]; riders?: unknown[]; pickers?: unknown[] })?.data
+          ?? (res as { list?: unknown[] })?.list
+          ?? (res as { riders?: unknown[] })?.riders
+          ?? (res as { pickers?: unknown[] })?.pickers
+          ?? []);
+    return rows.map((r) => normalise(r, kind));
   },
 
   async decide(kind: WorkerKind, id: string, decision: ApprovalDecision, note: string): Promise<ApprovalApplication> {

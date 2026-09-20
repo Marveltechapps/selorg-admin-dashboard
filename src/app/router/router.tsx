@@ -175,6 +175,12 @@ const SettingsPage = lazy(() =>
 const ReportsCatalogPage = lazy(() =>
   import("@/modules/system/pages/ReportsCatalogPage").then((m) => ({ default: m.ReportsCatalogPage }))
 );
+const ZonesPage = lazy(() =>
+  import("@/modules/masterdata/pages/ZonesPage").then((m) => ({ default: m.ZonesPage }))
+);
+const VehiclesPage = lazy(() =>
+  import("@/modules/masterdata/pages/VehiclesPage").then((m) => ({ default: m.VehiclesPage }))
+);
 const OverallReportPage = lazy(() =>
   import("@/modules/analytics/pages/OverallReportPage").then((m) => ({ default: m.OverallReportPage }))
 );
@@ -256,6 +262,8 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "rpt-ops": OperationsReportPage,
   "rpt-people": EmployeeReportPage,
   "rpt-customer": CustomerReportPage,
+  zones: ZonesPage,
+  vehicles: VehiclesPage,
   ...Object.fromEntries(WORKSPACE_MODULE_IDS.map((id) => [id, WorkspaceModulePage])),
 };
 

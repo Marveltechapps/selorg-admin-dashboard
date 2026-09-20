@@ -2,7 +2,6 @@ import { api } from "@/lib/apiClient";
 import type { WorkforcePerson, WorkerKind } from "@/types/workforce";
 import type { DocItem } from "@/types/approval";
 import type { DirectoryService, PickerDetail } from "./directoryService";
-import { seedFor } from "./directorySeed";
 
 function pathForKind(kind: WorkerKind): string {
   return kind === "rider" ? "/api/v1/admin/riders" : "/api/v1/admin/picker/pickers";
@@ -95,12 +94,8 @@ function extract(res: unknown): any[] {
 
 export const realDirectoryService: DirectoryService = {
   async list(kind: WorkerKind): Promise<WorkforcePerson[]> {
-    try {
-      const res = await api.get<unknown>(pathForKind(kind));
-      const rows = extract(res).map((p) => mapPerson(p, kind));
-      if (rows.length > 0) return rows;
-    } catch { /* fall through */ }
-    return seedFor(kind);
+    const res = await api.get<unknown>(pathForKind(kind));
+    return extract(res).map((p) => mapPerson(p, kind));
   },
 
   async getById(kind: WorkerKind, id: string): Promise<PickerDetail> {

@@ -1,10 +1,5 @@
 import { useState } from "react";
 import {
-  RIDER_PERFORMANCE_ROWS,
-  RIDER_EARNINGS_ROWS,
-  RIDER_INCIDENT_ROWS,
-} from "@/services/riders/seed";
-import {
   useRidersLive,
   useRidersDirectory,
   useRidersStats,
@@ -69,12 +64,11 @@ export function RidersLivePage() {
   const { data: incidentsData } = useRidersIncidents();
   const gpsPositions = useLiveRiderPositions();
 
-  // Use real API data; fall back to seed when the DB is empty
   const liveRiders = liveData ?? [];
   const directory = dirData ?? [];
-  const performanceRows = performanceData && performanceData.length > 0 ? performanceData : RIDER_PERFORMANCE_ROWS;
-  const earningsRows = earningsData && earningsData.length > 0 ? earningsData : RIDER_EARNINGS_ROWS;
-  const incidentRows = incidentsData && incidentsData.length > 0 ? incidentsData : RIDER_INCIDENT_ROWS;
+  const performanceRows = performanceData ?? [];
+  const earningsRows = earningsData ?? [];
+  const incidentRows = incidentsData ?? [];
 
   const [selectedId, setSelectedId] = useState<string | undefined>(liveRiders[0]?.id);
   const selected = liveRiders.find((r) => r.id === selectedId) ?? liveRiders[0];
