@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ridersService } from "@/services/riders";
 
 export function useRidersLive() {
@@ -23,4 +23,26 @@ export function useRidersEarnings() {
 
 export function useRidersIncidents() {
   return useQuery({ queryKey: ["riders-incidents"], queryFn: () => ridersService.getIncidents(), staleTime: 60_000 });
+}
+
+export function useUnassignedOrders(enabled: boolean) {
+  return useQuery({
+    queryKey: ["riders-unassigned-orders"],
+    queryFn: () => ridersService.listUnassignedOrders(),
+    enabled,
+    staleTime: 15_000,
+  });
+}
+
+export function useAssignOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, riderId }: { orderId: string; riderId: string }) =>
+      ridersService.assignOrder(orderId, riderId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["riders-live"] });
+      queryClient.invalidateQueries({ queryKey: ["riders-unassigned-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["riders-stats"] });
+    },
+  });
 }

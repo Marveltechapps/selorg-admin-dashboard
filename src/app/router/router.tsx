@@ -33,6 +33,9 @@ const PickerApprovalsPage = lazy(() =>
 const RidersLivePage = lazy(() =>
   import("@/modules/riders/pages/RidersLivePage").then((m) => ({ default: m.RidersLivePage }))
 );
+const LiveDeliveriesPage = lazy(() =>
+  import("@/modules/riders/pages/LiveDeliveriesPage").then((m) => ({ default: m.LiveDeliveriesPage }))
+);
 const EarningRulesPage = lazy(() =>
   import("@/modules/earningRules/pages/EarningRulesPage").then((m) => ({ default: m.EarningRulesPage }))
 );
@@ -205,6 +208,7 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "rider-approvals": RiderApprovalsPage,
   "picker-approvals": PickerApprovalsPage,
   riders: RidersLivePage,
+  deliveries: LiveDeliveriesPage,
   "earn-rules": EarningRulesPage,
   "rider-support": RiderSupportPage,
   "picker-support": PickerSupportPage,

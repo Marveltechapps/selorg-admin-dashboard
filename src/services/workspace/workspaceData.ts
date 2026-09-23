@@ -52,5 +52,5 @@ export const WORKSPACE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
   ...omit(CMS_CONFIGS, ["cms", "cms-home", "cms-media", "cms-cal"]),
   ...omit(SYSTEM_CONFIGS, ["integrations", "notifications", "exceptions", "users", "audit", "settings"]),
   ...BULK_ORDERS_CONFIGS,
-  ...DELIVERY_OPS_CONFIGS,
+  ...omit(DELIVERY_OPS_CONFIGS, ["deliveries"]),
 };

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, XCircle, MessageCircleQuestion, UserPlus, FileText, ShieldCheck, ShieldX, ExternalLink, ClipboardCheck, Loader2 } from "lucide-react";
-import { useApplications, useDecideApplication, useAssignReviewer, usePickerVerification, useReviewDocument, useOverrideFaceVerification, useRequestInformation, useAvailableReviewers, useActionLogs } from "@/modules/approvals/hooks/useApprovals";
+import { useApplications, useDecideApplication, useAssignReviewer, usePickerVerification, useReviewDocument, useOverrideFaceVerification, useUpdateVehicleCheck, useRequestInformation, useAvailableReviewers, useActionLogs } from "@/modules/approvals/hooks/useApprovals";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -65,9 +65,11 @@ interface StartReviewModalProps {
   verificationData: PickerVerificationData | undefined;
   verifLoading: boolean;
   kind: WorkerKind;
+  mode: "start" | "complete";
 }
 
-function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verificationData, verifLoading, kind }: StartReviewModalProps) {
+function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verificationData, verifLoading, kind, mode }: StartReviewModalProps) {
+  const isComplete = mode === "complete";
   const [checks, setChecks] = useState<boolean[]>(REVIEW_CHECKS.map(() => false));
   const allTicked = checks.every(Boolean);
 
@@ -89,8 +91,10 @@ function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verif
     <Dialog
       open={open}
       onOpenChange={(v) => { if (!v) onClose(); }}
-      title={`Start Review — ${selected.applicant}`}
-      description="Verify all details below, tick each check, then confirm to begin the review."
+      title={isComplete ? `Complete Review — ${selected.applicant}` : `Start Review — ${selected.applicant}`}
+      description={isComplete
+        ? "All checks passed. Verify the details below, tick each item, then confirm to approve this applicant."
+        : "Verify all details below, tick each check, then confirm to begin the review."}
       footer={
         <>
           <Button onClick={onClose} disabled={isPending}>Cancel</Button>
@@ -100,7 +104,7 @@ function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verif
             disabled={!allTicked || isPending}
             isLoading={isPending}
           >
-            <ClipboardCheck size={14} /> Confirm &amp; Start Review
+            <ClipboardCheck size={14} /> {isComplete ? "Confirm & Approve" : "Confirm & Start Review"}
           </Button>
         </>
       }
@@ -469,15 +473,25 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
   const { can } = usePermission();
   const labels = LABELS[kind];
 
+  const sorted = useMemo(
+    () => [...(applications ?? [])].sort((a, b) => {
+      const aT = a.appliedAt ? new Date(a.appliedAt).getTime() : 0;
+      const bT = b.appliedAt ? new Date(b.appliedAt).getTime() : 0;
+      return bT - aT;
+    }),
+    [applications]
+  );
+
   const filtered = useMemo(
     () => tab === "All"
-      ? (applications ?? [])
-      : (applications ?? []).filter((a) => tabFor(a.status.label) === tab),
-    [applications, tab]
+      ? sorted
+      : sorted.filter((a) => tabFor(a.status.label) === tab),
+    [sorted, tab]
   );
   const selected = applications?.find((a) => a.id === (selectedId ?? filtered[0]?.id));
   const { data: verificationData, isLoading: verifLoading } = usePickerVerification(kind, selected?.id);
   const overrideFace = useOverrideFaceVerification(kind, selected?.id);
+  const vehicleCheck = useUpdateVehicleCheck(kind, selected?.id);
   const { data: actionLogs } = useActionLogs(kind, selected?.id);
 
   if (isLoading) return <CardSkeleton />;
@@ -497,12 +511,13 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
     (verificationData?.documents ?? []).every((d) => normalizeStatus(d.status) === "approved");
   const faceVerified = verificationData?.faceVerificationStatus === "verified" ||
     verificationData?.faceVerificationStatus === "overridden_approved";
+  const vehicleCheckPassed = verificationData?.vehicleCheckStatus === "approved" || selected?.detail === "Verified";
 
   const checks = selected
     ? [
         { label: "Face verification", passed: faceVerified },
         { label: "KYC documents", passed: allDocsApproved },
-        { label: labels.detail, passed: selected.detail === "Verified" },
+        { label: labels.detail, passed: vehicleCheckPassed },
       ]
     : [];
   const checksPassed = checks.filter((c) => c.passed).length;
@@ -671,12 +686,16 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                 </div>
                 {verifLoading ? (
                   <div className={styles.docLoading}>Loading…</div>
-                ) : verificationData?.faceImageUrl ? (
+                ) : (
                   <div className={styles.faceRow}>
-                    <a href={verificationData.faceImageUrl} target="_blank" rel="noreferrer" className={styles.docThumbLink}>
-                      <img src={verificationData.faceImageUrl} alt="Face" className={styles.faceThumb} />
-                      <span className={styles.docThumbOverlay}><ExternalLink size={14} /></span>
-                    </a>
+                    {verificationData?.faceImageUrl ? (
+                      <a href={verificationData.faceImageUrl} target="_blank" rel="noreferrer" className={styles.docThumbLink}>
+                        <img src={verificationData.faceImageUrl} alt="Face" className={styles.faceThumb} />
+                        <span className={styles.docThumbOverlay}><ExternalLink size={14} /></span>
+                      </a>
+                    ) : (
+                      <div className={styles.docEmpty} style={{ flex: 1 }}>No selfie uploaded — override manually</div>
+                    )}
                     <div className={styles.faceActions}>
                       <button
                         type="button"
@@ -691,17 +710,55 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                         type="button"
                         className={styles.docActionBtn}
                         data-tone="red"
-                        disabled={verificationData.faceVerificationStatus === "overridden_rejected" || overrideFace.isPending}
+                        disabled={verificationData?.faceVerificationStatus === "overridden_rejected" || overrideFace.isPending}
                         onClick={() => overrideFace.mutate({ action: "reject" }, { onSuccess: () => pushToast("Face rejected", "success"), onError: () => pushToast("Failed", "error") })}
                       >
                         <ShieldX size={12} /> Reject
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <div className={styles.docEmpty}>No face photo uploaded yet</div>
                 )}
               </div>
+
+              {/* ── Vehicle Check ── */}
+              {kind === "rider" && (
+                <div className={styles.docSection}>
+                  <div className={styles.docSectionHeader}>
+                    <span>Vehicle Check</span>
+                    <Badge
+                      label={verificationData?.vehicleCheckStatus ?? selected.detail ?? "pending"}
+                      tone={vehicleCheckPassed ? "green" : "amber"}
+                    />
+                  </div>
+                  <div className={styles.faceRow}>
+                    <div className={styles.docEmpty} style={{ flex: 1 }}>
+                      {selected.detail && selected.detail !== "Pending" && selected.detail !== "Verified"
+                        ? selected.detail
+                        : "Verify vehicle registration and insurance manually"}
+                    </div>
+                    <div className={styles.faceActions}>
+                      <button
+                        type="button"
+                        className={styles.docActionBtn}
+                        data-tone="green"
+                        disabled={vehicleCheckPassed || vehicleCheck.isPending}
+                        onClick={() => vehicleCheck.mutate({ action: "approve" }, { onSuccess: () => pushToast("Vehicle check approved", "success"), onError: () => pushToast("Failed", "error") })}
+                      >
+                        <ShieldCheck size={12} /> Approve
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.docActionBtn}
+                        data-tone="red"
+                        disabled={verificationData?.vehicleCheckStatus === "rejected" || vehicleCheck.isPending}
+                        onClick={() => vehicleCheck.mutate({ action: "reject" }, { onSuccess: () => pushToast("Vehicle check rejected", "success"), onError: () => pushToast("Failed", "error") })}
+                      >
+                        <ShieldX size={12} /> Reject
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* ── KYC Documents ── */}
               <div className={styles.docSection}>
@@ -725,6 +782,33 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                   </div>
                 )}
               </div>
+
+              {/* ── Requested Documents ── */}
+              {statusIs.docsReq && (verificationData?.docsRequiredItems ?? []).length > 0 && (
+                <div className={styles.docSection}>
+                  <div className={styles.docSectionHeader}>
+                    <span>Requested Documents</span>
+                    <span className={styles.docCount} style={{ color: "var(--red-tx)" }}>
+                      {(verificationData?.docsRequiredItems ?? []).length} requested
+                    </span>
+                  </div>
+                  {verificationData?.docsRequiredMessage && (
+                    <div className={styles.docEmpty} style={{ color: "var(--amber-tx)", marginBottom: 8 }}>
+                      {verificationData.docsRequiredMessage}
+                    </div>
+                  )}
+                  <div className={styles.rvChecklist}>
+                    {(verificationData?.docsRequiredItems ?? []).map((key) => {
+                      const item = REQUEST_ITEMS.find((r) => r.key === key);
+                      return (
+                        <div key={key} className={styles.rvCheckRow} style={{ cursor: "default", pointerEvents: "none" }}>
+                          <span className={styles.rvCheckLabel}>{item?.label ?? key}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {selected.notes.length > 0 ? (
                 <div className={styles.notes}>
@@ -792,7 +876,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
               {isFinal ? (
                 <div className={styles.decisionBanner} data-tone={statusIs.active ? "green" : "grey"}>
                   {statusIs.active
-                    ? "Picker is approved and active — no further action needed."
+                    ? `${kind === "rider" ? "Rider" : "Picker"} is approved and active — no further action needed.`
                     : "This application has been rejected — no further action needed."}
                 </div>
               ) : allChecksPassed ? (
@@ -821,7 +905,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                 className={styles.decisionBtn}
               >
                 <ClipboardCheck size={14} />
-                {statusIs.underReview ? "Review started" : "Start review"}
+                {statusIs.underReview ? "Complete review" : "Start review"}
               </Button>
               <Button
                 onClick={() => setRequestInfoOpen(true)}
@@ -880,21 +964,27 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
         />
       )}
 
-      {/* ── Start Review Modal ── */}
+      {/* ── Start / Complete Review Modal ── */}
       {selected && (
         <StartReviewModal
           open={reviewOpen}
           onClose={() => setReviewOpen(false)}
+          mode={statusIs.underReview ? "complete" : "start"}
           onConfirm={() => {
+            const decision = statusIs.underReview ? "Approve" : "Start review";
+            const successMsg = statusIs.underReview
+              ? `${selected.applicant} — approved`
+              : `${selected.applicant} — review started`;
+            const errorMsg = statusIs.underReview ? "Couldn't approve" : "Couldn't start review";
             decide.mutate(
-              { id: selected.id, decision: "Start review", note },
+              { id: selected.id, decision, note },
               {
                 onSuccess: () => {
-                  pushToast(`${selected.applicant} — review started`, "success");
+                  pushToast(successMsg, "success");
                   setReviewOpen(false);
                   setNote("");
                 },
-                onError: () => pushToast("Couldn't start review", "error"),
+                onError: () => pushToast(errorMsg, "error"),
               },
             );
           }}

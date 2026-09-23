@@ -6,6 +6,8 @@ export interface ApprovalApplication {
   id: string;
   applicant: string;
   applied: string;
+  /** Raw ISO date preserved for sorting — not displayed directly. */
+  appliedAt?: string;
   /** Zone for riders, preferred dark store for pickers. */
   location: string;
   /** KYC for riders, identity verification for pickers. */
@@ -32,6 +34,9 @@ export interface PickerVerificationData {
   documents: DocItem[];
   faceImageUrl: string | null;
   faceVerificationStatus: string;
+  vehicleCheckStatus?: string;
+  docsRequiredItems?: string[];
+  docsRequiredMessage?: string;
 }
 
 export interface ReviewerOption {

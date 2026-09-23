@@ -19,6 +19,16 @@ export type RiderEarningsRow = (string | Badge)[];
 /** One row in the Incidents tab table. */
 export type RiderIncidentRow = (string | Badge)[];
 
+export interface UnassignedOrder {
+  id: string;
+  customerName: string;
+  pickupLocation: string;
+  dropLocation: string;
+  priority: "high" | "medium" | "low";
+  etaMinutes: number;
+  zone: string;
+}
+
 export interface RidersService {
   listLive(): Promise<LiveRider[]>;
   listDirectory(): Promise<RiderDirectoryEntry[]>;
@@ -26,4 +36,6 @@ export interface RidersService {
   getPerformance(): Promise<RiderPerformanceRow[]>;
   getEarnings(): Promise<RiderEarningsRow[]>;
   getIncidents(): Promise<RiderIncidentRow[]>;
+  listUnassignedOrders(): Promise<UnassignedOrder[]>;
+  assignOrder(orderId: string, riderId: string): Promise<void>;
 }

@@ -27,19 +27,27 @@ export const realRidersService: RidersService = {
   async listLive(): Promise<LiveRider[]> {
     try {
       const res = await api.get<unknown>("/api/v1/rider/dispatch/map/riders");
-      return extract<Record<string, unknown>>(res).map((r, i) => ({
-        id: String(r["_id"] ?? r["id"] ?? i),
-        name: String(r["name"] ?? r["fullName"] ?? "Rider"),
-        hub: String(r["hub"] ?? r["darkStore"] ?? r["assignedStore"] ?? "—"),
-        currentOrder: String(r["currentOrder"] ?? r["activeOrder"] ?? "—"),
-        zone: String(r["zone"] ?? "—"),
-        eta: String(r["eta"] ?? "—"),
-        vehicle: String(r["vehicle"] ?? r["vehicleType"] ?? "—"),
-        rating: String(r["rating"] ?? "—"),
-        status: badge(String(r["status"] ?? "Online")),
-        x: Number(r["x"] ?? r["lng"] ?? 50),
-        y: Number(r["y"] ?? r["lat"] ?? 50),
-      }));
+      // Response is { riders: [...], statusCounts: {...} } — use riders array
+      const raw = res as Record<string, unknown>;
+      const rows: Record<string, unknown>[] = Array.isArray(raw["riders"])
+        ? (raw["riders"] as Record<string, unknown>[])
+        : extract<Record<string, unknown>>(res);
+      return rows.map((r, i) => {
+        const loc = r["location"] as { lat?: number; lng?: number } | null | undefined;
+        return {
+          id: String(r["_id"] ?? r["id"] ?? i),
+          name: String(r["name"] ?? r["fullName"] ?? "Rider"),
+          hub: String(r["hub"] ?? r["darkStore"] ?? r["assignedStore"] ?? "—"),
+          currentOrder: String(r["currentOrder"] ?? r["activeOrder"] ?? r["activeOrderId"] ?? "—"),
+          zone: String(r["zone"] ?? "—"),
+          eta: String(r["eta"] ?? "—"),
+          vehicle: String(r["vehicle"] ?? r["vehicleType"] ?? "—"),
+          rating: String(r["rating"] ?? "—"),
+          status: badge(String(r["status"] ?? "Online")),
+          x: Number(r["x"] ?? loc?.lng ?? r["lng"] ?? 50),
+          y: Number(r["y"] ?? loc?.lat ?? r["lat"] ?? 50),
+        };
+      });
     } catch {
       return [];
     }
@@ -133,6 +141,35 @@ export const realRidersService: RidersService = {
     } catch {
       return [];
     }
+  },
+
+  async listUnassignedOrders(): Promise<UnassignedOrder[]> {
+    try {
+      const res = await api.get<unknown>("/api/v1/rider/dispatch/unassigned?limit=30");
+      const raw = res as Record<string, unknown>;
+      const orders: Record<string, unknown>[] = Array.isArray(raw["orders"])
+        ? (raw["orders"] as Record<string, unknown>[])
+        : extract<Record<string, unknown>>(res);
+      return orders.map((o) => ({
+        id: String(o["id"] ?? o["_id"] ?? ""),
+        customerName: String(o["customerName"] ?? o["customer_name"] ?? "Customer"),
+        pickupLocation: typeof o["pickupLocation"] === "object"
+          ? String((o["pickupLocation"] as Record<string, unknown>)?.["address"] ?? "—")
+          : String(o["pickupLocation"] ?? "—"),
+        dropLocation: typeof o["dropLocation"] === "object"
+          ? String((o["dropLocation"] as Record<string, unknown>)?.["address"] ?? "—")
+          : String(o["dropLocation"] ?? "—"),
+        priority: (o["priority"] as "high" | "medium" | "low") ?? "low",
+        etaMinutes: Number(o["etaMinutes"] ?? 0),
+        zone: String(o["zone"] ?? "—"),
+      })).filter((o) => o.id);
+    } catch {
+      return [];
+    }
+  },
+
+  async assignOrder(orderId: string, riderId: string): Promise<void> {
+    await api.post("/api/v1/rider/dispatch/assign", { orderId, riderId });
   },
 
   async getIncidents(): Promise<RiderIncidentRow[]> {

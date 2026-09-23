@@ -6,6 +6,8 @@ import {
   useRidersPerformance,
   useRidersEarnings,
   useRidersIncidents,
+  useUnassignedOrders,
+  useAssignOrder,
 } from "@/modules/riders/hooks/useRidersData";
 import { RiderFleetMap } from "@/modules/riders/components/RiderFleetMap";
 import { LiveGpsMap } from "@/modules/riders/components/LiveGpsMap";
@@ -13,13 +15,125 @@ import { useLiveRiderPositions } from "@/modules/riders/hooks/useLiveRiderPositi
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Dialog } from "@/components/ui/Dialog";
+import { Button } from "@/components/ui/Button";
 import { useUiStore } from "@/store/uiStore";
 import type { Badge as BadgeType } from "@/types/common";
+import type { LiveRider } from "@/types/rider";
+import type { UnassignedOrder } from "@/services/riders/ridersService";
 import styles from "./RidersLivePage.module.css";
 
 const TABS = ["Live deliveries", "Live GPS", "Rider directory", "Performance", "Earnings", "Incidents"];
 
-const RIDER_ACTIONS = ["Assign order", "Reassign order", "Call rider", "Mark on break", "Approve settlement", "Raise incident"];
+const OTHER_ACTIONS = ["Call rider", "Mark on break", "Approve settlement", "Raise incident"];
+
+function priorityTone(p: string): "red" | "amber" | "grey" {
+  if (p === "high") return "red";
+  if (p === "medium") return "amber";
+  return "grey";
+}
+
+function AssignOrderModal({
+  open,
+  onClose,
+  rider,
+  mode,
+}: {
+  open: boolean;
+  onClose: () => void;
+  rider: LiveRider;
+  mode: "assign" | "reassign";
+}) {
+  const [selectedOrderId, setSelectedOrderId] = useState<string>("");
+  const { data: orders, isLoading } = useUnassignedOrders(open);
+  const assign = useAssignOrder();
+  const pushToast = useUiStore((s) => s.pushToast);
+
+  function handleConfirm() {
+    if (!selectedOrderId) return;
+    assign.mutate(
+      { orderId: selectedOrderId, riderId: rider.id },
+      {
+        onSuccess: () => {
+          pushToast(`Order assigned to ${rider.name}`, "success");
+          onClose();
+          setSelectedOrderId("");
+        },
+        onError: () => pushToast("Failed to assign order", "error"),
+      }
+    );
+  }
+
+  const title = mode === "assign" ? `Assign Order — ${rider.name}` : `Reassign Order — ${rider.name}`;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => { if (!v) { onClose(); setSelectedOrderId(""); } }}
+      title={title}
+      description={mode === "assign"
+        ? "Select an unassigned order to assign to this rider."
+        : "Select an unassigned order to reassign to this rider."}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={assign.isPending}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={handleConfirm}
+            disabled={!selectedOrderId || assign.isPending}
+            isLoading={assign.isPending}
+          >
+            Confirm Assignment
+          </Button>
+        </>
+      }
+    >
+      {isLoading ? (
+        <div style={{ padding: "16px 0", color: "var(--mu)", fontSize: 13 }}>Loading orders…</div>
+      ) : !orders?.length ? (
+        <div style={{ padding: "16px 0", color: "var(--mu)", fontSize: 13 }}>No unassigned orders right now.</div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 320, overflowY: "auto" }}>
+          {(orders as UnassignedOrder[]).map((o) => (
+            <label
+              key={o.id}
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 10,
+                padding: "10px 12px",
+                border: `1.5px solid ${selectedOrderId === o.id ? "var(--primary)" : "var(--border)"}`,
+                borderRadius: 8,
+                cursor: "pointer",
+                background: selectedOrderId === o.id ? "var(--primary-tint)" : "var(--surface)",
+              }}
+            >
+              <input
+                type="radio"
+                name="order"
+                value={o.id}
+                checked={selectedOrderId === o.id}
+                onChange={() => setSelectedOrderId(o.id)}
+                style={{ marginTop: 2 }}
+              />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{o.id}</div>
+                <div style={{ fontSize: 12, color: "var(--mu)", marginTop: 2 }}>{o.customerName}</div>
+                <div style={{ fontSize: 11, color: "var(--mu)", marginTop: 1 }}>
+                  {o.pickupLocation} → {o.dropLocation}
+                </div>
+                <div style={{ marginTop: 4, display: "flex", gap: 6, alignItems: "center" }}>
+                  <Badge label={o.priority} tone={priorityTone(o.priority)} />
+                  <span style={{ fontSize: 11, color: "var(--mu)" }}>~{o.etaMinutes} min · {o.zone}</span>
+                </div>
+              </div>
+            </label>
+          ))}
+        </div>
+      )}
+    </Dialog>
+  );
+}
 
 function SimpleTable({ cols, rows }: { cols: string[]; rows: (string | BadgeType)[][] }) {
   return (
@@ -54,6 +168,8 @@ function SimpleTable({ cols, rows }: { cols: string[]; rows: (string | BadgeType
 
 export function RidersLivePage() {
   const [tab, setTab] = useState(TABS[0] as string);
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [assignMode, setAssignMode] = useState<"assign" | "reassign">("assign");
   const pushToast = useUiStore((s) => s.pushToast);
 
   const { data: liveData } = useRidersLive();
@@ -131,7 +247,21 @@ export function RidersLivePage() {
                   </div>
                 </div>
                 <div className={styles.actionsRow}>
-                  {RIDER_ACTIONS.map((a) => (
+                  <button
+                    type="button"
+                    className={styles.actionBtn}
+                    onClick={() => { setAssignMode("assign"); setAssignModalOpen(true); }}
+                  >
+                    Assign order
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.actionBtn}
+                    onClick={() => { setAssignMode("reassign"); setAssignModalOpen(true); }}
+                  >
+                    Reassign order
+                  </button>
+                  {OTHER_ACTIONS.map((a) => (
                     <button
                       key={a}
                       type="button"
@@ -206,6 +336,15 @@ export function RidersLivePage() {
             rows={incidentRows}
           />
         </Card>
+      )}
+
+      {selected && (
+        <AssignOrderModal
+          open={assignModalOpen}
+          onClose={() => setAssignModalOpen(false)}
+          rider={selected}
+          mode={assignMode}
+        />
       )}
     </div>
   );

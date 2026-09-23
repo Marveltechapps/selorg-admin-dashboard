@@ -57,7 +57,7 @@ export const mockApprovalService: ApprovalService = {
 
   async getVerificationData(_kind, _pickerId): Promise<PickerVerificationData> {
     await mockDelay(200);
-    return { documents: [], faceImageUrl: null, faceVerificationStatus: "pending" };
+    return { documents: [], faceImageUrl: null, faceVerificationStatus: "pending", vehicleCheckStatus: "pending" };
   },
 
   async reviewDocument(_kind, _pickerId, _docId, _action, _rejectionReason) {
@@ -65,6 +65,10 @@ export const mockApprovalService: ApprovalService = {
   },
 
   async overrideFaceVerification(_kind, _pickerId, _action) {
+    await mockDelay(200);
+  },
+
+  async updateVehicleCheck(_kind, _pickerId, _action) {
     await mockDelay(200);
   },
 

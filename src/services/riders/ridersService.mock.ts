@@ -20,4 +20,11 @@ export const mockRidersService: RidersService = {
   async getIncidents() {
     return RIDER_INCIDENT_ROWS;
   },
+  async listUnassignedOrders() {
+    return [
+      { id: "ORD-001", customerName: "Priya Menon", pickupLocation: "DS-01 Indiranagar", dropLocation: "Indiranagar Zone A", priority: "high", etaMinutes: 12, zone: "Zone A" },
+      { id: "ORD-002", customerName: "Vikram Nair", pickupLocation: "DS-02 Koramangala", dropLocation: "Koramangala Zone B", priority: "medium", etaMinutes: 18, zone: "Zone B" },
+    ];
+  },
+  async assignOrder(_orderId, _riderId) {},
 };

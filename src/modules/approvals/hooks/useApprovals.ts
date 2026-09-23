@@ -52,7 +52,22 @@ export function useOverrideFaceVerification(kind: WorkerKind, pickerId: string |
   return useMutation({
     mutationFn: ({ action }: { action: "approve" | "reject" }) =>
       approvalService.overrideFaceVerification(kind, pickerId!, action),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: docsKey(kind, pickerId ?? "") }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: docsKey(kind, pickerId ?? "") });
+      queryClient.invalidateQueries({ queryKey: key(kind) });
+    },
+  });
+}
+
+export function useUpdateVehicleCheck(kind: WorkerKind, pickerId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action }: { action: "approve" | "reject" }) =>
+      approvalService.updateVehicleCheck(kind, pickerId!, action),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: docsKey(kind, pickerId ?? "") });
+      queryClient.invalidateQueries({ queryKey: key(kind) });
+    },
   });
 }
 

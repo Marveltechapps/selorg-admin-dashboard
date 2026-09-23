@@ -42,10 +42,14 @@ function normalise(raw: any, kind: WorkerKind): ApprovalApplication {
     ? statusRaw
     : statusBadge(String(statusRaw));
 
+  const rawDate: string | undefined =
+    raw.createdAt ?? raw.appliedAt ?? raw.registeredAt ?? raw.submittedAt ?? raw.applied ?? undefined;
+
   return {
     id:           String(raw._id ?? raw.id ?? ""),
     applicant:    raw.name ?? raw.fullName ?? raw.applicant ?? "Unknown",
-    applied:      ageLabel(raw.createdAt ?? raw.appliedAt ?? raw.applied),
+    applied:      ageLabel(rawDate),
+    appliedAt:    rawDate,
     location:     kind === "rider"
                     ? (raw.zone ?? raw.zoneId ?? raw.location ?? "—")
                     : (raw.preferredStore ?? raw.darkstoreId ?? raw.location ?? "—"),
@@ -75,6 +79,13 @@ export const realApprovalService: ApprovalService = {
           ?? (res as { riders?: unknown[] })?.riders
           ?? (res as { pickers?: unknown[] })?.pickers
           ?? []);
+    rows.sort((a, b) => {
+      const r = (x: unknown) => {
+        const o = x as Record<string, string>;
+        return new Date(o.createdAt ?? o.appliedAt ?? o.registeredAt ?? o.submittedAt ?? 0).getTime();
+      };
+      return r(b) - r(a);
+    });
     return rows.map((r) => normalise(r, kind));
   },
 
@@ -108,9 +119,12 @@ export const realApprovalService: ApprovalService = {
         documents: d?.documents ?? [],
         faceImageUrl: d?.faceImageUrl ?? null,
         faceVerificationStatus: d?.faceVerificationStatus ?? "pending",
+        vehicleCheckStatus: d?.vehicleCheckStatus ?? "pending",
+        docsRequiredItems: d?.docsRequiredItems ?? [],
+        docsRequiredMessage: d?.docsRequiredMessage ?? "",
       };
     } catch {
-      return { documents: [], faceImageUrl: null, faceVerificationStatus: "pending" };
+      return { documents: [], faceImageUrl: null, faceVerificationStatus: "pending", vehicleCheckStatus: "pending", docsRequiredItems: [], docsRequiredMessage: "" };
     }
   },
 
@@ -122,6 +136,11 @@ export const realApprovalService: ApprovalService = {
   async overrideFaceVerification(kind: WorkerKind, pickerId: string, action: "approve" | "reject"): Promise<void> {
     const base = kind === "rider" ? `/api/v1/admin/rider-applications/${pickerId}` : pickerBase(pickerId);
     await api.patch(`${base}/face-verification/override`, { action });
+  },
+
+  async updateVehicleCheck(kind: WorkerKind, pickerId: string, action: "approve" | "reject"): Promise<void> {
+    const base = kind === "rider" ? `/api/v1/admin/rider-applications/${pickerId}` : pickerBase(pickerId);
+    await api.patch(`${base}/vehicle-check`, { action });
   },
 
   async requestInformation(kind: WorkerKind, pickerId: string, items: string[], message: string): Promise<void> {

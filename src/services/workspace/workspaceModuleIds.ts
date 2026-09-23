@@ -22,7 +22,6 @@ export const WORKSPACE_MODULE_IDS: ModuleId[] = [
   "bulk-orders",
   "bulk-dispatch",
   "bulk-track",
-  "deliveries",
   "bd-overview",
   "bd-queue",
   "bd-batches",

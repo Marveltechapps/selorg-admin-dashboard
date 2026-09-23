@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { PlayCircle, Plus } from "lucide-react";
+import { useMemo, useState, useRef } from "react";
+import { PlayCircle, Plus, CalendarDays } from "lucide-react";
 import {
   useShiftTemplates,
   useCreateShift,
@@ -23,6 +23,7 @@ import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { ShiftTemplate } from "@/types/workforce";
+import { DailySlotsPanel } from "../components/DailySlotsPanel";
 import styles from "./ShiftsPage.module.css";
 
 const CONFIG = WORKFORCE_CONFIGS.shifts;
@@ -47,6 +48,9 @@ export function ShiftsPage() {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const [tab, setTab] = useState(CONFIG?.tabs[0] ?? "All templates");
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const [slotDate, setSlotDate] = useState(todayStr);
+  const dateRef = useRef<HTMLInputElement>(null);
   const [activatingId, setActivatingId] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const [newTemplate, setNewTemplate] = useState({ ...EMPTY_TEMPLATE });
@@ -133,6 +137,22 @@ export function ShiftsPage() {
           <FlowStrip flow={CONFIG.flow} activeIndex={CONFIG.flowAt} />
         </Card>
       ) : null}
+
+      {/* Daily shift slots — what riders actually book */}
+      <Card style={{ padding: "16px 18px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <CalendarDays size={15} style={{ color: "var(--brand)" }} />
+          <span style={{ fontWeight: 800, fontSize: 13 }}>Publish Daily Slots for Riders</span>
+          <input
+            ref={dateRef}
+            type="date"
+            value={slotDate}
+            onChange={(e) => setSlotDate(e.target.value)}
+            style={{ marginLeft: "auto", padding: "5px 9px", border: "1px solid var(--bd)", borderRadius: 8, background: "var(--card)", color: "inherit", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}
+          />
+        </div>
+        <DailySlotsPanel date={slotDate} />
+      </Card>
 
       <div className={styles.tabs}>
         {(CONFIG?.tabs ?? []).map((t) => (
