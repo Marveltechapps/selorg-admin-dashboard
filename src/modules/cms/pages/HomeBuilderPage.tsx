@@ -44,11 +44,78 @@ const DETAIL_ACTIONS = [
   "Publish now",
 ];
 
+const WEB_CATEGORIES = ["Vegetables", "Fruits", "Dairy", "Staples", "Snacks"];
+const APP_TABS = ["Home", "Search", "Cart", "Account"];
+
 function previewKind(component: string): "hero" | "carousel" | "strip" | "block" {
   if (/hero/i.test(component)) return "hero";
   if (/carousel|collection/i.test(component)) return "carousel";
   if (/strip|announcement|promotional/i.test(component)) return "strip";
   return "block";
+}
+
+function isLiveSection(section: HomeSection) {
+  const label = section.status?.label;
+  return label !== "Disabled" && label !== "Draft";
+}
+
+function PreviewSection({
+  section,
+  variant,
+  selected,
+  onSelect,
+}: {
+  section: HomeSection;
+  variant: "app" | "web";
+  selected: boolean;
+  onSelect: (section: HomeSection) => void;
+}) {
+  const kind = previewKind(section.component);
+  const tiles = variant === "web" ? 3 : 4;
+
+  return (
+    <button
+      type="button"
+      className={styles.previewHit}
+      data-selected={selected}
+      onClick={() => onSelect(section)}
+    >
+      {kind === "strip" ? (
+        <div className={styles.previewStrip}>
+          <div className={styles.previewStripName}>{section.section}</div>
+          <div className={styles.previewStripBound}>{section.boundContent}</div>
+        </div>
+      ) : null}
+      {kind === "hero" ? (
+        <div className={styles.previewHero} data-variant={variant}>
+          <div className={styles.previewHeroName}>{section.section}</div>
+          <div className={styles.previewHeroBound}>{section.boundContent}</div>
+        </div>
+      ) : null}
+      {kind === "carousel" ? (
+        <div>
+          <div className={styles.previewCarouselName}>{section.section}</div>
+          <div className={styles.previewCarouselTiles}>
+            {Array.from({ length: tiles }, (_, tile) => (
+              <div key={tile} className={styles.previewTile}>
+                <div className={styles.previewTileBox} data-variant={variant} />
+                <div className={styles.previewTileLine} />
+                {variant === "web" ? <div className={styles.previewTilePrice}>₹99</div> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {kind === "block" ? (
+        <div className={styles.previewBlock}>
+          <div className={styles.previewBlockName}>{section.section}</div>
+          <div className={styles.previewBlockLine1} />
+          <div className={styles.previewBlockLine2} />
+          <div className={styles.previewBlockBound}>{section.boundContent}</div>
+        </div>
+      ) : null}
+    </button>
+  );
 }
 
 export function HomeBuilderPage() {
@@ -64,9 +131,13 @@ export function HomeBuilderPage() {
     () => (sections ?? []).filter((s) => s.surface === surface).sort((a, b) => a.order - b.order),
     [sections, surface]
   );
-  const previewSections = useMemo(
-    () => ordered.filter((s) => s.status?.label !== "Disabled" && s.status?.label !== "Draft"),
-    [ordered]
+  const appLive = useMemo(
+    () => (sections ?? []).filter((s) => s.surface === "Customer app home" && isLiveSection(s)).sort((a, b) => a.order - b.order),
+    [sections]
+  );
+  const webLive = useMemo(
+    () => (sections ?? []).filter((s) => s.surface === "Web app home" && isLiveSection(s)).sort((a, b) => a.order - b.order),
+    [sections]
   );
 
   useEffect(() => {
@@ -81,9 +152,19 @@ export function HomeBuilderPage() {
   const pending = sections.filter((s) => s.status?.label === "Pending approval").length;
   const canEdit = can("cms-home", "edit");
   const selected = ordered.find((s) => s.id === selectedId) ?? ordered[0];
-  const isWeb = surface === "Web app home";
+
+  function selectSection(section: HomeSection) {
+    setSurface(section.surface);
+    setSelectedId(section.id);
+  }
 
   function runDetailAction(label: string, section: HomeSection) {
+    if (label === "Preview on device") {
+      const frame = section.surface === "Web app home" ? "web-preview" : "app-preview";
+      document.getElementById(frame)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      pushToast(`Showing ${section.section} on the ${section.surface === "Web app home" ? "web app" : "customer app"}`, "info");
+      return;
+    }
     if (label === "Enable section" || label === "Disable section") {
       const wantEnabled = label === "Enable section";
       setEnabled.mutate(
@@ -99,7 +180,7 @@ export function HomeBuilderPage() {
     <div className={styles.wrap}>
       <Card className={styles.hintCard}>
         <p className={styles.hint}>
-          Compose the customer app home screen section by section, then preview it before publishing.
+          Compose each home surface, then check the customer app and the web app side by side. Both previews update as you enable, disable, or select a section.
         </p>
       </Card>
 
@@ -198,68 +279,113 @@ export function HomeBuilderPage() {
           </Card>
         </div>
 
-        <div className={styles.previewCol}>
-          <div className={styles.cardLabel}>Live preview</div>
-          <div className={styles.phone}>
-            <div className={styles.phoneNotch}>
-              <div className={styles.phoneNotchPill} />
+        <div className={styles.previewStage}>
+          <div className={styles.device} id="app-preview" data-active={surface === "Customer app home"}>
+            <div className={styles.deviceHead}>
+              <span className={styles.liveDot} />
+              <span className={styles.deviceTitle}>Customer app</span>
             </div>
-            <div className={styles.phoneScreen}>
-              <div className={styles.phoneHeader}>
-                <div>
-                  <div className={styles.phoneHeaderLabel}>Deliver to</div>
-                  <div className={styles.phoneHeaderValue}>Indiranagar · 8 min</div>
+            <div className={styles.phone}>
+              <div className={styles.phoneNotch}>
+                <div className={styles.phoneNotchPill} />
+              </div>
+              <div className={styles.phoneScreen}>
+                <div className={styles.phoneHeader}>
+                  <div>
+                    <div className={styles.phoneHeaderLabel}>Deliver to</div>
+                    <div className={styles.phoneHeaderValue}>Indiranagar · 8 min</div>
+                  </div>
+                  <div className={styles.phoneHeaderAvatar}>PN</div>
                 </div>
-                <div className={styles.phoneHeaderAvatar}>PN</div>
-              </div>
-              <div className={styles.phoneBody}>
-                {previewSections.map((section) => {
-                  const kind = previewKind(section.component);
-                  if (kind === "strip") {
-                    return (
-                      <div key={section.id} className={styles.previewStrip}>
-                        <div className={styles.previewStripName}>{section.section}</div>
-                        <div className={styles.previewStripBound}>{section.boundContent}</div>
-                      </div>
-                    );
-                  }
-                  if (kind === "hero") {
-                    return (
-                      <div key={section.id} className={styles.previewHero}>
-                        <div className={styles.previewHeroName}>{section.section}</div>
-                        <div className={styles.previewHeroBound}>{section.boundContent}</div>
-                      </div>
-                    );
-                  }
-                  if (kind === "carousel") {
-                    return (
-                      <div key={section.id}>
-                        <div className={styles.previewCarouselName}>{section.section}</div>
-                        <div className={styles.previewCarouselTiles}>
-                          {[0, 1, 2, 3].map((t) => (
-                            <div key={t} className={styles.previewTile}>
-                              <div className={styles.previewTileBox} />
-                              <div className={styles.previewTileLine} />
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div key={section.id} className={styles.previewBlock}>
-                      <div className={styles.previewBlockName}>{section.section}</div>
-                      <div className={styles.previewBlockLine1} />
-                      <div className={styles.previewBlockLine2} />
-                      <div className={styles.previewBlockBound}>{section.boundContent}</div>
-                    </div>
-                  );
-                })}
+                <div className={styles.appSearch}>Search vegetables, milk, snacks</div>
+                <div className={styles.phoneBody}>
+                  {appLive.length === 0 ? (
+                    <div className={styles.previewEmpty}>No live sections on the customer app.</div>
+                  ) : (
+                    appLive.map((section) => (
+                      <PreviewSection
+                        key={section.id}
+                        section={section}
+                        variant="app"
+                        selected={section.id === selected?.id}
+                        onSelect={selectSection}
+                      />
+                    ))
+                  )}
+                </div>
+                <div className={styles.appTabs}>
+                  {APP_TABS.map((tab) => (
+                    <span key={tab} className={styles.appTab} data-on={tab === "Home"}>
+                      {tab}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
+            <div className={styles.previewCaption}>Phone · disabled and draft sections stay hidden</div>
           </div>
-          <div className={styles.previewCaption}>
-            {isWeb ? "Mobile web · same sections render wider on desktop" : "iPhone 14 · Customer app · disabled sections hidden"}
+
+          <div className={styles.device} id="web-preview" data-active={surface === "Web app home"}>
+            <div className={styles.deviceHead}>
+              <span className={styles.liveDot} />
+              <span className={styles.deviceTitle}>Web app</span>
+            </div>
+            <div className={styles.browser}>
+              <div className={styles.browserBar}>
+                <span className={styles.browserDots}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className={styles.browserUrl}>selorg.in</span>
+              </div>
+              <div className={styles.webHeader}>
+                <span className={styles.webLogo}>S</span>
+                <span className={styles.webLoc}>
+                  <span>Delivery in 8 min</span>
+                  Indiranagar
+                </span>
+                <span className={styles.webSearch}>Search for products</span>
+                <span className={styles.webCart}>Cart</span>
+              </div>
+              <div className={styles.webBody}>
+                <aside className={styles.webSidebar}>
+                  <div className={styles.webSideTitle}>Categories</div>
+                  {WEB_CATEGORIES.map((name) => (
+                    <div key={name} className={styles.webCat}>
+                      <span className={styles.webCatDot} />
+                      {name}
+                    </div>
+                  ))}
+                </aside>
+                <div className={styles.webMain}>
+                  {webLive.length === 0 ? (
+                    <div className={styles.previewEmpty}>No live sections on the web app.</div>
+                  ) : (
+                    webLive.map((section) => (
+                      <PreviewSection
+                        key={section.id}
+                        section={section}
+                        variant="web"
+                        selected={section.id === selected?.id}
+                        onSelect={selectSection}
+                      />
+                    ))
+                  )}
+                </div>
+                <aside className={styles.webRail}>
+                  <div className={styles.webWelcome}>
+                    <div className={styles.webWelcomeName}>Welcome</div>
+                    <div className={styles.webWelcomeSub}>Sign in for faster checkout</div>
+                  </div>
+                  <div className={styles.webOffer}>
+                    <div className={styles.webOfferName}>Offers</div>
+                    <div className={styles.webOfferSub}>Coupons on this order</div>
+                  </div>
+                </aside>
+              </div>
+            </div>
+            <div className={styles.previewCaption}>Desktop · category rail and offers sit beside the sections</div>
           </div>
         </div>
 

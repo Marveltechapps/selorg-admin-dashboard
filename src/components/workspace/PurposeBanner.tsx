@@ -13,12 +13,15 @@ export function PurposeBanner({
   moduleId,
   flow,
   activeIndex,
+  purpose: override,
 }: {
   moduleId: ModuleId;
   flow?: FlowStep[];
   activeIndex?: number;
+  /** Supplied directly by screens whose purpose comes with their own definition (ops engine). */
+  purpose?: [string, string, string] | null;
 }) {
-  const purpose = PURPOSE[moduleId];
+  const purpose = override ?? PURPOSE[moduleId];
   if (!purpose) return null;
   const [who, what] = purpose;
 
@@ -30,15 +33,26 @@ export function PurposeBanner({
       </div>
       {flow && flow.length > 0 ? (
         <div className={styles.stepRow}>
-          {flow.map((step, i) => (
-            <div key={step.label} className={styles.stepItem}>
-              <span className={styles.stepBadge} data-done={activeIndex !== undefined && i < activeIndex}>
-                {i + 1}
-              </span>
-              {activeIndex === i ? <span className={styles.hereTag}>You are here</span> : null}
-              <span className={styles.stepLabel}>{step.label}</span>
-            </div>
-          ))}
+          {flow.map((step, i) => {
+            const current = activeIndex === i;
+            return (
+              <div key={step.label} className={styles.stepItem}>
+                <div className={styles.stepBody}>
+                  <div className={styles.stepHead}>
+                    <span className={styles.stepBadge} data-done={activeIndex !== undefined && i < activeIndex}>
+                      {i + 1}
+                    </span>
+                    {current ? <span className={styles.hereTag}>You are here</span> : null}
+                  </div>
+                  <div className={styles.stepLabel} data-current={current}>
+                    {step.label}
+                  </div>
+                  {step.actor ? <div className={styles.stepActor}>{step.actor}</div> : null}
+                </div>
+                {i < flow.length - 1 ? <span className={styles.arrow} aria-hidden="true">→</span> : null}
+              </div>
+            );
+          })}
         </div>
       ) : null}
     </div>

@@ -43,6 +43,17 @@ export type ModuleId =
   | "ds-receive"
   | "ds-audit"
   | "ds-orders"
+  | "stall-overview"
+  | "stall-areas"
+  | "stalls"
+  | "stall-staff"
+  | "stall-conv"
+  | "stall-orders"
+  | "stall-ads"
+  | "stall-samples"
+  | "stall-incentives"
+  | "stall-earnings"
+  | "bd-stops"
   | "bulk-orders"
   | "bulk-dispatch"
   | "bulk-track"
@@ -202,20 +213,20 @@ export const NAV_GROUPS: NavGroup[] = [
     roles: ["Super Admin", "Operations Admin", "Warehouse Manager"],
   },
   {
-    label: "Bulk Orders",
+    label: "Container Stalls",
     items: [
-      { id: "bulk-orders", label: "Bulk Orders", defaultCount: "14" },
-      { id: "bulk-dispatch", label: "Load Planning", defaultCount: "5" },
-      { id: "bulk-track", label: "Consignment Tracking", defaultCount: "8" },
-      { id: "vehicles", label: "Vehicle Fleet", defaultCount: "16" },
+      { id: "stall-overview", label: "Network Overview" },
+      { id: "stall-areas", label: "Areas & Mapping" },
+      { id: "stalls", label: "Stall Directory" },
+      { id: "stall-staff", label: "Stall Employees" },
+      { id: "stall-conv", label: "Customer Conversions" },
+      { id: "stall-orders", label: "Stall Orders" },
+      { id: "stall-ads", label: "Advertisements" },
+      { id: "stall-samples", label: "Product Samples" },
+      { id: "stall-incentives", label: "Incentive Rules" },
+      { id: "stall-earnings", label: "Employee Earnings" },
     ],
-    roles: [
-      "Super Admin",
-      "Operations Admin",
-      "Dark Store Manager",
-      "Rider Manager",
-      "Finance Admin",
-    ],
+    roles: ["Super Admin", "Operations Admin", "Catalog Manager", "Finance Admin"],
   },
   {
     label: "Delivery",
@@ -223,12 +234,17 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "riders", label: "Riders & Live" },
       { id: "deliveries", label: "Live Deliveries", defaultCount: "31" },
       { id: "bd-overview", label: "Bulk Delivery Board" },
-      { id: "bd-queue", label: "Bulk Order Queue", defaultCount: "46" },
-      { id: "bd-batches", label: "Delivery Batches", defaultCount: "9" },
+      { id: "bd-queue", label: "Bulk Order Queue" },
+      { id: "bulk-orders", label: "Bulk Orders" },
+      { id: "bd-batches", label: "Delivery Batches" },
+      { id: "bulk-dispatch", label: "Load Planning" },
+      { id: "bd-stops", label: "Run Sheet & Stops" },
       { id: "bd-route", label: "Route Planning" },
-      { id: "bd-track", label: "Live Vehicle Tracking", defaultCount: "6" },
-      { id: "bd-ops", label: "Vehicle Operators", defaultCount: "14" },
-      { id: "bd-exceptions", label: "Delivery Exceptions", defaultCount: "5" },
+      { id: "bd-track", label: "Live Vehicle Tracking" },
+      { id: "bulk-track", label: "Consignment Tracking" },
+      { id: "bd-ops", label: "Vehicle Operators" },
+      { id: "bd-exceptions", label: "Delivery Exceptions" },
+      { id: "vehicles", label: "Delivery Fleet" },
       { id: "zones", label: "Zones & Maps" },
     ],
     roles: ["Super Admin", "Operations Admin", "Rider Manager"],
@@ -347,18 +363,29 @@ export const MODULE_BREADCRUMBS: Record<ModuleId, [string, string]> = {
   vendors: ["Warehouse Management", "Vendors"],
   riders: ["Delivery", "Riders & Live"],
   deliveries: ["Delivery", "Live Deliveries"],
+  zones: ["Delivery", "Zones & Maps"],
+  "bulk-orders": ["Delivery", "Bulk Orders"],
   "bd-overview": ["Delivery", "Bulk Delivery Board"],
   "bd-queue": ["Delivery", "Bulk Order Queue"],
   "bd-batches": ["Delivery", "Delivery Batches"],
+  "bd-stops": ["Delivery", "Run Sheet & Stops"],
   "bd-route": ["Delivery", "Route Planning"],
   "bd-track": ["Delivery", "Live Vehicle Tracking"],
   "bd-ops": ["Delivery", "Vehicle Operators"],
   "bd-exceptions": ["Delivery", "Delivery Exceptions"],
-  zones: ["Delivery", "Zones & Maps"],
-  "bulk-orders": ["Bulk Orders", "Bulk Orders"],
-  "bulk-dispatch": ["Bulk Orders", "Load Planning"],
-  "bulk-track": ["Bulk Orders", "Consignment Tracking"],
-  vehicles: ["Bulk Orders", "Vehicle Fleet"],
+  "bulk-dispatch": ["Delivery", "Load Planning"],
+  "bulk-track": ["Delivery", "Consignment Tracking"],
+  vehicles: ["Delivery", "Delivery Fleet"],
+  "stall-overview": ["Container Stalls", "Network Overview"],
+  "stall-areas": ["Container Stalls", "Areas & Dark Store Mapping"],
+  stalls: ["Container Stalls", "Stall Directory"],
+  "stall-staff": ["Container Stalls", "Stall Employees"],
+  "stall-conv": ["Container Stalls", "Customer Conversions"],
+  "stall-orders": ["Container Stalls", "Orders Generated"],
+  "stall-ads": ["Container Stalls", "Advertisements"],
+  "stall-samples": ["Container Stalls", "Product Samples"],
+  "stall-incentives": ["Container Stalls", "Incentive Rules"],
+  "stall-earnings": ["Container Stalls", "Employee Earnings"],
   customers: ["Customers", "Customers"],
   payments: ["Customers", "Payments & Finance"],
   support: ["Customers", "Support"],

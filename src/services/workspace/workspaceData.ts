@@ -8,8 +8,6 @@ import { COMMERCE_CONFIGS } from "./data/commerce";
 import { WORKFORCE_CONFIGS } from "./data/workforce";
 import { CMS_CONFIGS } from "./data/cms";
 import { SYSTEM_CONFIGS } from "./data/system";
-import { BULK_ORDERS_CONFIGS } from "./data/bulkorders";
-import { DELIVERY_OPS_CONFIGS } from "./data/deliveryops";
 
 /**
  * Every route in the approved design whose `LAYOUT[route]` is "table" (the default) or a
@@ -24,7 +22,8 @@ import { DELIVERY_OPS_CONFIGS } from "./data/deliveryops";
  * `rider-earn`, `picker-earn`, `payouts`, `shifts`, `roster`, `exceptions`, `scanner`,
  * `scan-history`, `audit`, `users`, `settings` and `reports` are deliberately omitted below —
  * each has its own bespoke module now (their seeds reuse this same transcribed data, reshaped)
- * and the plain table route is no longer registered for them. `payments`, `returns` and `zones`
+ * and the plain table route is no longer registered for them. Bulk Delivery and Container Stalls
+ * use the ops screen engine, so those configs are omitted too. `payments`, `returns` and `zones`
  * stay on the generic template — out of scope for the bespoke-module pass.
  */
 function omit(config: Partial<Record<ModuleId, WorkspaceConfig>>, ids: ModuleId[]) {
@@ -51,6 +50,4 @@ export const WORKSPACE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
   ]),
   ...omit(CMS_CONFIGS, ["cms", "cms-home", "cms-media", "cms-cal"]),
   ...omit(SYSTEM_CONFIGS, ["integrations", "notifications", "exceptions", "users", "audit", "settings"]),
-  ...BULK_ORDERS_CONFIGS,
-  ...omit(DELIVERY_OPS_CONFIGS, ["deliveries"]),
 };

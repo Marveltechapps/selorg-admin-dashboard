@@ -13,6 +13,22 @@ import { NAV_GROUPS } from "@/constants/nav";
  * This is UX-only. The backend remains the authority on every mutating action (request §10/§49).
  */
 
+/** Delivery screens a Rider Manager runs day to day — bulk delivery ops. */
+const DELIVERY_OPS: ModuleId[] = [
+  "bd-overview",
+  "bd-queue",
+  "bulk-orders",
+  "bd-batches",
+  "bulk-dispatch",
+  "bd-stops",
+  "bd-route",
+  "bd-track",
+  "bulk-track",
+  "bd-ops",
+  "bd-exceptions",
+  "vehicles",
+];
+
 const OWNED_MODULES: Partial<Record<Role, ModuleId[]>> = {
   "Warehouse Manager": ["wh", "wh-inv", "inbound", "putaway", "transfers"],
   "Dark Store Manager": [
@@ -35,22 +51,46 @@ const OWNED_MODULES: Partial<Record<Role, ModuleId[]>> = {
     "roster",
     "shifts",
     "rider-support",
+    ...DELIVERY_OPS,
   ],
   "Customer Support": ["customers", "support", "returns", "rider-support", "picker-support"],
-  "Finance Admin": ["payments", "returns", "rider-earn", "picker-earn", "payouts", "earn-rules"],
-  "Catalog Manager": ["catalog", "categories", "promotions", "cms", "cms-home", "cms-media", "cms-cal"],
+  "Finance Admin": [
+    "payments",
+    "returns",
+    "rider-earn",
+    "picker-earn",
+    "payouts",
+    "earn-rules",
+    "stall-staff",
+    "stall-incentives",
+    "stall-earnings",
+  ],
+  "Catalog Manager": [
+    "catalog",
+    "categories",
+    "promotions",
+    "cms",
+    "cms-home",
+    "cms-media",
+    "cms-cal",
+    "stall-areas",
+    "stalls",
+    "stall-ads",
+    "stall-samples",
+  ],
 };
 
 const APPROVE_MODULES: Partial<Record<Role, ModuleId[]>> = {
   "Warehouse Manager": ["transfers", "inbound", "putaway"],
-  "Rider Manager": ["rider-approvals"],
+  "Rider Manager": ["rider-approvals", ...DELIVERY_OPS],
+  "Finance Admin": ["stall-incentives", "stall-earnings"],
   "Dark Store Manager": ["picker-approvals"],
-  "Catalog Manager": ["catalog", "promotions"],
+  "Catalog Manager": ["catalog", "promotions", "stall-ads", "stall-samples"],
 };
 
 const ASSIGN_MODULES: Partial<Record<Role, ModuleId[]>> = {
   "Dark Store Manager": ["orders", "picking", "picker-dir", "roster"],
-  "Rider Manager": ["orders", "riders", "roster"],
+  "Rider Manager": ["orders", "riders", "roster", ...DELIVERY_OPS],
   "Warehouse Manager": ["transfers"],
 };
 

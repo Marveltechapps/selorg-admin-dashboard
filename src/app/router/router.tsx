@@ -7,6 +7,7 @@ import { AdminLayout } from "@/layouts/AdminLayout/AdminLayout";
 import { MODULE_BREADCRUMBS, type ModuleId } from "@/constants/nav";
 import { ModulePlaceholderPage } from "@/modules/shared/pages/ModulePlaceholderPage";
 import { WORKSPACE_MODULE_IDS } from "@/services/workspace/workspaceModuleIds";
+import { OPS_ROUTE_IDS } from "@/modules/ops/routeIds";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 const LoginPage = lazy(() => import("@/modules/auth/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
@@ -181,8 +182,11 @@ const ReportsCatalogPage = lazy(() =>
 const ZonesPage = lazy(() =>
   import("@/modules/masterdata/pages/ZonesPage").then((m) => ({ default: m.ZonesPage }))
 );
-const VehiclesPage = lazy(() =>
-  import("@/modules/masterdata/pages/VehiclesPage").then((m) => ({ default: m.VehiclesPage }))
+const OpsModulePage = lazy(() =>
+  import("@/modules/ops/pages/OpsModulePage").then((m) => ({ default: m.OpsModulePage }))
+);
+const BulkOrdersPage = lazy(() =>
+  import("@/modules/bulkOrders/pages/BulkOrdersPage").then((m) => ({ default: m.BulkOrdersPage }))
 );
 const OverallReportPage = lazy(() =>
   import("@/modules/analytics/pages/OverallReportPage").then((m) => ({ default: m.OverallReportPage }))
@@ -267,8 +271,9 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "rpt-people": EmployeeReportPage,
   "rpt-customer": CustomerReportPage,
   zones: ZonesPage,
-  vehicles: VehiclesPage,
   ...Object.fromEntries(WORKSPACE_MODULE_IDS.map((id) => [id, WorkspaceModulePage])),
+  ...Object.fromEntries(OPS_ROUTE_IDS.map((id) => [id, OpsModulePage])),
+  "bulk-orders": BulkOrdersPage,
 };
 
 /** "orders"/"order-detail" get explicit nested routes below (list + direct-URL detail, request §9). */
@@ -299,6 +304,22 @@ export const router = createBrowserRouter([
             element: (
               <RequireModule moduleId="orders">
                 <OrdersWorkspacePage />
+              </RequireModule>
+            ),
+          },
+          ...OPS_ROUTE_IDS.map((id) => ({
+            path: `${id}/:recordId`,
+            element: (
+              <RequireModule moduleId={id}>
+                <OpsModulePage />
+              </RequireModule>
+            ),
+          })),
+          {
+            path: "bulk-orders/:bulkOrderId",
+            element: (
+              <RequireModule moduleId="bulk-orders">
+                <BulkOrdersPage />
               </RequireModule>
             ),
           },
