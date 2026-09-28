@@ -6,10 +6,8 @@ import { ShieldCheck } from "lucide-react";
 import { loginSchema, type LoginFormValues } from "@/modules/auth/loginSchema";
 import { authService } from "@/services/auth";
 import { useSessionStore } from "@/store/sessionStore";
-import { ROLES } from "@/types/auth";
 import type { AdminUser } from "@/types/auth";
 import { Input, FieldLabel } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import styles from "./LoginPage.module.css";
 
@@ -22,35 +20,24 @@ const LOGIN_STATS = [
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const requireOtp = useSessionStore((s) => s.requireOtp);
   const completeOtp = useSessionStore((s) => s.completeOtp);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
-    watch,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "", role: "Operations Admin" },
+    defaultValues: { email: "", password: "" },
   });
-
-  const role = watch("role");
 
   async function onSubmit(values: LoginFormValues) {
     setAuthError(null);
     try {
       const result = await authService.login(values);
-      if (result.requiresOtp) {
-        requireOtp(result.email, values.role);
-        navigate("/otp");
-      } else {
-        // Real mode: token already set, user returned directly — skip OTP screen
-        completeOtp(result.user as AdminUser);
-        navigate("/dashboard", { replace: true });
-      }
+      completeOtp(result.user as AdminUser);
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in.");
     }
@@ -109,15 +96,6 @@ export function LoginPage() {
             autoComplete="current-password"
             error={errors.password?.message}
             {...register("password")}
-          />
-
-          <div className={styles.spacer} />
-          <FieldLabel>Sign in as</FieldLabel>
-          <Select
-            value={role}
-            onValueChange={(v) => setValue("role", v as LoginFormValues["role"])}
-            options={ROLES.map((r) => ({ value: r, label: r }))}
-            aria-label="Sign in as"
           />
 
           {authError ? <div className={styles.errorBanner}>{authError}</div> : null}

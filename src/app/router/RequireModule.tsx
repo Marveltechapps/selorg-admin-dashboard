@@ -6,6 +6,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 export function RequireModule({ moduleId, children }: { moduleId: ModuleId; children: ReactNode }) {
   const { can, role } = usePermission();
 
+  // `can` now accounts for the location scope too, so a direct URL into another location class's
+  // module is refused here as well as hidden from the sidebar.
   if (!can(moduleId, "view")) {
     return (
       <EmptyState

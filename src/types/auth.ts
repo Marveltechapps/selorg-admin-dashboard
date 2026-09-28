@@ -21,12 +21,39 @@ export type PermissionAction =
   | "assign"
   | "export";
 
+export type LocationType = "warehouse" | "darkstore";
+
+/**
+ * The location boundary the server has put this identity in. Mirrors the backend's `AdminScope`
+ * and arrives from `/api/v1/admin/auth/me`. UX gating reads it to hide modules for a location
+ * class the user has no access to; the backend enforces it regardless.
+ */
+export interface AdminScope {
+  mode: "global" | "location";
+  types: LocationType[];
+  warehouseKeys: string[];
+  storeIds: string[];
+  primary: { type: LocationType; key: string } | null;
+}
+
+/** A location the user is scoped to, resolved to display values where the registry knows it. */
+export interface ScopedLocation {
+  key: string;
+  code: string;
+  name: string;
+  type: LocationType;
+}
+
 export interface AdminUser {
   id: string;
   name: string;
   email: string;
   role: Role;
+  /** Human-readable scope label for the header, e.g. "Chennai Hub" or "All locations". */
   scope: string;
+  /** The enforced location boundary. */
+  locationScope: AdminScope;
+  locations: ScopedLocation[];
   twoFactorEnabled: boolean;
   status: "active" | "invited" | "deactivated";
   /** Account-settings-only fields, shown on the Profile tab — populated with the design's literal

@@ -1,4 +1,4 @@
-import type { PermissionAction, Role } from "@/types/auth";
+import type { AdminScope, LocationType, PermissionAction, Role } from "@/types/auth";
 import type { ModuleId } from "@/constants/nav";
 import { NAV_GROUPS } from "@/constants/nav";
 
@@ -68,6 +68,31 @@ const SUB_MODULE_PARENT: Partial<Record<ModuleId, ModuleId>> = {
   "scan-history": "scanner",
   payouts: "rider-earn",
 };
+
+/** The location class a module's data belongs to, if it is location-specific. */
+function moduleLocationType(moduleId: ModuleId): LocationType | undefined {
+  const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === moduleId));
+  if (group) return group.locationType;
+  const parent = SUB_MODULE_PARENT[moduleId];
+  return parent ? moduleLocationType(parent) : undefined;
+}
+
+/**
+ * Whether a module is visible given both the role and the server-assigned location scope.
+ *
+ * Role alone was not enough: the Dark Stores nav group lists Warehouse Manager among its roles,
+ * so a warehouse manager saw dark-store modules. The scope's location types settle it.
+ */
+export function moduleVisible(role: Role, scope: AdminScope | null | undefined, moduleId: ModuleId): boolean {
+  if (!moduleVisibleToRole(moduleId, role)) return false;
+  const needed = moduleLocationType(moduleId);
+  if (!needed) return true;
+  // Super Admin keeps sight of everything even before /me has populated a scope.
+  if (role === "Super Admin") return true;
+  if (!scope) return false;
+  if (scope.mode === "global") return true;
+  return scope.types.includes(needed);
+}
 
 function moduleVisibleToRole(moduleId: ModuleId, role: Role): boolean {
   if (ALWAYS_VISIBLE_MODULES.includes(moduleId)) return true;

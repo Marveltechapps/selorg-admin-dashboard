@@ -9,13 +9,22 @@ import styles from "./Sidebar.module.css";
 
 export function Sidebar() {
   const role = useSessionStore((s) => s.role);
+  const scope = useSessionStore((s) => s.scope);
   const expanded = useUiStore((s) => s.sidebarExpanded);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const mobileNavOpen = useUiStore((s) => s.mobileNavOpen);
   const setMobileNavOpen = useUiStore((s) => s.setMobileNavOpen);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
-  const visibleGroups = NAV_GROUPS.filter((g) => g.roles === null || (role && g.roles.includes(role)));
+  // Role decides which groups exist for this job; the location scope then drops groups for a
+  // location class the user has no access to — a Warehouse Manager is listed on the Dark Stores
+  // group but must not see it.
+  const visibleGroups = NAV_GROUPS.filter((g) => {
+    if (!(g.roles === null || (role && g.roles.includes(role)))) return false;
+    if (!g.locationType || role === "Super Admin") return true;
+    if (!scope) return false;
+    return scope.mode === "global" || scope.types.includes(g.locationType);
+  });
 
   return (
     <>

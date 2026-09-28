@@ -11,7 +11,9 @@ export interface DarkStoreOrder {
   itemCount?: number;
   bagId?: string;
   rackLocation?: string;
-  riderName?: string;
+  riderName?: string | null;
+  riderId?: string | null;
+  riderStage?: string | null;
   hubKey?: string;
   paymentStatus: string;
   totalBill: number;
@@ -97,6 +99,31 @@ export interface HHDPickerDetail {
   shift?: { startTime?: string; endTime?: string; dailyTarget?: number };
 }
 
+/**
+ * The delivery rider ("delivery boy") of the linked customer order. Acceptance
+ * of an open offer writes `pickerId` on the customer order, so the admin API
+ * resolves it there — the HHD pick ticket's own riderName is usually blank.
+ */
+export interface RiderDetail {
+  _id: string;
+  name: string;
+  phone?: string | null;
+  vehicleType?: string | null;
+  vehicleNumber?: string | null;
+  isOnline?: boolean;
+  riderStage?: string | null;
+  assignedAt?: string | null;
+  acceptedAt?: string | null;
+  arrivedAtStoreAt?: string | null;
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
+  riderPayout?: number;
+  etaMinutes?: number | null;
+  distanceKm?: number | null;
+  bagCode?: string | null;
+  dispatchBay?: string | null;
+}
+
 export interface CustomerOrderDetail {
   _id: string;
   orderNumber: string;
@@ -108,6 +135,7 @@ export interface CustomerOrderDetail {
   deliveryAddress?: { line1?: string; line2?: string; city?: string; pincode?: string; landmark?: string };
   customer_name?: string;
   customer_phone?: string;
+  riderStage?: string | null;
   items?: Array<{ productName?: string; quantity?: number; price?: number; variantSize?: string }>;
 }
 
@@ -123,6 +151,7 @@ export interface DarkStoreOrderDetail {
     riderId?: string;
   };
   picker: HHDPickerDetail | null;
+  rider: RiderDetail | null;
   items: HHDItemDetail[];
   bag: HHDBagDetail | null;
   photos: HHDPhotoDetail[];

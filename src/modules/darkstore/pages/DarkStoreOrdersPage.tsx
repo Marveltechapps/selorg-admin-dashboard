@@ -82,6 +82,19 @@ const STATUS_COLOR_MAP: Record<string, string> = {
   pending: "#6b7280",
 };
 
+function riderStageLabel(stage?: string | null): string {
+  const map: Record<string, string> = {
+    offered: "Offer sent",
+    accepted: "Accepted",
+    at_store: "At store",
+    picked_up: "Picked up",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+  };
+  if (!stage) return "Assigned";
+  return map[stage] ?? stage.replace(/_/g, " ");
+}
+
 function getInitial(name?: string | null) {
   return name ? name.trim()[0].toUpperCase() : "?";
 }
@@ -146,6 +159,7 @@ function OrderDetailModal({
   const autoMut = useAutoAssignPicker(storeId, orderId ?? "");
 
   const picker = detail?.picker;
+  const rider = detail?.rider;
   const items = detail?.items ?? [];
   const bag = detail?.bag;
   const customerOrder = detail?.customerOrder;
@@ -339,17 +353,62 @@ function OrderDetailModal({
                 </div>
               )}
 
-              {/* ── Rider ── */}
-              {(order.riderName || hhdOrder?.targetRiderName) && (
-                <div className={styles.card}>
-                  <SectionTitle>Rider / Dispatch</SectionTitle>
-                  <div className={styles.infoCardGrid}>
-                    <InfoCell label="Assigned Rider" value={order.riderName} />
-                    <InfoCell label="Target Rider" value={hhdOrder?.targetRiderName} />
-                    <InfoCell label="Rider ID" value={hhdOrder?.riderId} mono />
+              {/* ── Rider / Dispatch ── always shown so ops can see who (if anyone) is coming ── */}
+              <div className={styles.card}>
+                <SectionTitle>Rider / Dispatch</SectionTitle>
+                {rider ? (
+                  <>
+                    <div className={styles.customerRow}>
+                      <div
+                        className={styles.pickerAvatar}
+                        style={{ background: "#eef2ff", color: "#4338ca", width: 36, height: 36, fontSize: 14 }}
+                      >
+                        {getInitial(rider.name)}
+                      </div>
+                      <div className={styles.pickerInfo}>
+                        <div className={styles.pickerName}>{rider.name}</div>
+                        {rider.phone && <div className={styles.pickerPhone}>{rider.phone}</div>}
+                        <div className={styles.pickerRole}>
+                          {riderStageLabel(rider.riderStage)}
+                          {rider.isOnline != null ? ` · ${rider.isOnline ? "Online" : "Offline"}` : ""}
+                        </div>
+                      </div>
+                    </div>
+                    <div className={styles.infoCardGrid} style={{ marginTop: 10 }}>
+                      <InfoCell
+                        label="Vehicle"
+                        value={[rider.vehicleType, rider.vehicleNumber].filter(Boolean).join(" · ") || null}
+                      />
+                      <InfoCell label="Accepted" value={rider.acceptedAt ? formatDate(rider.acceptedAt) : null} />
+                      <InfoCell label="At store" value={rider.arrivedAtStoreAt ? formatDate(rider.arrivedAtStoreAt) : null} />
+                      <InfoCell label="Picked up" value={rider.pickedUpAt ? formatDate(rider.pickedUpAt) : null} />
+                      <InfoCell label="Delivered" value={rider.deliveredAt ? formatDate(rider.deliveredAt) : null} />
+                      <InfoCell label="ETA" value={rider.etaMinutes ? `${rider.etaMinutes} min` : null} />
+                      <InfoCell label="Distance" value={rider.distanceKm ? `${rider.distanceKm.toFixed(1)} km` : null} />
+                      <InfoCell label="Payout" value={rider.riderPayout ? formatCurrency(rider.riderPayout) : null} />
+                      <InfoCell label="Bag code" value={rider.bagCode} mono />
+                      <InfoCell label="Dispatch bay" value={rider.dispatchBay} />
+                      <InfoCell label="Rider ID" value={rider._id} mono />
+                    </div>
+                  </>
+                ) : (
+                  <div className={styles.noLinkRow}>
+                    <div className={styles.noLinkAvatar}>🛵</div>
+                    <div className={styles.noLinkText}>
+                      <div className={styles.noLinkTitle}>
+                        {customerOrder?.riderStage === "offered"
+                          ? "Offered to riders — nobody has accepted yet"
+                          : "No rider accepted yet"}
+                      </div>
+                      <div className={styles.noLinkSub}>
+                        {order.riderName || hhdOrder?.targetRiderName
+                          ? `Device note: ${order.riderName || hhdOrder?.targetRiderName}`
+                          : "The delivery boy appears here as soon as one accepts the order"}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* ── Customer & Delivery ── always shown */}
               <div className={styles.card}>
@@ -582,6 +641,7 @@ export function DarkStoreOrdersPage() {
                 <tr>
                   <th>Order ID</th>
                   <th>Picker</th>
+                  <th>Rider</th>
                   <th>Zone</th>
                   <th>Items</th>
                   <th>Bag</th>
@@ -598,6 +658,12 @@ export function DarkStoreOrdersPage() {
                       <div className={styles.customer}>
                         <span>{o.customer_name || "—"}</span>
                         {o.customer_phone && <span className={styles.phone}>{o.customer_phone}</span>}
+                      </div>
+                    </td>
+                    <td>
+                      <div className={styles.customer}>
+                        <span>{o.riderName || "—"}</span>
+                        {o.riderStage && <span className={styles.phone}>{riderStageLabel(o.riderStage)}</span>}
                       </div>
                     </td>
                     <td className={styles.payMethod}>{(o as unknown as { zone?: string }).zone ?? "—"}</td>

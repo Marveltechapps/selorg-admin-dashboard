@@ -32,7 +32,15 @@ async function handleResponse<T>(res: Response, isAuthEndpoint = false): Promise
       }
       throw new Error("Authentication required. Please login.");
     }
-    const msg = (data as { message?: string }).message || res.statusText || "Request failed";
+    // Location-scope refusals carry a machine-readable code; surface the server's own wording so
+    // the user is told to ask for an assignment rather than shown a generic failure.
+    const err = (data as { error?: { code?: string; message?: string } }).error;
+    if (res.status === 403 && err?.code?.startsWith("SCOPE_")) {
+      const scopeError = new Error(err.message || "You do not have access to this location.");
+      (scopeError as Error & { code?: string }).code = err.code;
+      throw scopeError;
+    }
+    const msg = (data as { message?: string }).message || err?.message || res.statusText || "Request failed";
     throw new Error(msg);
   }
   const body = data as { success?: boolean; data?: T };

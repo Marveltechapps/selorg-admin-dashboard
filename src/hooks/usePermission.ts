@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useSessionStore } from "@/store/sessionStore";
-import { hasPermission } from "@/constants/permissions";
+import { hasPermission, moduleVisible } from "@/constants/permissions";
 import type { PermissionAction } from "@/types/auth";
 import type { ModuleId } from "@/constants/nav";
 
@@ -11,14 +11,17 @@ import type { ModuleId } from "@/constants/nav";
  */
 export function usePermission() {
   const role = useSessionStore((s) => s.role);
+  const scope = useSessionStore((s) => s.scope);
 
   const can = useCallback(
     (moduleId: ModuleId, action: PermissionAction) => {
       if (!role) return false;
+      // A module outside the user's location scope is not visible, so no action on it is either.
+      if (!moduleVisible(role, scope, moduleId)) return false;
       return hasPermission(role, moduleId, action);
     },
-    [role]
+    [role, scope]
   );
 
-  return { role, can };
+  return { role, scope, can };
 }

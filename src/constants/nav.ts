@@ -1,4 +1,4 @@
-import type { Role } from "@/types/auth";
+import type { LocationType, Role } from "@/types/auth";
 
 export type ModuleId =
   | "dashboard"
@@ -104,6 +104,13 @@ export interface NavGroup {
    * role that already exists.
    */
   roles: Role[] | null;
+  /**
+   * The location class this group's data belongs to. A location-scoped user only sees groups
+   * whose class is in their scope, so a Warehouse Manager does not get the Dark Stores group and
+   * a Dark Store Manager does not get Warehouse Management — regardless of the `roles` list.
+   * Omitted means the group is not location-specific.
+   */
+  locationType?: LocationType;
 }
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -153,6 +160,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Dark Stores",
+    locationType: "darkstore",
     items: [
       { id: "ds-overview", label: "Dark Store Network" },
       { id: "ds-orders", label: "Store Orders" },
@@ -174,6 +182,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Warehouse Management",
+    locationType: "warehouse",
     items: [
       { id: "wh-create", label: "Warehouses" },
       { id: "wh-products", label: "Warehouse Products" },
