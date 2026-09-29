@@ -6,6 +6,8 @@ import type { Badge } from "@/types/common";
  * add to it directly; `wallet` stays as the formatted display string for the other tabs. */
 export interface Customer {
   id: string;
+  /** Public code, e.g. CUS-K7M2PQ. */
+  uniqueId?: string;
   name: string;
   phone: string;
   orders: string;

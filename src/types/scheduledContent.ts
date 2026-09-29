@@ -10,7 +10,10 @@ export interface ScheduledContent {
   time: string;
   owner: string;
   status: Badge;
-  /** True when this item also appears in the design's "Conflicts" tab (a slot clash flagged
-   * separately from its lifecycle status). */
+  /** True when another item uses the same surface and placement in an overlapping window. */
   hasConflict: boolean;
+  body: string;
+  stage: string;
+  scheduleStart: string | null;
+  scheduleEnd: string | null;
 }

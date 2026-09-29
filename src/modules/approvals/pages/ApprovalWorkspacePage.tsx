@@ -560,7 +560,6 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
           { value: String(approvedCount), label: "Approved this week" },
           { value: String(rejectedCount), label: "Rejected" },
           { value: String(slaBreachedCount), label: "SLA breached", color: slaBreachedCount ? "var(--red-tx)" : undefined },
-          { value: "1.4h", label: "Avg decision time" },
         ]}
       />
 

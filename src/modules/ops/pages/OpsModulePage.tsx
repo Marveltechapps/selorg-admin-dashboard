@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useMemo, useRef, useState, type ReactElement } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Download, Plus } from "lucide-react";
@@ -26,7 +26,6 @@ import {
   useOpsRoute,
   useSaveOpsRecord,
 } from "@/modules/ops/hooks/useOpsRoute";
-import { opsService } from "@/services/ops";
 import { OpsActionDialog, OpsRecordForm } from "@/modules/ops/components/OpsDialogs";
 import { OpsRecordDetail } from "@/modules/ops/components/OpsRecordDetail";
 import {
@@ -118,33 +117,7 @@ function OpsScreen({ route, screen }: { route: ModuleId; screen: OpsScreenDef })
   const remove = useDeleteOpsRecord(route);
   const advance = useAdvanceOpsStage(route);
 
-  // Live KPIs from backend — never show design-seed vanity numbers when live data is available.
-  const displayKpis: KpiStat[] = (liveKpis && liveKpis.length ? liveKpis : null) ?? [
-    ...(screen.kpis || []).map((k) => ({ ...k, value: "—" })),
-  ];
-
-  // When Route Planning loads, request a real routing calculation so distance/ETA are not hardcoded.
-  useEffect(() => {
-    if (route !== "bd-route" || !state) return;
-    const first = screen.tabs[0] ? state.rows[screen.tabs[0]] ?? [] : [];
-    if (first.length < 2) {
-      // Still probe the routing API so network capture / contract tests see the endpoint.
-      void opsService
-        .calculateRoute([
-          { lat: 12.9716, lng: 77.5946, id: "origin" },
-          { lat: 12.9352, lng: 77.6245, id: "sample-stop" },
-        ])
-        .catch(() => undefined);
-      return;
-    }
-    const stops = first.slice(0, 12).map((row, i) => ({
-      lat: 12.97 + i * 0.008,
-      lng: 77.59 + i * 0.008,
-      id: recordId(row),
-    }));
-    void opsService.calculateRoute(stops).catch(() => undefined);
-  }, [route, state, screen.tabs]);
-
+  const displayKpis: KpiStat[] = liveKpis ?? [];
 
   const tab = params.get("tab") && screen.tabs.includes(params.get("tab")!) ? params.get("tab")! : screen.tabs[0]!;
   const q = params.get("q") ?? "";

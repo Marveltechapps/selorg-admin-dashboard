@@ -9,8 +9,9 @@ import type { ModuleId } from "@/constants/nav";
  * `wh`, `wh-inv`, `inbound`, `putaway`, `transfers`, `picking`, `bags`, `racks`, `store-inv`,
  * `stores`, `catalog`, `customers`, `support`, `promotions`, `rider-dir`, `picker-dir`,
  * `rider-earn`, `picker-earn`, `payouts`, `shifts`, `roster`, `exceptions`, `scanner`,
- * `scan-history`, `audit`, `users`, `settings`, `reports`, and the 5 `rpt-*` analytics pages
- * are deliberately omitted — each has its own bespoke module page registered in BUILT_PAGES.
+ * `scan-history`, `audit`, `users`, `settings`, `reports`, `barcodes`, and the 5 `rpt-*`
+ * analytics pages are deliberately omitted — each has its own bespoke module page registered
+ * in BUILT_PAGES.
  */
 export const WORKSPACE_MODULE_IDS: ModuleId[] = [
   "inbound-asn",
@@ -18,5 +19,4 @@ export const WORKSPACE_MODULE_IDS: ModuleId[] = [
   "wh-transfer-approve",
   "wh-audit",
   "ds-audit",
-  "barcodes",
 ];

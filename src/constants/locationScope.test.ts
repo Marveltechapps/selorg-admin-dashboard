@@ -69,6 +69,15 @@ describe("moduleVisible — location class gating", () => {
   it("hides location modules when no scope has loaded for a non-super-admin", () => {
     expect(moduleVisible("Warehouse Manager", null, "wh-inv")).toBe(false);
   });
+
+  it("keeps a stall manager on their own stall screens", () => {
+    expect(moduleVisible("Stall Manager", storeScope, "stall-home")).toBe(true);
+    expect(moduleVisible("Stall Manager", storeScope, "stall-my-records")).toBe(true);
+    expect(moduleVisible("Stall Manager", storeScope, "dashboard")).toBe(false);
+    expect(moduleVisible("Stall Manager", storeScope, "stall-records")).toBe(false);
+    expect(moduleVisible("Super Admin", globalScope, "stall-managers")).toBe(true);
+    expect(moduleVisible("Operations Admin", globalScope, "stall-records")).toBe(true);
+  });
 });
 
 describe("mapRole", () => {
@@ -77,6 +86,7 @@ describe("mapRole", () => {
     expect(mapRole("darkstore")).toBe("Dark Store Manager");
     expect(mapRole("merch")).toBe("Catalog Manager");
     expect(mapRole("finance")).toBe("Finance Admin");
+    expect(mapRole("stall_manager")).toBe("Stall Manager");
   });
 
   it("treats a plain admin as Operations Admin, not Super Admin", () => {

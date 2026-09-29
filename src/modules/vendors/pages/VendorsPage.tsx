@@ -13,16 +13,9 @@ import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import type { WorkspaceCell, WorkspaceRow } from "@/types/common";
+import type { WorkspaceRow } from "@/types/common";
 import type { Vendor } from "@/types/vendor";
 import styles from "./VendorsPage.module.css";
-
-const RECENT_ACTIVITY = [
-  { title: "Approved transfer TR-2293", meta: "Today 19:14 · Transfers" },
-  { title: "Adjusted stock for SEL-2214 (-12)", meta: "Today 18:02 · Inventory" },
-  { title: "Signed in from MacBook Pro · Chrome", meta: "Yesterday · Auth" },
-  { title: "Permission scope changed to all stores", meta: "24 Aug · Roles" },
-];
 
 function initials(name: string): string {
   return name
@@ -32,11 +25,6 @@ function initials(name: string): string {
     .slice(0, 2)
     .join("")
     .toUpperCase();
-}
-
-function renderCell(cell: WorkspaceCell) {
-  if (typeof cell === "string") return cell;
-  return <Badge label={cell.label} tone={cell.tone} />;
 }
 
 export function VendorsPage() {
@@ -59,7 +47,6 @@ export function VendorsPage() {
   if (isLoading) return <CardSkeleton />;
   if (isError || !vendors) return <ErrorState message="Couldn't load vendors." onRetry={() => refetch()} />;
 
-  const designKpis = vendorConfig?.kpis;
   const active = vendors.filter((v) => v.status.label === "Active").length;
   const onHold = vendors.filter((v) => v.status.label === "On hold").length;
   const canApprove = can("vendors", "approve");
@@ -74,7 +61,6 @@ export function VendorsPage() {
   }
 
   const columns = vendorConfig?.columns ?? [];
-  const otherRows = tab !== "All vendors" ? (vendorConfig?.rows[tab] ?? []) : [];
   const vendorRows: WorkspaceRow[] = filtered.map((v) => [
     v.name,
     v.category,
@@ -92,13 +78,11 @@ export function VendorsPage() {
 
       <KpiStrip
         moduleId="vendors"
-        kpis={
-          designKpis ?? [
-            { value: String(vendors.length), label: "Vendors" },
-            { value: String(active), label: "Active" },
-            { value: String(onHold), label: "On hold", color: onHold ? "var(--amber-tx)" : undefined },
-          ]
-        }
+        kpis={[
+          { value: String(vendors.length), label: "Vendors" },
+          { value: String(active), label: "Active" },
+          { value: String(onHold), label: "On hold", color: onHold ? "var(--amber-tx)" : undefined },
+        ]}
       />
 
       {vendorConfig && vendorConfig.flow.length > 0 ? (
@@ -114,42 +98,17 @@ export function VendorsPage() {
           </button>
         ))}
         <div className={styles.tabsSpacer} />
-        <span className={styles.recordCount}>{tab === "All vendors" ? filtered.length : otherRows.length} records</span>
+        <span className={styles.recordCount}>{tab === "All vendors" ? filtered.length : 0} records</span>
         {tab === "All vendors" ? <ViewToggle view={view} onChange={setView} /> : null}
         {canEdit ? (
-          <Button variant="primary" size="sm" onClick={() => pushToast("New vendor draft created", "success")}>
+          <Button variant="primary" size="sm" onClick={() => pushToast("Vendor create is not connected to the catalog yet", "error")}>
             + New vendor
           </Button>
         ) : null}
       </div>
 
       {tab !== "All vendors" ? (
-        otherRows.length === 0 ? (
-          <EmptyState title={`No data in "${tab}"`} />
-        ) : (
-          <Card className={styles.tableCard}>
-            <div className={styles.tableScroll}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    {columns.map((c) => (
-                      <th key={c}>{c}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {otherRows.map((row, i) => (
-                    <tr key={i}>
-                      {row.map((cell, j) => (
-                        <td key={j}>{renderCell(cell)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )
+        <EmptyState title={`No live records in "${tab}"`} />
       ) : (
         <>
           <input
@@ -268,15 +227,7 @@ export function VendorsPage() {
                   <Card className={styles.activityCard}>
                     <div className={styles.activityTitle}>Recent activity</div>
                     <div className={styles.activityList}>
-                      {RECENT_ACTIVITY.map((entry) => (
-                        <div key={entry.title} className={styles.activityRow}>
-                          <span className={styles.activityDot} />
-                          <div>
-                            <div className={styles.activityEvent}>{entry.title}</div>
-                            <div className={styles.activityMeta}>{entry.meta}</div>
-                          </div>
-                        </div>
-                      ))}
+                      <div className={styles.activityMeta}>No activity has been recorded for this vendor.</div>
                     </div>
                   </Card>
                 </div>

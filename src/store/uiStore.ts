@@ -36,6 +36,8 @@ interface UiState {
   setStoreScope: (scope: string) => void;
 }
 
+const MAX_TOASTS = 3;
+
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
@@ -48,9 +50,11 @@ export const useUiStore = create<UiState>()(
       setTheme: (theme) => set({ theme }),
       toasts: [],
       pushToast: (message, tone = "info") =>
-        set((s) => ({
-          toasts: [...s.toasts, { id: crypto.randomUUID(), message, tone }],
-        })),
+        set((s) => {
+          if (s.toasts.some((t) => t.message === message && (t.tone ?? "info") === tone)) return s;
+          const next = [...s.toasts, { id: crypto.randomUUID(), message, tone }];
+          return { toasts: next.slice(-MAX_TOASTS) };
+        }),
       dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
       storeScope: STORE_SCOPE_OPTIONS[0],
       setStoreScope: (scope) => set({ storeScope: scope }),

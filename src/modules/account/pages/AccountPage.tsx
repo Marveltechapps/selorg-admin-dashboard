@@ -9,29 +9,15 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { CardSkeleton } from "@/components/ui/Skeleton";
-import { ErrorState } from "@/components/ui/EmptyState";
+import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { NOTIFICATION_PREF_ITEMS } from "@/types/account";
 import type { NotificationPrefKey } from "@/types/account";
 import styles from "./AccountPage.module.css";
 
 const TABS = ["Profile", "Security", "Notifications", "Sessions", "Appearance"];
-
-const SECURITY_ROWS = [
-  { label: "Password", value: "Changed 22 days ago", action: "Change password", tone: "grey" as const },
-  { label: "Two-factor authentication", value: "Authenticator app · enabled", action: "Reconfigure", tone: "green" as const },
-  { label: "Backup codes", value: "3 of 10 remaining", action: "Regenerate", tone: "amber" as const },
-  { label: "Login alerts", value: "Email on new device", action: "Edit", tone: "green" as const },
-  { label: "Session timeout", value: "30 minutes idle", action: "Edit", tone: "grey" as const },
-];
-
-const SESSIONS = [
-  { dev: "MacBook Pro · Chrome", meta: "Bengaluru · 10.2.1.04 · current session", when: "Active now", current: true },
-  { dev: "iPhone 14 · Selorg Admin", meta: "Bengaluru · 4G", when: "2 hours ago", current: false },
-  { dev: "Windows PC · Edge", meta: "Bengaluru · 10.2.1.19", when: "Yesterday 21:40", current: false },
-  { dev: "iPad · Safari", meta: "Mysuru · Wi-Fi", when: "18 Aug", current: false },
-];
 
 function initials(name: string): string {
   return name
@@ -44,6 +30,7 @@ function initials(name: string): string {
 
 export function AccountPage() {
   const user = useSessionStore((s) => s.user);
+  const logout = useSessionStore((s) => s.logout);
   const pushToast = useUiStore((s) => s.pushToast);
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
@@ -53,6 +40,7 @@ export function AccountPage() {
   const updatePrefs = useUpdateNotificationPrefs();
   const [tab, setTab] = useState(TABS[0] as string);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
 
   const {
     register,
@@ -67,7 +55,7 @@ export function AccountPage() {
   function onSubmitPassword() {
     reset();
     setPasswordDialogOpen(false);
-    pushToast("Password updated", "success");
+    pushToast("Password change is not available from this screen", "error");
   }
 
   function toggleChannel(key: NotificationPrefKey) {
@@ -81,9 +69,7 @@ export function AccountPage() {
   function securityAction(action: string) {
     if (action === "Change password") {
       setPasswordDialogOpen(true);
-      return;
     }
-    pushToast(action, "info");
   }
 
   function appearanceAction(label: string) {
@@ -91,11 +77,7 @@ export function AccountPage() {
       setTheme(theme === "light" ? "dark" : "light");
       return;
     }
-    if (label === "Sidebar") {
-      toggleSidebar();
-      return;
-    }
-    pushToast(`${label} — coming soon`, "info");
+    if (label === "Sidebar") toggleSidebar();
   }
 
   const displayName = user?.fullName ?? user?.name ?? "—";
@@ -112,11 +94,11 @@ export function AccountPage() {
           </div>
           <div className={styles.heroBadges}>
             {user ? <span className={styles.badgePill} data-tone="brand">{user.role}</span> : null}
-            <span className={styles.badgePill}>All stores</span>
+            <span className={styles.badgePill}>{user?.scopeLabel ?? user?.scope ?? "—"}</span>
             <span className={styles.badgePill}>{user?.twoFactorEnabled ? "2FA enabled" : "2FA disabled"}</span>
           </div>
         </div>
-        <Button variant="danger" onClick={() => pushToast("Signed out", "info")}>
+        <Button variant="danger" onClick={() => setSignOutOpen(true)}>
           Sign out
         </Button>
       </Card>
@@ -154,8 +136,8 @@ export function AccountPage() {
               <span className={styles.fieldValue}>{user?.scopeLabel ?? user?.scope ?? "—"}</span>
             </div>
             <div className={styles.field}>
-              <span className={styles.fieldLabel}>Employee ID</span>
-              <span className={styles.fieldValue}>{user?.employeeId ?? "—"}</span>
+              <span className={styles.fieldLabel}>User ID</span>
+              <span className={styles.fieldValue}>{user?.uniqueId || user?.employeeId || "—"}</span>
             </div>
             <div className={styles.field}>
               <span className={styles.fieldLabel}>Reporting to</span>
@@ -173,18 +155,22 @@ export function AccountPage() {
         <Card className={styles.card}>
           <div className={styles.sectionTitle}>Security</div>
           <div className={styles.rowList}>
-            {SECURITY_ROWS.map((row) => (
-              <div key={row.label} className={styles.settingRow}>
-                <div className={styles.settingIdentity}>
-                  <div className={styles.settingLabel}>{row.label}</div>
-                  <div className={styles.settingValue}>{row.value}</div>
-                </div>
-                <Badge label={row.value} tone={row.tone} />
-                <button type="button" className={styles.rowActionBtn} onClick={() => securityAction(row.action)}>
-                  {row.action}
-                </button>
+            <div className={styles.settingRow}>
+              <div className={styles.settingIdentity}>
+                <div className={styles.settingLabel}>Password</div>
+                <div className={styles.settingValue}>Managed by the account service</div>
               </div>
-            ))}
+              <button type="button" className={styles.rowActionBtn} onClick={() => securityAction("Change password")}>
+                Change password
+              </button>
+            </div>
+            <div className={styles.settingRow}>
+              <div className={styles.settingIdentity}>
+                <div className={styles.settingLabel}>Two-factor authentication</div>
+                <div className={styles.settingValue}>{user?.twoFactorEnabled ? "Enabled" : "Disabled"}</div>
+              </div>
+              <Badge label={user?.twoFactorEnabled ? "Enabled" : "Disabled"} tone={user?.twoFactorEnabled ? "green" : "grey"} />
+            </div>
           </div>
         </Card>
       ) : null}
@@ -227,27 +213,7 @@ export function AccountPage() {
       {tab === "Sessions" ? (
         <Card className={styles.card}>
           <div className={styles.sectionTitle}>Active sessions</div>
-          <div className={styles.sectionHint}>Revoking a session signs that device out immediately.</div>
-          <div className={styles.rowList}>
-            {SESSIONS.map((s) => (
-              <div key={s.dev} className={styles.settingRow}>
-                <div className={styles.settingIdentity}>
-                  <div className={styles.settingLabel}>{s.dev}</div>
-                  <div className={styles.settingValue}>{s.meta}</div>
-                </div>
-                <span className={styles.sessionWhen}>{s.when}</span>
-                <button
-                  type="button"
-                  className={styles.sessionBadge}
-                  data-current={s.current}
-                  disabled={s.current}
-                  onClick={() => !s.current && pushToast(`${s.dev} — session revoked`, "success")}
-                >
-                  {s.current ? "This device" : "Revoke"}
-                </button>
-              </div>
-            ))}
-          </div>
+          <EmptyState title="No session list" description="This account does not return other signed-in devices." />
         </Card>
       ) : null}
 
@@ -260,17 +226,16 @@ export function AccountPage() {
                 <div className={styles.settingLabel}>Theme</div>
                 <div className={styles.settingValue}>{theme === "light" ? "Light" : "Dark"}</div>
               </div>
-              <button type="button" className={styles.rowActionBtn} onClick={() => appearanceAction("Theme")}>
-                Toggle
-              </button>
-            </div>
-            <div className={styles.settingRow}>
-              <div className={styles.settingIdentity}>
-                <div className={styles.settingLabel}>Density</div>
-                <div className={styles.settingValue}>Comfortable</div>
-              </div>
-              <button type="button" className={styles.rowActionBtn} onClick={() => appearanceAction("Density")}>
-                Change
+              <button
+                type="button"
+                role="switch"
+                aria-checked={theme === "dark"}
+                aria-label="Dark theme"
+                className={styles.toggle}
+                data-on={theme === "dark"}
+                onClick={() => appearanceAction("Theme")}
+              >
+                <span className={styles.toggleThumb} />
               </button>
             </div>
             <div className={styles.settingRow}>
@@ -278,26 +243,34 @@ export function AccountPage() {
                 <div className={styles.settingLabel}>Sidebar</div>
                 <div className={styles.settingValue}>{sidebarExpanded ? "Expanded" : "Collapsed"}</div>
               </div>
-              <button type="button" className={styles.rowActionBtn} onClick={() => appearanceAction("Sidebar")}>
-                Toggle
-              </button>
-            </div>
-            <div className={styles.settingRow}>
-              <div className={styles.settingIdentity}>
-                <div className={styles.settingLabel}>Default landing screen</div>
-                <div className={styles.settingValue}>Command Center</div>
-              </div>
               <button
                 type="button"
-                className={styles.rowActionBtn}
-                onClick={() => appearanceAction("Default landing screen")}
+                role="switch"
+                aria-checked={sidebarExpanded}
+                aria-label="Expand sidebar"
+                className={styles.toggle}
+                data-on={sidebarExpanded}
+                onClick={() => appearanceAction("Sidebar")}
               >
-                Change
+                <span className={styles.toggleThumb} />
               </button>
             </div>
           </div>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        open={signOutOpen}
+        onOpenChange={setSignOutOpen}
+        title="Sign out?"
+        description="You will need to sign in again to use the admin dashboard."
+        confirmLabel="Sign out"
+        tone="danger"
+        onConfirm={() => {
+          setSignOutOpen(false);
+          logout();
+        }}
+      />
 
       <Dialog
         open={passwordDialogOpen}

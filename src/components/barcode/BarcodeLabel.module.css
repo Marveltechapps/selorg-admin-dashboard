@@ -1,0 +1,23 @@
+.wrap {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  width: max-content;
+  max-width: none;
+  background: #fff;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.svg {
+  line-height: 0;
+  background: #fff;
+}
+
+.svg svg {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: none;
+  background: #fff;
+}

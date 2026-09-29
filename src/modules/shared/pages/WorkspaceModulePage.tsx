@@ -39,7 +39,7 @@ export function WorkspaceModulePage() {
         can(moduleId, "export") ? (
           <Button
             size="sm"
-            onClick={() => pushToast(`${breadcrumb?.[1] ?? "View"} exported`, "success")}
+            onClick={() => pushToast("Export is not connected for this module.", "error")}
           >
             <Download size={13} /> Export
           </Button>

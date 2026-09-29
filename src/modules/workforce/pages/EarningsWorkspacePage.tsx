@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import { useEarnings, useApproveEarning } from "@/modules/workforce/hooks/useEarnings";
+import { useEarningRules } from "@/modules/earningRules/hooks/useEarningRules";
 import { WORKFORCE_CONFIGS } from "@/services/workspace/data/workforce";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -17,7 +19,18 @@ import type { ModuleId } from "@/constants/nav";
 import styles from "./EarningsWorkspacePage.module.css";
 
 const MODULE_BY_KIND: Record<WorkerKind, ModuleId> = { rider: "rider-earn", picker: "picker-earn" };
-const PERSON_LABEL: Record<WorkerKind, string> = { rider: "Rider", picker: "Picker" };
+const PICKER_TABS = ["This month", "Payout run", "Pending approval", "Paid"];
+const PICKER_FLOW = [
+  { label: "Fixed salary", actor: "Payroll" },
+  { label: "OT recorded", actor: "Attendance" },
+  { label: "OT priced", actor: "OT rules" },
+  { label: "Net = salary + OT", actor: "Finance" },
+  { label: "Paid", actor: "Payroll" },
+];
+
+function metricValue(earning: WorkforceEarning, label: string): string {
+  return earning.metrics.find((m) => m.label === label)?.value ?? "";
+}
 
 function parseAmount(s: string): number {
   return parseFloat(s.replace(/[₹,]/g, "")) || 0;
@@ -36,15 +49,18 @@ function computeKpis(earnings: WorkforceEarning[], kind: WorkerKind): KpiStat[] 
   const onHold = earnings.filter((e) => e.tab === "On hold").length;
 
   if (kind === "picker") {
-    const totalNet = weekRows.reduce((sum, e) => sum + parseAmount(e.net), 0);
-    const pickersInRun = payoutRows.length;
+    const monthRows = earnings.filter((e) => e.tab === "This month");
+    const payroll = monthRows.reduce((sum, e) => sum + parseAmount(e.net), 0);
+    const otPay = monthRows.reduce((sum, e) => sum + parseAmount(metricValue(e, "OT pay")), 0);
+    const salary = monthRows[0] ? parseAmount(metricValue(monthRows[0], "Salary")) : 0;
     const pending = pendingRows.length;
     return [
-      { label: "Total earnings", value: formatINR(totalNet) },
-      { label: "Pickers active", value: String(weekRows.length) },
-      { label: "Pickers in run", value: String(pickersInRun) },
+      { label: "Monthly payroll", value: formatINR(payroll) },
+      { label: "Fixed salary", value: formatINR(salary) },
+      { label: "OT this month", value: formatINR(otPay) },
+      { label: "Pickers", value: String(monthRows.length) },
       { label: "Pending approval", value: String(pending), color: pending ? "var(--amber-tx)" : undefined },
-      { label: "On hold", value: String(onHold), color: onHold ? "var(--red-tx)" : undefined },
+      { label: "In payout run", value: String(payoutRows.length) },
     ];
   }
   const totalNet = weekRows.reduce((sum, e) => sum + parseAmount(e.net), 0);
@@ -59,10 +75,12 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
   const moduleId = MODULE_BY_KIND[kind];
   const config = WORKFORCE_CONFIGS[moduleId];
   const { data: earnings, isLoading, isError, refetch } = useEarnings(kind);
+  const { data: rules } = useEarningRules();
   const approve = useApproveEarning(kind);
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
-  const tabs = config?.tabs ?? ["This week"];
+  const navigate = useNavigate();
+  const tabs = kind === "picker" ? PICKER_TABS : (config?.tabs ?? ["This week"]);
   const [tab, setTab] = useState(tabs[0]);
   const [approvingId, setApprovingId] = useState<string | undefined>(undefined);
 
@@ -73,6 +91,10 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
 
   const canApprove = can(moduleId, "approve");
   const liveKpis = computeKpis(earnings, kind);
+  const salaryRule = rules?.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active");
+  const otRule = rules?.find((r) => r.appliesTo === "Picker" && r.component === "Overtime" && r.status.label === "Active");
+  const flow = kind === "picker" ? PICKER_FLOW : config?.flow ?? [];
+  const flowAt = kind === "picker" ? 2 : config?.flowAt ?? 0;
 
   function handleApprove(id: string) {
     setApprovingId(id);
@@ -89,9 +111,33 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId={moduleId} />
 
-      {config && config.flow.length > 0 ? (
+      {flow.length > 0 ? (
         <Card className={styles.flowCard}>
-          <FlowStrip flow={config.flow} activeIndex={config.flowAt} />
+          <FlowStrip flow={flow} activeIndex={flowAt} />
+        </Card>
+      ) : null}
+
+      {kind === "picker" ? (
+        <Card className={styles.policy}>
+          <div className={styles.policyHead}>
+            <div className={styles.policyTitle}>Picker pay</div>
+            <Button size="sm" onClick={() => navigate("/earn-rules", { state: { tab: "Picker rules" } })}>
+              OT rules
+            </Button>
+          </div>
+          <p className={styles.policyBody}>
+            Every picker is paid a fixed monthly salary. Overtime hours past the scheduled shift are added on top, using the active OT rule.
+          </p>
+          <div className={styles.policyRules}>
+            <div className={styles.policyRule}>
+              <strong>{salaryRule?.amount ?? "₹13,000"}</strong>
+              {salaryRule?.name ?? "Fixed monthly salary"} · {salaryRule?.condition ?? "Every calendar month"}
+            </div>
+            <div className={styles.policyRule}>
+              <strong>{otRule?.amount ?? "1.5x"}</strong>
+              {otRule?.name ?? "Overtime"} · {otRule?.condition ?? "Minutes worked beyond the scheduled shift"}
+            </div>
+          </div>
         </Card>
       ) : null}
 

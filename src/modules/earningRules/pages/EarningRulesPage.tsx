@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useEarningRules, useEarningRuleAction, useCreateEarningRule } from "@/modules/earningRules/hooks/useEarningRules";
 import { parseRuleAmount } from "@/modules/earningRules/calculatePreview";
@@ -19,6 +20,32 @@ import styles from "./EarningRulesPage.module.css";
 const EMPTY_RULE = { name: "", appliesTo: "Picker" as "Picker" | "Rider", component: "", condition: "", amount: "", scope: "Global" };
 
 const TABS = ["Active rules", "Rider rules", "Picker rules", "Scheduled", "Conflicts"];
+const PICKER_COMPONENTS = ["Fixed salary", "Overtime", "Incentive", "Deduction"];
+
+function withPickerComponent(
+  draft: typeof EMPTY_RULE,
+  component: string,
+): typeof EMPTY_RULE {
+  if (component === "Fixed salary") {
+    return {
+      ...draft,
+      component,
+      name: draft.name || "Fixed monthly salary",
+      condition: draft.condition || "Every calendar month",
+      amount: draft.amount || "₹13,000",
+    };
+  }
+  if (component === "Overtime") {
+    return {
+      ...draft,
+      component,
+      name: draft.name || "Overtime",
+      condition: draft.condition || "Minutes worked beyond the scheduled shift",
+      amount: draft.amount || "1.5x",
+    };
+  }
+  return { ...draft, component };
+}
 
 const FLOW = ["Draft", "Conditions set", "Previewed", "Approved", "Active", "Expired"].map((label) => ({
   label,
@@ -27,8 +54,10 @@ const FLOW = ["Draft", "Conditions set", "Previewed", "Approved", "Active", "Exp
 const FLOW_AT = 4;
 
 export function EarningRulesPage() {
+  const location = useLocation();
+  const requestedTab = (location.state as { tab?: string } | null)?.tab;
   const { data: rules, isLoading, isError, refetch } = useEarningRules();
-  const [tab, setTab] = useState(TABS[0] as string);
+  const [tab, setTab] = useState(requestedTab && TABS.includes(requestedTab) ? requestedTab : TABS[0]);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [previewUnits, setPreviewUnits] = useState("1");
   const [creating, setCreating] = useState(false);
@@ -64,7 +93,10 @@ export function EarningRulesPage() {
   const canEdit = can("earn-rules", "edit");
 
   function submitCreate() {
-    if (!newRule.name.trim()) return;
+    if (!newRule.name.trim() || !newRule.component.trim() || !newRule.condition.trim() || !newRule.amount.trim()) {
+      pushToast("Name, component, condition, and amount are required", "error");
+      return;
+    }
     createRule.mutate(newRule, {
       onSuccess: () => {
         pushToast("Earning rule created", "success");
@@ -86,15 +118,17 @@ export function EarningRulesPage() {
     );
   }
 
-  const preview = selected ? parseRuleAmount(selected) : null;
+  const salaryAmount = Number(
+    (rules.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active")?.amount ?? "₹13,000").replace(/[₹,]/g, ""),
+  );
+  const preview = selected ? parseRuleAmount(selected, Number.isFinite(salaryAmount) ? salaryAmount : 13_000) : null;
   const units = Number(previewUnits) || 0;
 
   return (
     <div className={styles.wrap}>
       <Card className={styles.hintCard}>
         <p className={styles.hint}>
-          Rules that compute what riders and pickers earn. Editing an active rule creates a new version — it never
-          overwrites.
+          Picker pay is a fixed monthly salary of ₹13,000 plus overtime. Add a Picker rule with component Overtime — use 1.5x, or a flat rate such as ₹75 per hour. The latest active Overtime rule is what payroll uses. Rider rules stay separate.
         </p>
       </Card>
 
@@ -106,7 +140,7 @@ export function EarningRulesPage() {
           { value: String(rules.filter((r) => r.appliesTo === "Picker").length), label: "Picker rules" },
           { value: String(rules.filter((r) => r.status.label.startsWith("Starts")).length), label: "Scheduled" },
           { value: String(conflicts), label: "Conflicts", color: conflicts ? "var(--red-tx)" : undefined },
-          { value: "v14", label: "Latest version" },
+          { value: rules.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active")?.amount ?? "₹13,000", label: "Picker salary" },
         ]}
       />
 
@@ -269,7 +303,20 @@ export function EarningRulesPage() {
           </div>
           <div>
             <FieldLabel>Component</FieldLabel>
-            <Input value={newRule.component} onChange={(e) => setNewRule((d) => ({ ...d, component: e.target.value }))} placeholder="e.g. Base order earning" />
+            {newRule.appliesTo === "Picker" ? (
+              <select
+                className={styles.select}
+                value={newRule.component}
+                onChange={(e) => setNewRule((d) => withPickerComponent(d, e.target.value))}
+              >
+                <option value="">Select a component</option>
+                {PICKER_COMPONENTS.map((component) => (
+                  <option key={component} value={component}>{component}</option>
+                ))}
+              </select>
+            ) : (
+              <Input value={newRule.component} onChange={(e) => setNewRule((d) => ({ ...d, component: e.target.value }))} placeholder="e.g. Base order earning" />
+            )}
           </div>
           <div>
             <FieldLabel>Condition (If…)</FieldLabel>
@@ -277,7 +324,11 @@ export function EarningRulesPage() {
           </div>
           <div>
             <FieldLabel>Amount (Then apply…)</FieldLabel>
-            <Input value={newRule.amount} onChange={(e) => setNewRule((d) => ({ ...d, amount: e.target.value }))} placeholder="e.g. ₹32 or ₹6 per km" />
+            <Input
+              value={newRule.amount}
+              onChange={(e) => setNewRule((d) => ({ ...d, amount: e.target.value }))}
+              placeholder={newRule.component === "Overtime" ? "1.5x or ₹75 per hour" : "e.g. ₹13,000 or ₹32"}
+            />
           </div>
           <div>
             <FieldLabel>Scope</FieldLabel>

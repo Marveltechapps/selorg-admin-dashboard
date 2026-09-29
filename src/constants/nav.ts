@@ -53,6 +53,10 @@ export type ModuleId =
   | "stall-samples"
   | "stall-incentives"
   | "stall-earnings"
+  | "stall-managers"
+  | "stall-records"
+  | "stall-home"
+  | "stall-my-records"
   | "bd-stops"
   | "bulk-orders"
   | "bulk-dispatch"
@@ -133,9 +137,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Order Management",
     items: [
-      { id: "orders", label: "Orders", defaultCount: "142" },
-      { id: "picking", label: "Picking", defaultCount: "23" },
-      { id: "bags", label: "Bags & Packing", defaultCount: "38" },
+      { id: "orders", label: "Orders" },
+      { id: "picking", label: "Picking" },
+      { id: "bags", label: "Bags & Packing" },
     ],
     roles: [
       "Super Admin",
@@ -159,12 +163,12 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Catalog & Content",
     items: [
       { id: "catalog", label: "Products" },
-      { id: "categories", label: "Categories", defaultCount: "132" },
+      { id: "categories", label: "Categories" },
       { id: "promotions", label: "Promotions" },
-      { id: "cms", label: "Content Pipeline", defaultCount: "58" },
+      // { id: "cms", label: "Content Pipeline" },
       { id: "cms-home", label: "Home Page Builder" },
-      { id: "cms-media", label: "Media Library", defaultCount: "112" },
-      { id: "cms-cal", label: "Content Calendar" },
+      { id: "cms-media", label: "Media Library" },
+      // { id: "cms-cal", label: "Content Calendar" },
       { id: "mastersheet", label: "Master Sheet" },
     ],
     roles: ["Super Admin", "Catalog Manager", "Operations Admin"],
@@ -179,9 +183,9 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "ds-users", label: "Store Users" },
       { id: "ds-products", label: "Store Products" },
       { id: "store-inv", label: "Store Inventory" },
-      { id: "ds-request", label: "Goods Requests", defaultCount: "7" },
-      { id: "racks", label: "Staging Racks", defaultCount: "42" },
-      { id: "ds-receive", label: "Inbound to Store", defaultCount: "5" },
+      { id: "ds-request", label: "Goods Requests" },
+      { id: "racks", label: "Staging Racks" },
+      { id: "ds-receive", label: "Inbound to Store" },
       { id: "ds-audit", label: "Store Stock Audit" },
     ],
     roles: [
@@ -199,16 +203,16 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "wh-products", label: "Warehouse Products" },
       { id: "wh", label: "Central Warehouse" },
       { id: "wh-inv", label: "Warehouse Inventory" },
-      { id: "inbound", label: "Receiving", defaultCount: "4" },
-      { id: "inbound-asn", label: "Expected Stock", defaultCount: "6" },
-      { id: "putaway", label: "Putaway" },
-      { id: "wh-approvals", label: "Goods Requests", defaultCount: "7" },
-      { id: "transfers", label: "Store Transfers", defaultCount: "9" },
-      { id: "wh-transfer", label: "Warehouse Transfers", defaultCount: "4" },
-      { id: "wh-transfer-approve", label: "Transfer Approvals", defaultCount: "3" },
+      { id: "inbound", label: "Receiving" },
+      { id: "inbound-asn", label: "Expected Stock" },
+      // { id: "putaway", label: "Putaway" },
+      { id: "wh-approvals", label: "Goods Requests" },
+      { id: "transfers", label: "Store Transfers" },
+      { id: "wh-transfer", label: "Warehouse Transfers" },
+      { id: "wh-transfer-approve", label: "Transfer Approvals" },
       { id: "wh-audit", label: "Warehouse Audit" },
       { id: "wh-users", label: "Warehouse Users" },
-      { id: "vendors", label: "Vendors", defaultCount: "12" },
+      { id: "vendors", label: "Vendors" },
     ],
     roles: ["Super Admin", "Operations Admin", "Warehouse Manager"],
   },
@@ -229,10 +233,26 @@ export const NAV_GROUPS: NavGroup[] = [
     roles: ["Super Admin", "Operations Admin", "Catalog Manager", "Finance Admin"],
   },
   {
+    label: "Stall Managers",
+    items: [
+      { id: "stall-managers", label: "Stall Managers" },
+      { id: "stall-records", label: "Stall Records" },
+    ],
+    roles: ["Super Admin", "Operations Admin"],
+  },
+  {
+    label: "My Stall",
+    items: [
+      { id: "stall-home", label: "My Dashboard" },
+      { id: "stall-my-records", label: "My Records" },
+    ],
+    roles: ["Stall Manager"],
+  },
+  {
     label: "Delivery",
     items: [
       { id: "riders", label: "Riders & Live" },
-      { id: "deliveries", label: "Live Deliveries", defaultCount: "31" },
+      { id: "deliveries", label: "Live Deliveries" },
       { id: "bd-overview", label: "Bulk Delivery Board" },
       { id: "bd-queue", label: "Bulk Order Queue" },
       { id: "bulk-orders", label: "Bulk Orders" },
@@ -241,7 +261,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "bd-stops", label: "Run Sheet & Stops" },
       { id: "bd-route", label: "Route Planning" },
       { id: "bd-track", label: "Live Vehicle Tracking" },
-      { id: "bulk-track", label: "Consignment Tracking" },
+      // { id: "bulk-track", label: "Consignment Tracking" },
       { id: "bd-ops", label: "Vehicle Operators" },
       { id: "bd-exceptions", label: "Delivery Exceptions" },
       { id: "vehicles", label: "Delivery Fleet" },
@@ -252,17 +272,17 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Workforce",
     items: [
-      { id: "rider-approvals", label: "Rider Approvals", defaultCount: "6" },
-      { id: "picker-approvals", label: "Picker Approvals", defaultCount: "4" },
-      { id: "rider-dir", label: "Rider Directory", defaultCount: "54" },
-      { id: "picker-dir", label: "Picker Directory", defaultCount: "26" },
+      { id: "rider-approvals", label: "Rider Approvals" },
+      { id: "picker-approvals", label: "Picker Approvals" },
+      { id: "rider-dir", label: "Rider Directory" },
+      { id: "picker-dir", label: "Picker Directory" },
       { id: "rider-earn", label: "Rider Earnings" },
       { id: "picker-earn", label: "Picker Earnings" },
-      { id: "earn-rules", label: "Earning Rules", defaultCount: "9" },
-      { id: "shifts", label: "Shift Templates", defaultCount: "6" },
+      { id: "earn-rules", label: "Earning Rules" },
+      { id: "shifts", label: "Shift Templates" },
       { id: "roster", label: "Roster & Assignment" },
-      { id: "rider-support", label: "Rider Support", defaultCount: "11" },
-      { id: "picker-support", label: "Picker Support", defaultCount: "7" },
+      { id: "rider-support", label: "Rider Support" },
+      { id: "picker-support", label: "Picker Support" },
     ],
     roles: [
       "Super Admin",
@@ -275,10 +295,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Monitoring",
     items: [
-      { id: "exceptions", label: "Exception Centre", defaultCount: "7" },
+      { id: "exceptions", label: "Exception Centre" },
       { id: "scanner", label: "Scanner Operations" },
-      { id: "barcodes", label: "Barcode Registry" },
-      { id: "notifications", label: "Alerts", defaultCount: "7" },
+      { id: "barcodes", label: "Product Barcodes" },
+      { id: "notifications", label: "Alerts" },
       { id: "audit", label: "Audit Logs" },
     ],
     roles: null,
@@ -298,10 +318,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "System",
     items: [
-      { id: "users", label: "Users", defaultCount: "41" },
-      { id: "roles", label: "Roles & Permissions", defaultCount: "8" },
-      { id: "settings", label: "Settings" },
-      { id: "integrations", label: "Integrations" },
+      { id: "users", label: "Users" },
+      { id: "roles", label: "Roles & Permissions" },
+      // { id: "settings", label: "Settings" },
+      // { id: "integrations", label: "Integrations" },
     ],
     roles: null,
   },
@@ -386,10 +406,14 @@ export const MODULE_BREADCRUMBS: Record<ModuleId, [string, string]> = {
   "stall-samples": ["Container Stalls", "Product Samples"],
   "stall-incentives": ["Container Stalls", "Incentive Rules"],
   "stall-earnings": ["Container Stalls", "Employee Earnings"],
+  "stall-managers": ["Stall Managers", "Stall Managers"],
+  "stall-records": ["Stall Managers", "Stall Records"],
+  "stall-home": ["My Stall", "My Dashboard"],
+  "stall-my-records": ["My Stall", "My Records"],
   customers: ["Customers", "Customers"],
   payments: ["Customers", "Payments & Finance"],
   support: ["Customers", "Support"],
-  barcodes: ["Monitoring", "Barcode Registry"],
+  barcodes: ["Monitoring", "Product Barcodes"],
   reports: ["Analytics", "All Reports"],
   notifications: ["Monitoring", "Alerts"],
   account: ["Account", "Account Settings"],

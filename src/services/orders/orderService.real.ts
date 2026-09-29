@@ -195,12 +195,23 @@ const ACTION_ROUTE: Record<OrderActionId, string> = {
 
 export const realOrderService: OrderService = {
   async list(date?: string): Promise<Order[]> {
-    const dateParam = date ? `?date=${date}` : "";
-    const res = await api.get<{ data?: RawOrder[]; list?: RawOrder[]; orders?: RawOrder[] } | RawOrder[]>(
-      `/api/v1/admin/orders${dateParam}`,
-    );
-    const raw = Array.isArray(res) ? res : (res.data ?? res.list ?? res.orders ?? []);
-    return raw.map(normalizeOrder);
+    const collected: RawOrder[] = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const params = new URLSearchParams();
+      if (date) params.set("date", date);
+      params.set("limit", "200");
+      params.set("page", String(page));
+      const res = await api.get<{ data?: RawOrder[]; list?: RawOrder[]; orders?: RawOrder[]; pagination?: { totalPages?: number } } | RawOrder[]>(
+        `/api/v1/admin/orders?${params.toString()}`,
+      );
+      const raw = Array.isArray(res) ? res : (res.data ?? res.list ?? res.orders ?? []);
+      collected.push(...raw);
+      totalPages = Array.isArray(res) ? 1 : (res.pagination?.totalPages ?? 1);
+      page += 1;
+    } while (page <= totalPages && page <= 10);
+    return collected.map(normalizeOrder);
   },
 
   async get(id: string): Promise<Order | undefined> {
@@ -239,10 +250,30 @@ export const realOrderService: OrderService = {
   },
 
   async applyAction(id: string, action: OrderActionId, values: Record<string, string>): Promise<Order> {
+    const isObjectId = (value?: string) => Boolean(value && /^[a-f\d]{24}$/i.test(value));
     if (action === "Cancel order") {
-      await api.put<unknown>(`/api/v1/admin/orders/${id}/update-status`, { status: "cancelled", note: values.reason ?? values.note ?? "Cancelled by admin" });
+      await api.put<unknown>(`/api/v1/admin/orders/${id}/update-status`, { status: "cancelled", note: values.note || values.reason || "Cancelled by admin" });
+    } else if (action === "Add internal note") {
+      await api.post(`/api/v1/admin/orders/${id}/notes`, { note: values.note, visibility: values.visibility });
+    } else if (action === "Reassign rider") {
+      if (!isObjectId(values.rider)) throw new Error("Select a rider from the live directory.");
+      await api.post(`/api/v1/rider/orders/${id}/assign`, { riderId: values.rider });
+    } else if (action === "Reassign picker") {
+      if (!isObjectId(values.picker)) throw new Error("Select a picker from the live directory.");
+      const current = await this.get(id);
+      const storeId = current?.store;
+      if (!storeId) throw new Error("This order has no store, so a picker cannot be assigned.");
+      await api.post(`/api/v1/admin/darkstores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(id)}/assign`, {
+        pickerId: values.picker,
+        note: values.note || values.reason,
+      });
+    } else if (action === "Initiate refund") {
+      throw new Error("Refund creation is not connected. Use Finance → refund queue for an existing refund.");
+    } else if (action === "Contact customer") {
+      throw new Error("Customer messaging is not connected to a provider from this action.");
+    } else {
+      throw new Error(`${action} is not connected to a backend operation.`);
     }
-    // Other actions (reassign, contact, note) are informational — no dedicated endpoint yet
     const res = await api.get<{ data?: RawOrder } | RawOrder>(`/api/v1/admin/orders/${id}`);
     const raw = (res as { data?: RawOrder }).data ?? (res as RawOrder);
     return normalizeOrder(raw);

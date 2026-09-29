@@ -21,6 +21,7 @@ function mapPerson(p: any, kind: WorkerKind): WorkforcePerson {
   if (isPreMapped) {
     return {
       id: String(p.id || p._id),
+      uniqueId: typeof p.uniqueId === "string" ? p.uniqueId : undefined,
       kind: (p.kind as WorkerKind) || kind,
       name: p.name || "Unknown",
       locationLabel: p.locationLabel || (kind === "picker" ? "Dark store" : "Zone"),
@@ -60,6 +61,7 @@ function mapPerson(p: any, kind: WorkerKind): WorkforcePerson {
 
   return {
     id: String(p._id || p.id),
+    uniqueId: typeof p.uniqueId === "string" ? p.uniqueId : undefined,
     kind,
     name: p.name || "Unknown",
     locationLabel: kind === "picker" ? "Dark store" : "Zone",

@@ -1,21 +1,69 @@
 import { api } from "@/lib/apiClient";
+import type { Badge } from "@/types/common";
 import type { SystemUser } from "@/types/system";
 import type { UsersService, AdminUserInput, OtpSentResult, OtpVerifiedResult } from "./usersService";
 
+function isDirectoryShape(raw: Record<string, unknown>): boolean {
+  return raw.accountStatus === "active" || raw.accountStatus === "invited" || raw.accountStatus === "deactivated";
+}
+
+/** Directory records use a string status. The users board expects accountStatus plus a badge. */
+function mapUser(raw: Record<string, unknown>): SystemUser {
+  if (isDirectoryShape(raw) && raw.status && typeof raw.status === "object") {
+    return raw as unknown as SystemUser;
+  }
+  const directoryStatus = typeof raw.status === "string" ? raw.status : "active";
+  const accountStatus: SystemUser["accountStatus"] =
+    directoryStatus === "inactive" || directoryStatus === "suspended" ? "deactivated" : "active";
+  const status: Badge =
+    accountStatus === "deactivated"
+      ? { label: directoryStatus === "suspended" ? "Suspended" : "Deactivated", tone: "grey" }
+      : { label: "Active", tone: "green" };
+  const role =
+    (typeof raw.roleName === "string" && raw.roleName) ||
+    (typeof raw.role === "string" && raw.role) ||
+    "—";
+  const uniqueId = typeof raw.uniqueId === "string" && raw.uniqueId ? raw.uniqueId : undefined;
+  return {
+    id: String(raw.id || raw._id || ""),
+    uniqueId,
+    name: String(raw.name || "—"),
+    role,
+    scope: String(raw.accessLevel || raw.department || "—"),
+    email: String(raw.email || "—"),
+    moduleCount: "—",
+    sensitiveRights: "—",
+    lastLogin: raw.lastLogin
+      ? new Date(String(raw.lastLogin)).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+      : "Never",
+    twoFactor: raw.twoFactorEnabled ? "On" : "Off",
+    status,
+    accountStatus,
+    flagged: accountStatus === "active" && !raw.twoFactorEnabled,
+  };
+}
+
+function unwrapUsers(res: unknown): SystemUser[] {
+  const rows = Array.isArray(res)
+    ? res
+    : ((res as { data?: unknown[]; list?: unknown[] }).data ?? (res as { list?: unknown[] }).list ?? []);
+  return rows.map((row) => mapUser((row ?? {}) as Record<string, unknown>));
+}
+
 export const realUsersService: UsersService = {
   async list(): Promise<SystemUser[]> {
-    const res = await api.get<{ data?: SystemUser[]; list?: SystemUser[] } | SystemUser[]>("/api/v1/admin/users");
-    if (Array.isArray(res)) return res;
-    const r = res as { data?: SystemUser[]; list?: SystemUser[] };
-    return r.data ?? r.list ?? [];
+    const res = await api.get<unknown>("/api/v1/admin/users");
+    return unwrapUsers(res);
   },
 
   async setActive(id: string, active: boolean): Promise<SystemUser> {
-    return api.put<SystemUser>(`/api/v1/admin/users/${id}`, { status: active ? "active" : "inactive" });
+    const res = await api.put<unknown>(`/api/v1/admin/users/${id}`, { status: active ? "active" : "inactive" });
+    return mapUser((res ?? {}) as Record<string, unknown>);
   },
 
   async create(input: AdminUserInput): Promise<SystemUser> {
-    return api.post<SystemUser>("/api/v1/admin/users", input);
+    const res = await api.post<unknown>("/api/v1/admin/users", input);
+    return mapUser((res ?? {}) as Record<string, unknown>);
   },
 
   async sendOtp(email: string): Promise<OtpSentResult> {

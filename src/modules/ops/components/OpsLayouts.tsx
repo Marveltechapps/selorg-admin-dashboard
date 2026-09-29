@@ -589,7 +589,7 @@ export function RoutePlanLayout({ screen, tab, rows, onOpen, onAction, onRouteAc
 
 export function FunnelLayout({ screen, tab, rows, onOpen, kpis }: LayoutProps) {
   // Prefer live KPIs; never paint screens.generated vanity bars (810/486/…) when live data is zero/empty.
-  const source = (kpis && kpis.length ? kpis : null) ?? screen.kpis.map((k) => ({ ...k, value: "0" }));
+  const source = kpis && kpis.length ? kpis : [];
   const steps = source
     .map((k) => ({ label: k.label, n: parseInt(String(k.value).replace(/[^\d]/g, ""), 10) || 0 }))
     .filter((k) => !/%|rate|to order/i.test(k.label))

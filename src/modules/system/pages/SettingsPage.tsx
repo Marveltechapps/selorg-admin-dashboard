@@ -3,7 +3,6 @@ import { useSettings, useUpdateSettingValue } from "@/modules/system/hooks/useSe
 import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { SectionsBoard, ConfigRow } from "@/components/workspace/SectionsBoard";
-import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input, FieldLabel } from "@/components/ui/Input";
@@ -67,8 +66,6 @@ export function SettingsPage() {
   return (
     <div className={styles.wrap}>
       <PurposeBanner moduleId="settings" />
-
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="settings" /> : null}
 
       <SectionsBoard
         sections={TABS}

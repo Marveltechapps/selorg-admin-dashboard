@@ -1,6 +1,6 @@
 import { api } from "@/lib/apiClient";
 import type { MediaAsset } from "@/types/mediaAsset";
-import type { MediaService } from "./mediaService";
+import type { MediaEditInput, MediaReplaceInput, MediaService } from "./mediaService";
 
 export const realMediaService: MediaService = {
   async list(): Promise<MediaAsset[]> {
@@ -10,7 +10,22 @@ export const realMediaService: MediaService = {
   },
 
   async archive(id: string): Promise<MediaAsset> {
-    await api.delete(`/api/v1/customer/admin/cms/media/${id}`);
-    return { id, status: "archived" } as MediaAsset;
+    await realMediaService.remove(id);
+    return { id, status: { label: "Archived", tone: "grey" }, filename: "", format: "", dimensions: "", usedIn: "", uploadedBy: "", size: "", updated: "", categories: [] };
+  },
+
+  async update(id: string, input: MediaEditInput): Promise<MediaAsset> {
+    await api.put(`/api/v1/customer/admin/cms/media/${encodeURIComponent(id)}`, input);
+    return { id } as MediaAsset;
+  },
+
+  async replace(id: string, input: MediaReplaceInput): Promise<MediaAsset> {
+    await api.put(`/api/v1/customer/admin/cms/media/${encodeURIComponent(id)}`, input);
+    return { id } as MediaAsset;
+  },
+
+  async remove(id: string, currentUrl?: string): Promise<void> {
+    const query = currentUrl ? `?url=${encodeURIComponent(currentUrl)}` : "";
+    await api.delete(`/api/v1/customer/admin/cms/media/${encodeURIComponent(id)}${query}`);
   },
 };

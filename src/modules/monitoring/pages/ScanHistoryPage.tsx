@@ -39,7 +39,13 @@ export function ScanHistoryPage() {
         </Card>
       ) : null}
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="scan-history" /> : null}
+      <KpiStrip
+        moduleId="scan-history"
+        kpis={[
+          { value: String(allScans.length), label: "Scans" },
+          { value: String(filtered.length), label: "In this view" },
+        ]}
+      />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (

@@ -60,12 +60,19 @@
 }
 
 .swatch {
-  height: 90px;
+  height: 120px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
   background: linear-gradient(135deg, #8a5cd6, #3b7fc4);
+  overflow: hidden;
+}
+
+.swatch img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .swatch[data-format="SVG"] {
   background: linear-gradient(135deg, #c2701c, #a3730f);
@@ -116,24 +123,33 @@
   font-weight: 600;
 }
 
-.archiveBtn {
-  width: 100%;
+.actions {
+  display: flex;
+  gap: 6px;
   margin-top: 10px;
+}
+
+.actionBtn {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 6px 8px;
-  border: 1px dashed var(--bd);
+  gap: 4px;
+  padding: 6px 4px;
+  border: 1px solid var(--bd);
   border-radius: 8px;
   background: transparent;
-  color: var(--mu);
+  color: inherit;
   font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
   font-family: inherit;
 }
-.archiveBtn:hover {
+.actionBtn:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.actionBtn[data-danger="true"]:hover {
   border-color: var(--red-tx);
   color: var(--red-tx);
 }

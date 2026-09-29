@@ -20,17 +20,6 @@ const FLOW = ["Role defined", "Modules selected", "Permissions set", "Reviewed",
 
 const ROLE_LIST_COLUMNS = ["Role", "Scope", "Users", "Modules", "Sensitive rights", "2FA", "Updated", "Status"];
 
-const FALLBACK_ROWS: WorkspaceRow[] = [
-  ["Super Admin", "Global", "2", "26", "All rights", "Required", "01 Aug", { label: "System", tone: "blue" }],
-  ["Operations Admin", "Global", "4", "14", "Approve, Assign", "Required", "12 Aug", { label: "Active", tone: "green" }],
-  ["Warehouse Manager", "WH-01", "3", "8", "Approve", "Required", "12 Aug", { label: "Active", tone: "green" }],
-  ["Dark Store Manager", "Assigned store", "18", "9", "Assign", "Required", "18 Aug", { label: "Active", tone: "green" }],
-  ["Rider Manager", "All hubs", "2", "5", "Assign", "Optional", "20 Aug", { label: "Review", tone: "amber" }],
-  ["Customer Support", "Global", "8", "6", "Refund (≤ ₹500)", "Required", "22 Aug", { label: "Active", tone: "green" }],
-  ["Finance Admin", "Global", "3", "6", "Refund, Export", "Required", "22 Aug", { label: "Active", tone: "green" }],
-  ["Catalog Manager", "Global", "1", "4", "Approve", "Optional", "24 Aug", { label: "Review", tone: "amber" }],
-];
-
 export function RolesPage() {
   const [role, setRole] = useState<Role>(ROLES[0]);
   const [view, setView] = useState<ViewMode>("workspace");
@@ -44,9 +33,7 @@ export function RolesPage() {
   const granted = grantedCount(role);
   const canEdit = can("roles", "edit");
 
-  // Use real API data if available, otherwise show fallback seed rows
-  const listRows: WorkspaceRow[] =
-    apiRoles && apiRoles.length > 0 ? apiRoles.map(roleToRow) : FALLBACK_ROWS;
+  const listRows: WorkspaceRow[] = (apiRoles ?? []).map(roleToRow);
 
   return (
     <div className={styles.wrap}>
@@ -55,12 +42,11 @@ export function RolesPage() {
       <KpiStrip
         moduleId="roles"
         kpis={[
-          { value: kpis ? String(kpis.total) : "8", label: "Roles" },
-          { value: "26", label: "Modules" },
-          { value: kpis ? String(kpis.withRefundRights) : "3", label: "With refund rights" },
-          { value: kpis ? String(kpis.withApproveRights) : "5", label: "With approve rights" },
-          { value: kpis ? String(kpis.changesLast30d) : "17", label: "Permission changes 30d" },
-          { value: kpis ? String(kpis.underReview) : "2", label: "Roles under review", color: "var(--amber-tx)" },
+          { value: kpis ? String(kpis.total) : "—", label: "Roles" },
+          { value: kpis ? String(kpis.withRefundRights) : "—", label: "With refund rights" },
+          { value: kpis ? String(kpis.withApproveRights) : "—", label: "With approve rights" },
+          { value: kpis ? String(kpis.changesLast30d) : "—", label: "Permission changes 30d" },
+          { value: kpis ? String(kpis.underReview) : "—", label: "Roles under review", color: "var(--amber-tx)" },
         ]}
       />
 

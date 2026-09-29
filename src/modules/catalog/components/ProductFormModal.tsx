@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Printer, Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +8,9 @@ import { Select } from "@/components/ui/Select";
 import { ImageUploadGrid } from "@/components/ui/ImageUploadGrid";
 import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
 import { warehouseInventoryService } from "@/services/warehouseInventory/warehouseInventoryService";
+import { BarcodeLabel } from "@/components/barcode/BarcodeLabel";
+import { printBarcodeLabels } from "@/lib/printBarcodes";
+import { useUiStore } from "@/store/uiStore";
 import type { AdminProductInput, WarehouseStockRow } from "@/types/catalog";
 import type { FullProduct } from "@/services/catalog/catalogService";
 import styles from "./ProductFormModal.module.css";
@@ -56,6 +59,8 @@ const EMPTY: AdminProductInput = {
   orderLimitType: "", minQtyPerOrder: undefined, maxQtyPerOrder: undefined,
   maxWeightPerOrder: "", cartLimitPerOrder: "", maxOrderValue: "",
   maxCartQty: undefined, maxCartWeight: "", allowMixedPack: "", restrictionType: "",
+  // Pick location
+  aisle: "", rack: "", shelf: "", bin: "",
   // Status & Stock
   status: "draft", stock: 0, warehouseStock: [],
 };
@@ -84,6 +89,9 @@ function computeTaxSplit(taxPercent: number | undefined, mrp: number) {
 export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, editProduct }: Props) {
   const isEdit = Boolean(editProduct);
   const [form, setForm] = useState<AdminProductInput>(EMPTY);
+  const pushToast = useUiStore((s) => s.pushToast);
+  const barcodeValue = (form.primaryUpcEan ?? "").trim();
+  const barcodeLocked = isEdit && barcodeValue.length > 0;
 
   const { data: warehouseData } = useQuery({
     queryKey: ["warehouses-for-select"],
@@ -129,7 +137,7 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
         lengthCm: editProduct.lengthCm,
         widthCm: editProduct.widthCm,
         cube: editProduct.cube,
-        primaryUpcEan: editProduct.primaryUpcEan ?? "",
+        primaryUpcEan: editProduct.primaryUpcEan || editProduct.upcEan || editProduct.barcode || "",
         countryOfOrigin: editProduct.countryOfOrigin ?? "",
         hierarchyCode: editProduct.hierarchyCode ?? "",
         mrp: editProduct.mrp ?? 0,
@@ -173,6 +181,10 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
         maxCartWeight: editProduct.maxCartWeight ?? "",
         allowMixedPack: editProduct.allowMixedPack ?? "",
         restrictionType: editProduct.restrictionType ?? "",
+        aisle: editProduct.aisle || editProduct.pickLocation?.aisle || "",
+        rack: editProduct.rack || editProduct.pickLocation?.rack || "",
+        shelf: editProduct.shelf || editProduct.pickLocation?.shelf || "",
+        bin: editProduct.bin || editProduct.pickLocation?.bin || "",
         status: (editProduct.status as AdminProductInput["status"]) ?? "draft",
         stock: editProduct.stockQuantity ?? 0,
         warehouseStock: warehouseStock.length > 0 ? warehouseStock : [],
@@ -330,9 +342,35 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
             </div>
             <div>
               <FieldLabel>Primary UPC / EAN</FieldLabel>
-              <Input value={form.primaryUpcEan ?? ""} onChange={(e) => set("primaryUpcEan", e.target.value)} placeholder="Barcode" />
+              <Input
+                value={form.primaryUpcEan ?? ""}
+                onChange={(e) => set("primaryUpcEan", e.target.value)}
+                placeholder={isEdit ? "No barcode stored" : "Leave blank to generate a unique barcode"}
+                readOnly={barcodeLocked}
+              />
             </div>
           </div>
+          {barcodeValue ? (
+            <div className={styles.barcodePreview}>
+              <BarcodeLabel value={barcodeValue} />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  const opened = printBarcodeLabels([{
+                    name: form.name || barcodeValue,
+                    sku: form.sku || barcodeValue,
+                    barcode: barcodeValue,
+                    unit: form.size || form.uom,
+                  }]);
+                  if (!opened) pushToast("Allow pop-ups to print this barcode", "error");
+                }}
+              >
+                <Printer size={13} /> Print barcode
+              </Button>
+            </div>
+          ) : null}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr", gap: 12 }}>
             <div>
               <FieldLabel>Weight (kg)</FieldLabel>
@@ -640,7 +678,30 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
           </div>
         </div>
 
-        {/* ── SECTION 10: Warehouse Stock ────────────────────────────── */}
+        {/* ── SECTION 10: Pick location ──────────────────────────────── */}
+        <div className={styles.section}>
+          <div className={styles.sectionTitle}>Pick location</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 12 }}>
+            <div>
+              <FieldLabel>Aisle</FieldLabel>
+              <Input value={form.aisle ?? ""} onChange={(e) => set("aisle", e.target.value)} placeholder="A1" />
+            </div>
+            <div>
+              <FieldLabel>Rack</FieldLabel>
+              <Input value={form.rack ?? ""} onChange={(e) => set("rack", e.target.value)} placeholder="R12" />
+            </div>
+            <div>
+              <FieldLabel>Shelf</FieldLabel>
+              <Input value={form.shelf ?? ""} onChange={(e) => set("shelf", e.target.value)} placeholder="S3" />
+            </div>
+            <div>
+              <FieldLabel>Bin</FieldLabel>
+              <Input value={form.bin ?? ""} onChange={(e) => set("bin", e.target.value)} placeholder="B07" />
+            </div>
+          </div>
+        </div>
+
+        {/* ── SECTION 11: Warehouse Stock ────────────────────────────── */}
         <div className={styles.warehouseSection}>
           <div className={styles.warehouseSectionTitle}>Warehouse Stock</div>
 

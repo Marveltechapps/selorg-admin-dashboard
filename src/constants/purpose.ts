@@ -13,6 +13,11 @@ export const PURPOSE: Partial<Record<ModuleId, [string, string, string]>> = {
     "find the order a customer is asking about and see exactly which stage it is stuck at",
     "Acting here reassigns work, refunds or cancels — the customer app updates immediately.",
   ],
+  barcodes: [
+    "Catalog and store ops",
+    "print a scannable barcode for every product, from the product page or as a label sheet",
+    "Labels are scanned in the warehouse and dark store to identify the SKU.",
+  ],
   exceptions: [
     "Ops lead on shift",
     "triage what is broken right now, worst first, and give each one an owner",

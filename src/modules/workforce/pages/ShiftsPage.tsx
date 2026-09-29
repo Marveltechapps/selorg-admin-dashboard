@@ -9,7 +9,8 @@ import {
   useDeleteShift,
 } from "@/modules/workforce/hooks/useShifts";
 
-const EMPTY_TEMPLATE = { name: "", appliesTo: "Picker" as "Picker" | "Rider", hours: "", days: "Mon–Sun", breakTime: "30 min", headcountTarget: "", scope: "All dark stores" };
+const EMPTY_TEMPLATE = { name: "", appliesTo: "Picker" as const, hours: "", days: "Mon–Sun", breakTime: "30 min", headcountTarget: "", scope: "All dark stores" };
+const TABS = ["All templates", "Active", "Draft & retired"];
 import { WORKFORCE_CONFIGS } from "@/services/workspace/data/workforce";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -28,12 +29,9 @@ import styles from "./ShiftsPage.module.css";
 
 const CONFIG = WORKFORCE_CONFIGS.shifts;
 
-/** Tab membership is computed over the canonical template list — "All templates" is the source
- * config's superset, and "Picker shifts"/"Rider shifts"/"Draft & retired" are pure filters over
- * it (see shiftsSeed.ts). */
 function matchesTab(template: ShiftTemplate, tab: string): boolean {
-  if (tab === "Picker shifts") return template.appliesTo === "Picker";
-  if (tab === "Rider shifts") return template.appliesTo === "Rider";
+  if (template.appliesTo !== "Picker") return false;
+  if (tab === "Active") return template.status.label === "Active";
   if (tab === "Draft & retired") return template.status.label === "Draft" || template.status.label === "Retired";
   return true;
 }
@@ -47,7 +45,7 @@ export function ShiftsPage() {
   const remove = useDeleteShift();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
-  const [tab, setTab] = useState(CONFIG?.tabs[0] ?? "All templates");
+  const [tab, setTab] = useState(TABS[0]);
   const todayStr = new Date().toISOString().slice(0, 10);
   const [slotDate, setSlotDate] = useState(todayStr);
   const dateRef = useRef<HTMLInputElement>(null);
@@ -130,7 +128,14 @@ export function ShiftsPage() {
 
   return (
     <div className={styles.wrap}>
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="shifts" /> : null}
+      <KpiStrip
+        moduleId="shifts"
+        kpis={[
+          { value: String(templates.length), label: "Templates" },
+          { value: String(templates.filter((t) => t.status.label === "Active").length), label: "Active" },
+          { value: String(filtered.length), label: "In this view" },
+        ]}
+      />
 
       {CONFIG && CONFIG.flow.length > 0 ? (
         <Card className={styles.flowCard}>
@@ -138,11 +143,16 @@ export function ShiftsPage() {
         </Card>
       ) : null}
 
-      {/* Daily shift slots — what riders actually book */}
+      <Card className={styles.flowCard}>
+        <p className={styles.note}>
+          Shift templates are for pickers. Riders do not have a shift — they can work for as long as the store is open.
+        </p>
+      </Card>
+
       <Card style={{ padding: "16px 18px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
           <CalendarDays size={15} style={{ color: "var(--brand)" }} />
-          <span style={{ fontWeight: 800, fontSize: 13 }}>Publish Daily Slots for Riders</span>
+          <span style={{ fontWeight: 800, fontSize: 13 }}>Publish daily slots for pickers</span>
           <input
             ref={dateRef}
             type="date"
@@ -155,7 +165,7 @@ export function ShiftsPage() {
       </Card>
 
       <div className={styles.tabs}>
-        {(CONFIG?.tabs ?? []).map((t) => (
+        {TABS.map((t) => (
           <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
             {t}
           </button>
@@ -255,17 +265,6 @@ export function ShiftsPage() {
           <div>
             <FieldLabel>Template name</FieldLabel>
             <Input value={newTemplate.name} onChange={(e) => setNewTemplate((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Morning Early" />
-          </div>
-          <div>
-            <FieldLabel>Applies to</FieldLabel>
-            <select
-              style={{ display: "block", width: "100%", padding: "8px 10px", border: "1px solid var(--bd)", borderRadius: 8, background: "var(--card)", color: "inherit", fontFamily: "inherit", fontSize: 13, fontWeight: 600 }}
-              value={newTemplate.appliesTo}
-              onChange={(e) => setNewTemplate((d) => ({ ...d, appliesTo: e.target.value as "Picker" | "Rider" }))}
-            >
-              <option value="Picker">Picker</option>
-              <option value="Rider">Rider</option>
-            </select>
           </div>
           <div>
             <FieldLabel>Hours</FieldLabel>

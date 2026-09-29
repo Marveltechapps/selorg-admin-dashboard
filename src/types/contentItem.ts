@@ -14,4 +14,7 @@ export interface ContentItem {
   schedule: string;
   updated: string;
   stage: ContentStage;
+  body?: string;
+  scheduleStart?: string | null;
+  scheduleEnd?: string | null;
 }

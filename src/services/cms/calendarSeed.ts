@@ -22,6 +22,10 @@ function buildSeed(): ScheduledContent[] {
       owner: owner as string,
       status: status as Badge,
       hasConflict: conflictTitles.has(title),
+      body: "",
+      stage: "Scheduled",
+      scheduleStart: null,
+      scheduleEnd: null,
     };
   });
 }

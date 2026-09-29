@@ -11,6 +11,12 @@ export interface CatalogProduct {
   storesLive: string;
   status: Badge;
   imageUrl?: string;
+  /** Barcode stored on the product. Empty until one is saved. */
+  barcode?: string;
+  aisle?: string;
+  rack?: string;
+  shelf?: string;
+  bin?: string;
 }
 
 export interface WarehouseStockRow {
@@ -99,6 +105,12 @@ export interface AdminProductInput {
   maxCartWeight?: string;
   allowMixedPack?: string;
   restrictionType?: string;
+
+  // ── Pick location ────────────────────────────────────────────────────
+  aisle?: string;
+  rack?: string;
+  shelf?: string;
+  bin?: string;
 
   // ── Status & Warehouse Stock ─────────────────────────────────────────
   status?: "active" | "inactive" | "draft";

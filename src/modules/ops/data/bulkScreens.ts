@@ -8,7 +8,7 @@ import type { OpsScreenDef } from "@/modules/ops/types";
  * and forms reuse the design's vocabulary (Match vehicle, Dispatch load, Notify customer, …).
  */
 const dispatch = BULK_ORDERS_CONFIGS["bulk-dispatch"]!;
-const track = BULK_ORDERS_CONFIGS["bulk-track"]!;
+// const track = BULK_ORDERS_CONFIGS["bulk-track"]!;
 
 export const BULK_SCREENS: Record<string, OpsScreenDef> = {
   "bulk-dispatch": {
@@ -42,43 +42,43 @@ export const BULK_SCREENS: Record<string, OpsScreenDef> = {
     cap: "cu",
     links: [
       { label: "Vehicle", col: 1, route: "vehicles" },
-      { label: "Consignment", text: "Tracking", route: "bulk-track" },
+      // { label: "Consignment", text: "Tracking", route: "bulk-track" },
       { label: "Bulk orders", text: "B2B orders", route: "bulk-orders" },
     ],
   },
-  "bulk-track": {
-    id: "bulk-track",
-    group: "Delivery",
-    title: "Consignment Tracking",
-    hint: track.hint,
-    flow: [
-      { label: "Scheduled", actor: "Dispatch" },
-      { label: "Loading", actor: "Warehouse" },
-      { label: "In transit", actor: "Driver" },
-      { label: "Out for delivery", actor: "Driver" },
-      { label: "Delivered", actor: "Driver" },
-      { label: "Confirmed by client", actor: "Client" },
-    ],
-    flowAt: 2,
-    kpis: track.kpis,
-    tabs: track.tabs,
-    columns: track.columns,
-    rows: track.rows,
-    layout: "dispatch",
-    detail: "trace",
-    purpose: [
-      "Dispatch and account managers",
-      "know where every B2B consignment is and warn the client before it runs late",
-      "A delayed consignment is flagged to the client; delivery confirmation closes it.",
-    ],
-    actions: ["Track live", "Call operator", "Notify customer", "Mark delivered", "Close trip"],
-    bulk: [{ label: "Notify customer" }, { label: "Export view" }],
-    entity: "Consignment",
-    cap: "u",
-    links: [
-      { label: "Vehicle", col: 4, route: "vehicles" },
-      { label: "Load plan", text: "Load planning", route: "bulk-dispatch" },
-      { label: "Bulk orders", text: "B2B orders", route: "bulk-orders" },
-    ],
-  },
+  // "bulk-track": {
+  //   id: "bulk-track",
+  //   group: "Delivery",
+  //   title: "Consignment Tracking",
+  //   hint: track.hint,
+  //   flow: [
+  //     { label: "Scheduled", actor: "Dispatch" },
+  //     { label: "Loading", actor: "Warehouse" },
+  //     { label: "In transit", actor: "Driver" },
+  //     { label: "Out for delivery", actor: "Driver" },
+  //     { label: "Delivered", actor: "Driver" },
+  //     { label: "Confirmed by client", actor: "Client" },
+  //   ],
+  //   flowAt: 2,
+  //   kpis: track.kpis,
+  //   tabs: track.tabs,
+  //   columns: track.columns,
+  //   rows: track.rows,
+  //   layout: "dispatch",
+  //   detail: "trace",
+  //   purpose: [
+  //     "Dispatch and account managers",
+  //     "know where every B2B consignment is and warn the client before it runs late",
+  //     "A delayed consignment is flagged to the client; delivery confirmation closes it.",
+  //   ],
+  //   actions: ["Track live", "Call operator", "Notify customer", "Mark delivered", "Close trip"],
+  //   bulk: [{ label: "Notify customer" }, { label: "Export view" }],
+  //   entity: "Consignment",
+  //   cap: "u",
+  //   links: [
+  //     { label: "Vehicle", col: 4, route: "vehicles" },
+  //     { label: "Load plan", text: "Load planning", route: "bulk-dispatch" },
+  //     { label: "Bulk orders", text: "B2B orders", route: "bulk-orders" },
+  //   ],
+  // },
 };

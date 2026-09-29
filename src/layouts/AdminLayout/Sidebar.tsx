@@ -20,6 +20,7 @@ export function Sidebar() {
   // location class the user has no access to — a Warehouse Manager is listed on the Dark Stores
   // group but must not see it.
   const visibleGroups = NAV_GROUPS.filter((g) => {
+    if (role === "Stall Manager") return g.label === "My Stall";
     if (!(g.roles === null || (role && g.roles.includes(role)))) return false;
     if (!g.locationType || role === "Super Admin") return true;
     if (!scope) return false;
@@ -33,7 +34,7 @@ export function Sidebar() {
       ) : null}
       <aside className={styles.aside} data-expanded={expanded} data-mobile-open={mobileNavOpen}>
       <div className={styles.brandRow}>
-        <div className={styles.mark}>S</div>
+        <img src="/selorg-admin-logo.png" alt="Selorg Admin" className={styles.mark} />
         {expanded ? (
           <div className={styles.brandText}>
             <div className={styles.brandName}>Selorg</div>

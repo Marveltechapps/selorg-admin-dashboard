@@ -26,13 +26,6 @@ const FLOW = ["Invited", "Accepted", "Role assigned", "Scope set", "Active", "Re
 );
 const FLOW_AT = 4;
 
-const RECENT_ACTIVITY = [
-  { title: "Approved transfer TR-2293", meta: "Today 19:14 · Transfers" },
-  { title: "Adjusted stock for SEL-2214 (-12)", meta: "Today 18:02 · Inventory" },
-  { title: "Signed in from MacBook Pro · Chrome", meta: "Yesterday · Auth" },
-  { title: "Permission scope changed to all stores", meta: "24 Aug · Roles" },
-];
-
 function matchesTab(user: SystemUser, tab: string): boolean {
   if (tab === "Admin users") return user.accountStatus === "active";
   if (tab === "Invites") return user.accountStatus === "invited";
@@ -69,7 +62,7 @@ export function UsersDirectoryPage() {
   const canEdit = can("users", "edit");
   const selected = filtered.find((u) => u.id === selectedId) ?? filtered[0];
   const userRows: WorkspaceRow[] = filtered.map((u) => [
-    `${u.name} · ${u.role}`,
+    `${u.uniqueId ? `${u.uniqueId} · ` : ""}${u.name} · ${u.role}`,
     u.scope,
     u.email,
     u.moduleCount,
@@ -94,7 +87,16 @@ export function UsersDirectoryPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="users" flow={FLOW} activeIndex={FLOW_AT} />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="users" /> : null}
+      <KpiStrip
+        moduleId="users"
+        kpis={[
+          { value: String(users.length), label: "Admin users" },
+          { value: String(users.filter((u) => u.accountStatus === "active").length), label: "Active" },
+          { value: String(users.filter((u) => u.accountStatus === "invited").length), label: "Invited" },
+          { value: String(users.filter((u) => u.accountStatus === "deactivated").length), label: "Deactivated" },
+          { value: String(users.filter((u) => u.flagged).length), label: "Flagged", color: "var(--amber-tx)" },
+        ]}
+      />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (
@@ -146,6 +148,7 @@ export function UsersDirectoryPage() {
                 <span className={styles.avatar}>{initials(user.name)}</span>
                 <div className={styles.listBody}>
                   <div className={styles.listName}>{user.name}</div>
+                  <div className={styles.publicId}>{user.uniqueId || "—"}</div>
                   <div className={styles.listRole}>{user.role}</div>
                 </div>
               </button>
@@ -159,6 +162,7 @@ export function UsersDirectoryPage() {
                   <span className={styles.avatarLg}>{initials(selected.name)}</span>
                   <div className={styles.detailHeaderBody}>
                     <div className={styles.detailName}>{selected.name}</div>
+                    <div className={styles.publicId}>{selected.uniqueId || "—"}</div>
                     <div className={styles.detailRole}>{selected.role}</div>
                   </div>
                   <Badge label={selected.status.label} tone={selected.status.tone} />
@@ -197,21 +201,21 @@ export function UsersDirectoryPage() {
 
                 {canEdit ? (
                   <div className={styles.actionsRow}>
-                    <Button size="sm" onClick={() => pushToast(`Edit role — ${selected.name}`, "info")}>
+                    <Button size="sm" onClick={() => pushToast("Role changes are not connected for this user", "error")}>
                       Edit role
                     </Button>
-                    <Button size="sm" onClick={() => pushToast(`Change scope — ${selected.name}`, "info")}>
+                    <Button size="sm" onClick={() => pushToast("Scope changes are not connected for this user", "error")}>
                       Change scope
                     </Button>
                     {selected.accountStatus === "invited" ? (
-                      <Button size="sm" onClick={() => pushToast(`Invite resent to ${selected.name}`, "success")}>
+                      <Button size="sm" onClick={() => pushToast("Invite resend is not connected for this user", "error")}>
                         Resend invite
                       </Button>
                     ) : null}
-                    <Button size="sm" onClick={() => pushToast(`Password reset sent to ${selected.name}`, "success")}>
+                    <Button size="sm" onClick={() => pushToast("Password reset is not connected for this user", "error")}>
                       Reset password
                     </Button>
-                    <Button size="sm" onClick={() => pushToast(`2FA enforced for ${selected.name}`, "success")}>
+                    <Button size="sm" onClick={() => pushToast("2FA enforcement is not connected for this user", "error")}>
                       Force 2FA
                     </Button>
                     {selected.accountStatus !== "invited" ? (
@@ -224,7 +228,7 @@ export function UsersDirectoryPage() {
                         {selected.accountStatus === "deactivated" ? "Reactivate user" : "Deactivate user"}
                       </Button>
                     ) : null}
-                    <Button size="sm" onClick={() => pushToast(`Access list exported for ${selected.name}`, "success")}>
+                    <Button size="sm" onClick={() => pushToast("Access export is not connected for this user", "error")}>
                       Export access list
                     </Button>
                   </div>
@@ -234,15 +238,7 @@ export function UsersDirectoryPage() {
               <Card className={styles.activityCard}>
                 <div className={styles.activityTitle}>Recent activity</div>
                 <div className={styles.activityList}>
-                  {RECENT_ACTIVITY.map((entry) => (
-                    <div key={entry.title} className={styles.activityRow}>
-                      <span className={styles.activityDot} />
-                      <div>
-                        <div className={styles.activityEvent}>{entry.title}</div>
-                        <div className={styles.activityMeta}>{entry.meta}</div>
-                      </div>
-                    </div>
-                  ))}
+                  <div className={styles.activityMeta}>No activity has been recorded for this user.</div>
                 </div>
               </Card>
             </div>

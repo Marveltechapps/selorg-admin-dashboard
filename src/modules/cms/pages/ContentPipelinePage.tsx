@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { useContentItems, useSetContentStage } from "@/modules/cms/hooks/useContent";
+import { useContentItems, useCreateContent, useSetContentStage } from "@/modules/cms/hooks/useContent";
 import { CONTENT_STAGES, CONTENT_SURFACES } from "@/types/contentItem";
 import type { ContentItem, ContentStage, ContentSurface } from "@/types/contentItem";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
+import { Input, FieldLabel } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
@@ -48,13 +51,7 @@ const STAGE_TONE: Record<ContentStage, Tone> = {
   Archived: "grey",
 };
 
-/** The pipeline board itself only ever shows 5 lanes — Approved has no lane of its own here
- * (dc.html:8606's LANES array), so an item mid-approval renders in the Draft lane until it's
- * scheduled. The 7-step PurposeBanner flow above still shows Approved as its own milestone. */
-const LANES: ContentStage[] = ["Draft", "In review", "Scheduled", "Published", "Archived"];
-function laneFor(stage: ContentStage): ContentStage {
-  return stage === "Approved" ? "Draft" : stage;
-}
+const LANES: ContentStage[] = [...CONTENT_STAGES];
 
 function initialsFor(title: string): string {
   return title
@@ -71,7 +68,10 @@ export function ContentPipelinePage() {
   const [surface, setSurface] = useState<ContentSurface>(CONTENT_SURFACES[0]);
   const [type, setType] = useState<string>("All types");
   const [view, setView] = useState<ViewMode>("workspace");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [draft, setDraft] = useState({ title: "", type: "Banner", placement: "Home" });
   const setStage = useSetContentStage();
+  const createItem = useCreateContent();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
@@ -83,7 +83,7 @@ export function ContentPipelinePage() {
   );
   const columns = useMemo(() => {
     const map = new Map<ContentStage, ContentItem[]>(LANES.map((s) => [s, []]));
-    for (const item of filtered) map.get(laneFor(item.stage))?.push(item);
+    for (const item of filtered) map.get(item.stage)?.push(item);
     return map;
   }, [filtered]);
   const surfaceCounts = useMemo(() => {
@@ -106,7 +106,29 @@ export function ContentPipelinePage() {
     if (!next) return;
     setStage.mutate(
       { id: item.id, stage: next },
-      { onSuccess: () => pushToast(`${item.title} → ${next}`, "success") }
+      {
+        onSuccess: () => pushToast(`${item.title} → ${next}`, "success"),
+        onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't move that item", "error"),
+      }
+    );
+  }
+
+  function submitDraft() {
+    const title = draft.title.trim();
+    if (!title) {
+      pushToast("Title is required", "error");
+      return;
+    }
+    createItem.mutate(
+      { title, type: draft.type.trim() || "Page", surface, placement: draft.placement.trim() || "Home" },
+      {
+        onSuccess: () => {
+          pushToast(`${title} added to ${surface}`, "success");
+          setDraft({ title: "", type: "Banner", placement: "Home" });
+          setCreateOpen(false);
+        },
+        onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't create that item", "error"),
+      }
     );
   }
 
@@ -126,7 +148,6 @@ export function ContentPipelinePage() {
           { value: String(live), label: "Live now" },
           { value: String(inReview), label: "In review", color: inReview ? "var(--amber-tx)" : undefined },
           { value: String(scheduled), label: "Scheduled" },
-          { value: "2", label: "Expiring today", color: "var(--red-tx)" },
           { value: String(CONTENT_SURFACES.length), label: "Surfaces" },
         ]}
       />
@@ -168,11 +189,7 @@ export function ContentPipelinePage() {
           </div>
 
           {canEdit ? (
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={() => pushToast(`New content item draft created for ${surface}`, "success")}
-            >
+            <button type="button" className={styles.createBtn} onClick={() => setCreateOpen(true)}>
               + New content item
             </button>
           ) : null}
@@ -266,6 +283,26 @@ export function ContentPipelinePage() {
           )}
         </div>
       </div>
+
+      <Dialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title={`New item · ${surface}`}
+        description="Starts in Draft. Move it through review, approval, schedule, and publish."
+        footer={
+          <>
+            <Button size="sm" variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button size="sm" variant="primary" isLoading={createItem.isPending} onClick={submitDraft}>Create draft</Button>
+          </>
+        }
+      >
+        <FieldLabel>Title</FieldLabel>
+        <Input value={draft.title} onChange={(event) => setDraft((d) => ({ ...d, title: event.target.value }))} />
+        <FieldLabel>Type</FieldLabel>
+        <Input value={draft.type} onChange={(event) => setDraft((d) => ({ ...d, type: event.target.value }))} />
+        <FieldLabel>Placement</FieldLabel>
+        <Input value={draft.placement} onChange={(event) => setDraft((d) => ({ ...d, placement: event.target.value }))} />
+      </Dialog>
     </div>
   );
 }

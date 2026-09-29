@@ -7,6 +7,8 @@ import type { Badge } from "@/types/common";
  */
 export interface SystemUser {
   id: string;
+  /** Public code, e.g. USR-K7M2PQ. */
+  uniqueId?: string;
   name: string;
   role: string;
   scope: string;

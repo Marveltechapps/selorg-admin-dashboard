@@ -21,6 +21,13 @@ type RawProduct = {
   cardImageUrl?: string;
   images?: string[];
   stockQuantity?: number;
+  barcode?: string;
+  upcEan?: string;
+  aisle?: string;
+  rack?: string;
+  shelf?: string;
+  bin?: string;
+  pickLocation?: { aisle?: string; rack?: string; shelf?: string; bin?: string };
 };
 
 function normalizeProduct(raw: RawProduct): CatalogProduct {
@@ -47,6 +54,11 @@ function normalizeProduct(raw: RawProduct): CatalogProduct {
     storesLive: raw.stockQuantity != null ? String(raw.stockQuantity) : "—",
     status: { label, tone },
     imageUrl: img,
+    barcode: (raw.barcode || raw.upcEan || "").trim(),
+    aisle: raw.aisle || raw.pickLocation?.aisle || "",
+    rack: raw.rack || raw.pickLocation?.rack || "",
+    shelf: raw.shelf || raw.pickLocation?.shelf || "",
+    bin: raw.bin || raw.pickLocation?.bin || "",
   };
 }
 

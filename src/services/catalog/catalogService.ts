@@ -69,6 +69,8 @@ export interface FullProduct {
   modelStock?: number;
   imageUrl?: string;
   images?: string[];
+  barcode?: string;
+  upcEan?: string;
   searchKeywords?: string;
   orderLimitType?: string;
   minQtyPerOrder?: number;
@@ -82,6 +84,11 @@ export interface FullProduct {
   restrictionType?: string;
   status?: string;
   stockQuantity?: number;
+  aisle?: string;
+  rack?: string;
+  shelf?: string;
+  bin?: string;
+  pickLocation?: { aisle?: string; rack?: string; shelf?: string; bin?: string };
   gstRate?: number;
   categoryId?: string;
   subcategoryId?: string;

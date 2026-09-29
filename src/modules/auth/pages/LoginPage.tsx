@@ -11,13 +11,6 @@ import { Input, FieldLabel } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import styles from "./LoginPage.module.css";
 
-const LOGIN_STATS = [
-  { value: "18", label: "Dark stores live" },
-  { value: "54", label: "Riders on the road" },
-  { value: "142", label: "Orders in flight" },
-  { value: "99.6%", label: "Scan accuracy" },
-];
-
 export function LoginPage() {
   const navigate = useNavigate();
   const completeOtp = useSessionStore((s) => s.completeOtp);
@@ -36,8 +29,9 @@ export function LoginPage() {
     setAuthError(null);
     try {
       const result = await authService.login(values);
-      completeOtp(result.user as AdminUser);
-      navigate("/dashboard", { replace: true });
+      const user = result.user as AdminUser;
+      completeOtp(user);
+      navigate(user.role === "Stall Manager" ? "/stall-home" : "/dashboard", { replace: true });
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in.");
     }
@@ -47,7 +41,7 @@ export function LoginPage() {
     <div className={styles.wrap}>
       <div className={styles.brand}>
         <div className={styles.brandTop}>
-          <div className={styles.mark}>S</div>
+          <img src="/selorg-admin-logo.png" alt="Selorg Admin" className={styles.mark} />
           <div>
             <div className={styles.brandName}>Selorg</div>
             <div className={styles.brandSub}>Dark store operations</div>
@@ -61,14 +55,6 @@ export function LoginPage() {
             Central warehouse receiving through to the customer&rsquo;s doorstep — every order,
             transfer, scan and settlement in one place.
           </div>
-        </div>
-        <div className={styles.stats}>
-          {LOGIN_STATS.map((s) => (
-            <div key={s.label}>
-              <div className={styles.statValue}>{s.value}</div>
-              <div className={styles.statLabel}>{s.label}</div>
-            </div>
-          ))}
         </div>
       </div>
 

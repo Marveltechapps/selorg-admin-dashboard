@@ -14,7 +14,7 @@ interface LoginApiResponse {
 }
 
 interface MeApiResponse {
-  user: { id: string; email: string; name?: string; role: string };
+  user: { id: string; email: string; name?: string; role: string; uniqueId?: string };
   permissions: string[];
   scope: AdminScope;
   locations: ScopedLocation[];
@@ -52,6 +52,8 @@ const ROLE_MAP: Record<string, Role> = {
   finance_admin: "Finance Admin",
   merch: "Catalog Manager",
   catalog_manager: "Catalog Manager",
+  stall_manager: "Stall Manager",
+  container_stall_manager: "Stall Manager",
 };
 
 export function mapRole(role: string): Role {
@@ -85,6 +87,7 @@ function toAdminUser(me: MeApiResponse): AdminUser {
     locations: me.locations,
     twoFactorEnabled: false,
     status: "active",
+    uniqueId: me.user.uniqueId || undefined,
   };
 }
 

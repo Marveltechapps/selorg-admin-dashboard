@@ -47,11 +47,9 @@ function usePayments() {
   return useQuery({
     queryKey: ["finance-payments"],
     queryFn: async () => {
-      try {
-        const res = await api.get<{ items?: Payment[] } | Payment[]>("/api/v1/admin/finance/customer-payments?limit=50");
-        return (Array.isArray(res) ? res : (res as { items?: Payment[] }).items ?? [])
-          .map((p: Payment & { _id?: string }) => ({ ...p, id: p.id || String(p._id) }));
-      } catch { return [] as Payment[]; }
+      const res = await api.get<{ items?: Payment[] } | Payment[]>("/api/v1/admin/finance/customer-payments?limit=50");
+      return (Array.isArray(res) ? res : (res as { items?: Payment[] }).items ?? [])
+        .map((p: Payment & { _id?: string }) => ({ ...p, id: p.id || String(p._id) }));
     },
   });
 }
@@ -60,8 +58,7 @@ function useSummary() {
   return useQuery({
     queryKey: ["finance-summary"],
     queryFn: async () => {
-      try { return await api.get<Summary>("/api/v1/admin/finance/dashboard/summary"); }
-      catch { return null; }
+      return api.get<Summary>("/api/v1/admin/finance/dashboard/summary");
     },
   });
 }

@@ -16,7 +16,7 @@ export const OPS_ROUTE_IDS: ModuleId[] = [
   "bd-exceptions",
   "vehicles",
   "bulk-dispatch",
-  "bulk-track",
+  // "bulk-track",
   "stall-overview",
   "stall-areas",
   "stalls",

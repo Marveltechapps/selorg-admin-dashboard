@@ -35,7 +35,13 @@ export function ScannerPage() {
         </Card>
       ) : null}
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="scanner" /> : null}
+      <KpiStrip
+        moduleId="scanner"
+        kpis={[
+          { value: String(devices.length), label: "Devices" },
+          { value: String(feedAll.length), label: "Scan events" },
+        ]}
+      />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (

@@ -8,6 +8,13 @@
   padding: 16px 18px 10px;
 }
 
+.note {
+  margin: 0;
+  color: var(--mu);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .tabs {
   display: flex;
   align-items: center;

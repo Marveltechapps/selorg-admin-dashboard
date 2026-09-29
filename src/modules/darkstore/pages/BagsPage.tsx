@@ -49,14 +49,6 @@ function progressColor(pct: number): string {
   return "var(--red-tx)";
 }
 
-/** Derives the next open staging rack for a bag's store from its own store code, e.g.
- * "DS-01 Indiranagar" → "DS01-R01" — a reasonable stand-in since the design doesn't specify which
- * rack a "Mark racked" scan lands on. */
-function suggestedRack(store: string): string {
-  const code = /DS-(\d+)/.exec(store)?.[1] ?? "01";
-  return `DS${code}-R01`;
-}
-
 function BagCard({
   bag,
   canMarkRacked,
@@ -96,7 +88,14 @@ function BagCard({
 
       {canMarkRacked && onMarkRacked ? (
         <div className={styles.cardActions}>
-          <Button size="sm" isLoading={isPending} onClick={() => onMarkRacked(bag.id, suggestedRack(bag.store))}>
+          <Button
+            size="sm"
+            isLoading={isPending}
+            onClick={() => {
+              const rack = window.prompt("Rack location");
+              if (rack?.trim()) onMarkRacked(bag.id, rack.trim());
+            }}
+          >
             Mark racked
           </Button>
         </div>

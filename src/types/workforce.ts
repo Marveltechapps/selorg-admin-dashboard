@@ -6,6 +6,8 @@ export type { WorkerKind };
 /** A single approved rider or picker on the directory board (rider-dir / picker-dir). */
 export interface WorkforcePerson {
   id: string;
+  /** Public code, PKR- for pickers and RDR- for riders. */
+  uniqueId?: string;
   kind: WorkerKind;
   name: string;
   locationLabel: string;

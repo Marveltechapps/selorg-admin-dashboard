@@ -408,7 +408,7 @@ export function RosterPage() {
   if (isError || !result) return <ErrorState message="Couldn't load the roster." onRetry={() => refetch()} />;
 
   const canAssign = can("roster", "assign");
-  const liveKpis: KpiStat[] = kpis ? buildKpiStats(kpis) : (CONFIG?.kpis ?? []);
+  const liveKpis: KpiStat[] = kpis ? buildKpiStats(kpis) : [];
 
   function handleFillGap(entry: RosterEntry) {
     setFillingId(entry.id);

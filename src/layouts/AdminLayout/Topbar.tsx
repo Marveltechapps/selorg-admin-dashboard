@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, Menu } from "lucide-react";
 import { MODULE_BREADCRUMBS, NAV_GROUPS, type ModuleId } from "@/constants/nav";
 import { useSessionStore } from "@/store/sessionStore";
 import { useUiStore } from "@/store/uiStore";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Icon } from "@/components/ui/Icon";
 import { ICONS } from "@/constants/icons";
 import styles from "./Topbar.module.css";
@@ -20,6 +22,7 @@ export function Topbar() {
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
   const toggleMobileNav = useUiStore((s) => s.toggleMobileNav);
+  const [signOutOpen, setSignOutOpen] = useState(false);
 
   const moduleId = location.pathname.slice(1).split("/")[0] as ModuleId;
   const breadcrumb = MODULE_BREADCRUMBS[moduleId];
@@ -101,14 +104,25 @@ export function Topbar() {
               label: "Sign out",
               sub: "End this session",
               destructive: true,
-              onSelect: () => {
-                logout();
-                navigate("/login");
-              },
+              onSelect: () => setSignOutOpen(true),
             },
           ]}
         />
       </div>
+
+      <ConfirmDialog
+        open={signOutOpen}
+        onOpenChange={setSignOutOpen}
+        title="Sign out?"
+        description="You will need to sign in again to use the admin dashboard."
+        confirmLabel="Sign out"
+        tone="danger"
+        onConfirm={() => {
+          setSignOutOpen(false);
+          logout();
+          navigate("/login");
+        }}
+      />
     </header>
   );
 }

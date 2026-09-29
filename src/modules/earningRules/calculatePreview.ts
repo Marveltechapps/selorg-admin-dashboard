@@ -9,15 +9,28 @@ export interface RulePreview {
 }
 
 const PER_UNIT_RE = /^₹([\d.]+) per (\w+)$/;
+const MULTIPLIER_RE = /^([\d.]+)\s*x$/i;
+const STANDARD_MONTH_HOURS = 26 * 9;
 
-/** Parses the rule's own configured amount string — no separate formula engine, since the
- * design's rule data only ever expresses two shapes: a flat amount or a "₹X per unit" rate. */
-export function parseRuleAmount(rule: EarningRule): RulePreview {
-  const match = PER_UNIT_RE.exec(rule.amount);
-  if (match) {
-    const rate = Number(match[1]);
-    const unit = match[2];
+/** Parses the rule's own configured amount string. Shapes: a flat amount, "₹X per unit",
+ * or an overtime multiplier such as "1.5x" priced from the fixed monthly salary. */
+export function parseRuleAmount(rule: EarningRule, monthlySalary = 13_000): RulePreview {
+  const perHour = PER_UNIT_RE.exec(rule.amount);
+  if (perHour) {
+    const rate = Number(perHour[1]);
+    const unit = perHour[2];
     return { isPerUnit: true, unit, rate, compute: (units) => Math.round(units * rate * 100) / 100 };
+  }
+  const multiplier = MULTIPLIER_RE.exec(rule.amount.trim());
+  if (multiplier) {
+    const factor = Number(multiplier[1]);
+    const hourly = monthlySalary / STANDARD_MONTH_HOURS;
+    return {
+      isPerUnit: true,
+      unit: "OT hours",
+      rate: Math.round(hourly * factor * 100) / 100,
+      compute: (units) => Math.round(units * hourly * factor),
+    };
   }
   const flat = Number(rule.amount.replace(/[₹,]/g, ""));
   return {

@@ -10,6 +10,7 @@ export interface MediaAsset {
   size: string;
   updated: string;
   status: Badge;
+  imageUrl?: string;
   /** Which "cms-media" tabs (besides "All assets") this file appears under in the approved design. */
   categories: string[];
 }

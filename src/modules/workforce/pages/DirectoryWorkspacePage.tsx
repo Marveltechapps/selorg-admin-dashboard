@@ -154,6 +154,7 @@ function PickerDetailModal({
             <div className={styles.modalAvatar}>{initials(detail.name)}</div>
             <div className={styles.modalHeaderInfo}>
               <div className={styles.modalName}>{detail.name}</div>
+              <div className={styles.publicId}>{detail.uniqueId || "—"}</div>
               <Badge label={detail.status.label} tone={detail.status.tone} />
             </div>
           </div>
@@ -355,6 +356,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
               <div className={styles.cardHeader}>
                 <div className={styles.cardHeaderBody}>
                   <div className={styles.name}>{person.name}</div>
+                  <div className={styles.publicId}>{person.uniqueId || "—"}</div>
                   <div className={styles.locationLine}>
                     {person.locationLabel} · {person.location}
                   </div>

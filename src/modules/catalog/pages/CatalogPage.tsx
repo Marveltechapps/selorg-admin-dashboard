@@ -1,13 +1,16 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Plus, Upload, Search, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { Eye, EyeOff, Plus, Upload, Search, ChevronLeft, ChevronRight, Pencil, Printer } from "lucide-react";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { useCatalogProductsPaged, useSetProductPublished, useCreateProduct, useBulkUpload, useGetProduct, useUpdateProduct } from "@/modules/catalog/hooks/useCatalog";
 import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
 import { warehouseInventoryService } from "@/services/warehouseInventory/warehouseInventoryService";
 import { ProductFormModal } from "@/modules/catalog/components/ProductFormModal";
+import { ProductDetailDialog } from "@/modules/catalog/components/ProductDetailDialog";
+import { BarcodeLabel } from "@/components/barcode/BarcodeLabel";
+import { barcodeService } from "@/services/catalog/barcodeService";
+import { printBarcodeLabels } from "@/lib/printBarcodes";
 import { BulkUploadModal } from "@/modules/catalog/components/BulkUploadModal";
-import { CATALOG_CONFIGS } from "@/services/workspace/data/catalog";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -16,58 +19,14 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import type { WorkspaceCell } from "@/types/common";
-import type { AdminProductInput } from "@/types/catalog";
+import type { AdminProductInput, CatalogProduct } from "@/types/catalog";
 import type { BulkUploadResult } from "@/services/catalog/catalogService";
 import styles from "./CatalogPage.module.css";
 
 const PAGE_SIZE = 36;
-
-const CONFIG = CATALOG_CONFIGS.catalog;
-const TABS = CONFIG?.tabs ?? [];
-
-function renderCell(cell: WorkspaceCell) {
-  if (typeof cell === "string") return cell;
-  return <Badge label={cell.label} tone={cell.tone} />;
-}
-
-/** Barcodes / Categories / Pricing / Availability don't call for anything more specific in the
- * design than the shared list layout, so they stay a simple table using the same transcribed
- * columns/rows the generic Workspace template used — only "Products" gets the bespoke card grid. */
-function SimpleTab({ tab }: { tab: string }) {
-  const columns = CONFIG?.columns ?? [];
-  const rows = CONFIG?.rows[tab] ?? [];
-  if (rows.length === 0) return <EmptyState title={`No data in "${tab}"`} />;
-  return (
-    <Card className={styles.tableCard}>
-      <div className={styles.tableScroll}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c}>{c}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={i}>
-                {row.map((cell, j) => (
-                  <td key={j} className={j === 0 ? styles.mono : undefined}>
-                    {renderCell(cell)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
-}
+let catalogRefreshedAfterBarcodeEnsure = false;
 
 export function CatalogPage() {
-  const [tab, setTab] = useState(TABS[0] ?? "Products");
   const [pendingSku, setPendingSku] = useState<string | undefined>(undefined);
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editProductId, setEditProductId] = useState<string | null>(null);
@@ -77,6 +36,8 @@ export function CatalogPage() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [filterWarehouseId, setFilterWarehouseId] = useState("");
+  const [detailProduct, setDetailProduct] = useState<CatalogProduct | null>(null);
+  const [printing, setPrinting] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -107,6 +68,20 @@ export function CatalogPage() {
   const updateProduct = useUpdateProduct();
   const bulkUpload = useBulkUpload();
   const queryClient = useQueryClient();
+  const ensureBarcodes = useQuery({
+    queryKey: ["product-barcodes-ensure-upca"],
+    queryFn: () => barcodeService.ensure(),
+    staleTime: Infinity,
+  });
+
+  useEffect(() => {
+    if (catalogRefreshedAfterBarcodeEnsure) return;
+    if ((ensureBarcodes.data?.updated ?? 0) > 0) {
+      catalogRefreshedAfterBarcodeEnsure = true;
+      void queryClient.invalidateQueries({ queryKey: ["catalog-products"] });
+    }
+  }, [ensureBarcodes.data, queryClient]);
+
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const canEdit = can("catalog", "edit");
@@ -164,6 +139,22 @@ export function CatalogPage() {
     });
   }
 
+  async function printMatchingBarcodes() {
+    setPrinting(true);
+    try {
+      await barcodeService.ensure();
+      const items = await barcodeService.list({ q: debouncedQ, warehouseId: filterWarehouseId || undefined });
+      const opened = printBarcodeLabels(
+        items.map((item) => ({ name: item.name, sku: item.sku, barcode: item.barcode, unit: item.unit })),
+      );
+      if (!opened) pushToast(items.length === 0 ? "No products to print" : "Allow pop-ups to print barcode labels", "error");
+    } catch (e) {
+      pushToast((e as Error).message, "error");
+    } finally {
+      setPrinting(false);
+    }
+  }
+
   function togglePublish(sku: string, currentlyDraft: boolean) {
     setPendingSku(sku);
     setPublished.mutate(
@@ -180,15 +171,21 @@ export function CatalogPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="catalog" />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="catalog" /> : null}
+      <KpiStrip
+        moduleId="catalog"
+        kpis={[
+          { value: paged ? paged.total.toLocaleString() : "—", label: "Products" },
+          { value: String(products.filter((p) => p.status.label === "Active").length), label: "Active on this page" },
+          { value: String(products.filter((p) => p.status.label === "Draft").length), label: "Draft on this page" },
+          { value: String(products.filter((p) => p.status.label === "Inactive").length), label: "Inactive on this page" },
+        ]}
+      />
 
       <div className={styles.tabs}>
-        {TABS.map((t) => (
-          <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
-            {t}
-          </button>
-        ))}
         <div className={styles.tabsSpacer} />
+        <Button size="sm" variant="secondary" isLoading={printing} onClick={() => void printMatchingBarcodes()}>
+          <Printer size={13} /> Print barcodes
+        </Button>
         {canEdit ? (
           <>
             <Button size="sm" variant="secondary" onClick={() => { setUploadResult(undefined); setUploadModalOpen(true); }}>
@@ -201,8 +198,7 @@ export function CatalogPage() {
         ) : null}
       </div>
 
-      {tab === "Products" ? (
-        <>
+      <>
           <div className={styles.searchRow}>
             <div className={styles.searchWrap}>
               <Search size={14} className={styles.searchIcon} />
@@ -258,6 +254,11 @@ export function CatalogPage() {
                   <div className={styles.cardMeta}>
                     {p.category} · {p.unit}
                   </div>
+                  {p.barcode ? (
+                    <div className={styles.barcode}>
+                      <BarcodeLabel value={p.barcode} />
+                    </div>
+                  ) : null}
 
                   <div className={styles.priceRow}>
                     <div className={styles.priceCell}>
@@ -276,8 +277,11 @@ export function CatalogPage() {
                     </div>
                   </div>
 
+                  <div className={styles.actionRow}>
+                    <Button size="sm" variant="secondary" onClick={() => setDetailProduct(p)}>
+                      Details
+                    </Button>
                   {canEdit ? (
-                    <div className={styles.actionRow}>
                       <div style={{ display: "flex", gap: 6 }}>
                         <Button
                           size="sm"
@@ -297,8 +301,8 @@ export function CatalogPage() {
                           <Pencil size={13} />
                         </Button>
                       </div>
-                    </div>
                   ) : null}
+                  </div>
                 </Card>
               );
             })}
@@ -329,10 +333,17 @@ export function CatalogPage() {
           )}
           </>
         )}
-        </>
-      ) : (
-        <SimpleTab tab={tab} />
-      )}
+      </>
+
+      <ProductDetailDialog
+        product={detailProduct}
+        onOpenChange={(open) => { if (!open) setDetailProduct(null); }}
+        onEdit={canEdit && detailProduct ? () => {
+          setEditProductId(detailProduct._id);
+          setDetailProduct(null);
+          setProductModalOpen(true);
+        } : undefined}
+      />
 
       <ProductFormModal
         open={productModalOpen}

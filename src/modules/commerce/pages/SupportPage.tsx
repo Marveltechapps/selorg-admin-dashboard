@@ -4,7 +4,6 @@ import {
   useCxTickets,
   useReplyToCxTicket,
   useSetCxTicketStatus,
-  useAssignCxAgent,
 } from "@/modules/commerce/hooks/useCxTickets";
 import {
   useFaqs,
@@ -21,7 +20,6 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { Select } from "@/components/ui/Select";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
@@ -34,15 +32,8 @@ const CONFIG = COMMERCE_CONFIGS.support;
 const BASE_TABS = CONFIG?.tabs ?? ["Open tickets", "Escalations", "Resolved"];
 const TABS = [...BASE_TABS.filter((t) => t !== "FAQs"), "FAQs"];
 const RESOLVED_LABELS = new Set(["Resolved", "Refunded", "Replaced", "Closed"]);
-const AGENTS = ["Latha S.", "Arjun P.", "Divya M.", "Nisha R."];
-
 interface FaqForm { question: string; answer: string; category: string; order: string; isActive: boolean; }
-const EMPTY_FAQ: FaqForm = { question: "", answer: "", category: FAQ_CATEGORIES[0], order: "0", isActive: true };
-
-const RECENT_ACTIVITY = [
-  { title: "Approved transfer TR-2293", meta: "Today 19:14 · Transfers" },
-  { title: "Adjusted stock for SEL-2214 (-12)", meta: "Today 18:02 · Inventory" },
-];
+const EMPTY_FAQ: FaqForm = { question: "", answer: "", category: FAQ_CATEGORIES[0] ?? "Orders", order: "0", isActive: true };
 
 function isResolved(ticket: CxTicket) {
   return RESOLVED_LABELS.has(ticket.status.label);
@@ -62,11 +53,9 @@ export function SupportPage() {
   const [reply, setReply] = useState("");
   const replyMutation = useReplyToCxTicket();
   const setStatus = useSetCxTicketStatus();
-  const assignAgent = useAssignCxAgent();
   const pushToast = useUiStore((s) => s.pushToast);
   const { can } = usePermission();
   const canReply = can("support", "edit");
-  const canAssign = can("support", "assign") || canReply;
 
   const [faqFormOpen, setFaqFormOpen] = useState(false);
   const [faqEditTarget, setFaqEditTarget] = useState<FaqItem | null>(null);
@@ -119,7 +108,16 @@ export function SupportPage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="support" />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="support" /> : null}
+      <KpiStrip
+        moduleId="support"
+        kpis={[
+          { value: String(tickets.length), label: "Tickets" },
+          { value: String(tickets.filter((t) => !isResolved(t)).length), label: "Open" },
+          { value: String(tickets.filter((t) => t.status.label === "Escalated" || t.status.label === "L2").length), label: "Escalated" },
+          { value: String(tickets.filter((t) => isResolved(t)).length), label: "Resolved" },
+          { value: String((faqs ?? []).length), label: "FAQs" },
+        ]}
+      />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (
@@ -132,7 +130,7 @@ export function SupportPage() {
           <Button
             variant="primary"
             size="sm"
-            onClick={() => pushToast("New ticket created", "success")}
+            onClick={() => pushToast("Ticket create is not connected on this screen", "error")}
           >
             + New ticket
           </Button>
@@ -243,22 +241,7 @@ export function SupportPage() {
           </Dialog>
         </div>
       ) : tab === "CX analytics" ? (
-        <div className={styles.statGrid}>
-          {(CONFIG?.rows["CX analytics"] ?? []).map((row, i) => {
-            const [label, , , value, delta, , , status] = row;
-            const badge = typeof status === "string" ? undefined : status;
-            return (
-              <Card key={i} className={styles.statCard}>
-                <div className={styles.statLabel}>{String(label)}</div>
-                <div className={styles.statValue}>{String(value)}</div>
-                <div className={styles.statFooter}>
-                  <span className={styles.statDelta}>{String(delta)}</span>
-                  {badge ? <Badge label={badge.label} tone={badge.tone} /> : null}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+        <EmptyState title="No support analytics yet" />
       ) : filtered.length === 0 ? (
         <EmptyState title={`No tickets in "${tab}"`} />
       ) : (
@@ -304,20 +287,7 @@ export function SupportPage() {
                 </div>
                 <div className={styles.field}>
                   <span className={styles.fieldLabel}>Agent</span>
-                  {canAssign ? (
-                    <Select
-                      value={selected.agent}
-                      onValueChange={(v) =>
-                        assignAgent.mutate(
-                          { id: selected.id, agent: v },
-                          { onSuccess: () => pushToast(`Assigned to ${v}`, "success") }
-                        )
-                      }
-                      options={AGENTS.map((a) => ({ value: a, label: a }))}
-                    />
-                  ) : (
-                    <span className={styles.fieldValue}>{selected.agent}</span>
-                  )}
+                  <span className={styles.fieldValue}>{selected.agent}</span>
                 </div>
                 <div className={styles.field}>
                   <span className={styles.fieldLabel}>Age</span>
@@ -362,7 +332,7 @@ export function SupportPage() {
                     Escalate
                   </Button>
                   {can("support", "refund") ? (
-                    <Button size="sm" onClick={() => pushToast(`Refund issued for ${selected.id}`, "success")}>
+                    <Button size="sm" onClick={() => pushToast("Refunds are not issued from this ticket screen", "error")}>
                       Issue refund
                     </Button>
                   ) : null}
@@ -381,15 +351,7 @@ export function SupportPage() {
             <Card className={styles.activityCard}>
               <div className={styles.activityTitle}>Recent activity</div>
               <div className={styles.activityList}>
-                {RECENT_ACTIVITY.map((entry) => (
-                  <div key={entry.title} className={styles.activityRow}>
-                    <span className={styles.activityDot} />
-                    <div>
-                      <div className={styles.activityEvent}>{entry.title}</div>
-                      <div className={styles.activityMeta}>{entry.meta}</div>
-                    </div>
-                  </div>
-                ))}
+                <div className={styles.activityMeta}>No activity has been recorded for this ticket.</div>
               </div>
             </Card>
           ) : null}

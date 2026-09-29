@@ -145,7 +145,6 @@ export function CategoryTreePage() {
           { value: totalProducts.toLocaleString(), label: "Products mapped" },
           { value: String(emptyBranches), label: "Empty branches", color: emptyBranches ? "var(--amber-tx)" : undefined },
           { value: String(disabled), label: "Disabled" },
-          { value: "4", label: "Reordered today" },
         ]}
       />
 

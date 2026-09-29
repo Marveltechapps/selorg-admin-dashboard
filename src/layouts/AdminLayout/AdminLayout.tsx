@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { Outlet, ScrollRestoration } from "react-router-dom";
+import { Navigate, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import { useSessionStore } from "@/store/sessionStore";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { ToastContainer } from "@/components/ui/ToastContainer";
@@ -8,6 +9,14 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import styles from "./AdminLayout.module.css";
 
 export function AdminLayout() {
+  const role = useSessionStore((s) => s.role);
+  const { pathname } = useLocation();
+  const stallHome =
+    role === "Stall Manager" &&
+    pathname !== "/stall-home" &&
+    pathname !== "/stall-my-records" &&
+    pathname !== "/account";
+
   return (
     <TooltipProvider>
       <ScrollRestoration getKey={(location) => location.pathname} />
@@ -17,7 +26,7 @@ export function AdminLayout() {
           <Topbar />
           <div className={styles.content}>
             <Suspense fallback={<CardSkeleton />}>
-              <Outlet />
+              {stallHome ? <Navigate to="/stall-home" replace /> : <Outlet />}
             </Suspense>
           </div>
         </div>

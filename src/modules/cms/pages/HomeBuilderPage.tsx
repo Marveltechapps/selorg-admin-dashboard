@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { useHomeSections, useSetSectionEnabled } from "@/modules/cms/hooks/useHomeSections";
+import {
+  useCreateHomeSection,
+  useHomeSections,
+  useMoveSection,
+  useRemoveHomeSection,
+  useRemoveHomeSlide,
+  useSetSectionEnabled,
+  useUpdateHomeSection,
+} from "@/modules/cms/hooks/useHomeSections";
+import { HomeBuilderComposer } from "@/modules/cms/pages/HomeBuilderComposer";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
@@ -9,7 +18,7 @@ import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import type { HomeSection } from "@/types/homeSection";
+import type { HomeBuilderInput, HomeSection } from "@/types/homeSection";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./HomeBuilderPage.module.css";
 
@@ -24,6 +33,7 @@ const FLOW_AT = 3;
 const PALETTE = [
   "Hero banner",
   "Strip banner",
+  "Scroll banner",
   "Category carousel",
   "Product carousel",
   "Collection",
@@ -35,21 +45,21 @@ const PALETTE = [
 ];
 
 const DETAIL_ACTIONS = [
-  "Bind content",
-  "Reorder section",
+  "Upload banner",
+  "Move up",
+  "Move down",
   "Enable section",
   "Disable section",
   "Preview on device",
-  "Approve content",
   "Publish now",
+  "Remove section",
 ];
 
-const WEB_CATEGORIES = ["Vegetables", "Fruits", "Dairy", "Staples", "Snacks"];
 const APP_TABS = ["Home", "Search", "Cart", "Account"];
 
 function previewKind(component: string): "hero" | "carousel" | "strip" | "block" {
   if (/hero/i.test(component)) return "hero";
-  if (/carousel|collection/i.test(component)) return "carousel";
+  if (/scroll|carousel|collection/i.test(component)) return "carousel";
   if (/strip|announcement|promotional/i.test(component)) return "strip";
   return "block";
 }
@@ -81,13 +91,15 @@ function PreviewSection({
       onClick={() => onSelect(section)}
     >
       {kind === "strip" ? (
-        <div className={styles.previewStrip}>
+        <div className={styles.previewStrip} data-image={Boolean(section.imageUrl)}>
+          {section.imageUrl ? <img src={section.imageUrl} alt="" className={styles.previewImage} /> : null}
           <div className={styles.previewStripName}>{section.section}</div>
-          <div className={styles.previewStripBound}>{section.boundContent}</div>
+          <div className={styles.previewStripBound}>{section.text || section.boundContent}</div>
         </div>
       ) : null}
       {kind === "hero" ? (
-        <div className={styles.previewHero} data-variant={variant}>
+        <div className={styles.previewHero} data-variant={variant} data-image={Boolean(section.imageUrl)}>
+          {section.imageUrl ? <img src={section.imageUrl} alt="" className={styles.previewImage} /> : null}
           <div className={styles.previewHeroName}>{section.section}</div>
           <div className={styles.previewHeroBound}>{section.boundContent}</div>
         </div>
@@ -96,11 +108,17 @@ function PreviewSection({
         <div>
           <div className={styles.previewCarouselName}>{section.section}</div>
           <div className={styles.previewCarouselTiles}>
-            {Array.from({ length: tiles }, (_, tile) => (
-              <div key={tile} className={styles.previewTile}>
-                <div className={styles.previewTileBox} data-variant={variant} />
+            {(section.slides?.filter((slide) => slide.imageUrl).length
+              ? section.slides.filter((slide) => slide.imageUrl).slice(0, 6)
+              : Array.from({ length: tiles }, (_, tile) => ({ id: String(tile), imageUrl: "", title: "" }))
+            ).map((slide) => (
+              <div key={slide.id} className={styles.previewTile}>
+                {slide.imageUrl ? (
+                  <img src={slide.imageUrl} alt="" className={styles.previewTileImage} />
+                ) : (
+                  <div className={styles.previewTileBox} data-variant={variant} />
+                )}
                 <div className={styles.previewTileLine} />
-                {variant === "web" ? <div className={styles.previewTilePrice}>₹99</div> : null}
               </div>
             ))}
           </div>
@@ -108,10 +126,15 @@ function PreviewSection({
       ) : null}
       {kind === "block" ? (
         <div className={styles.previewBlock}>
+          {section.imageUrl ? <img src={section.imageUrl} alt="" className={styles.previewBlockImage} /> : null}
           <div className={styles.previewBlockName}>{section.section}</div>
-          <div className={styles.previewBlockLine1} />
-          <div className={styles.previewBlockLine2} />
-          <div className={styles.previewBlockBound}>{section.boundContent}</div>
+          {section.imageUrl ? null : (
+            <>
+              <div className={styles.previewBlockLine1} />
+              <div className={styles.previewBlockLine2} />
+            </>
+          )}
+          <div className={styles.previewBlockBound}>{section.text || section.boundContent}</div>
         </div>
       ) : null}
     </button>
@@ -123,22 +146,21 @@ export function HomeBuilderPage() {
   const [surface, setSurface] = useState<HomeSection["surface"]>(SURFACES[0] as HomeSection["surface"]);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ViewMode>("workspace");
+  const [composer, setComposer] = useState<{ component: string; section?: HomeSection } | null>(null);
   const setEnabled = useSetSectionEnabled();
+  const moveSection = useMoveSection();
+  const createSection = useCreateHomeSection();
+  const updateSection = useUpdateHomeSection();
+  const removeSection = useRemoveHomeSection();
+  const removeSlide = useRemoveHomeSlide();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
   const ordered = useMemo(
-    () => (sections ?? []).filter((s) => s.surface === surface).sort((a, b) => a.order - b.order),
-    [sections, surface]
-  );
-  const appLive = useMemo(
-    () => (sections ?? []).filter((s) => s.surface === "Customer app home" && isLiveSection(s)).sort((a, b) => a.order - b.order),
+    () => [...(sections ?? [])].sort((a, b) => a.order - b.order),
     [sections]
   );
-  const webLive = useMemo(
-    () => (sections ?? []).filter((s) => s.surface === "Web app home" && isLiveSection(s)).sort((a, b) => a.order - b.order),
-    [sections]
-  );
+  const live = useMemo(() => ordered.filter(isLiveSection), [ordered]);
 
   useEffect(() => {
     if (ordered.length > 0 && !ordered.some((s) => s.id === selectedId)) setSelectedId(ordered[0]!.id);
@@ -154,33 +176,84 @@ export function HomeBuilderPage() {
   const selected = ordered.find((s) => s.id === selectedId) ?? ordered[0];
 
   function selectSection(section: HomeSection) {
-    setSurface(section.surface);
     setSelectedId(section.id);
+  }
+
+  function fail(error: unknown) {
+    pushToast(error instanceof Error ? error.message : "Couldn't update the home page", "error");
+  }
+
+  function publish(input: HomeBuilderInput) {
+    const editing = composer?.section;
+    if (editing) {
+      updateSection.mutate(
+        { id: editing.id, input },
+        {
+          onSuccess: (saved) => {
+            setSelectedId(saved.id);
+            setComposer(null);
+            pushToast(`${saved.section} is live on the customer app and the web home`, "success");
+          },
+          onError: fail,
+        },
+      );
+      return;
+    }
+    createSection.mutate(input, {
+      onSuccess: (saved) => {
+        setSelectedId(saved.id);
+        setComposer(null);
+        pushToast(`${saved.section} is live on the customer app and the web home`, "success");
+      },
+      onError: fail,
+    });
   }
 
   function runDetailAction(label: string, section: HomeSection) {
     if (label === "Preview on device") {
-      const frame = section.surface === "Web app home" ? "web-preview" : "app-preview";
+      const frame = surface === "Web app home" ? "web-preview" : "app-preview";
       document.getElementById(frame)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      pushToast(`Showing ${section.section} on the ${section.surface === "Web app home" ? "web app" : "customer app"}`, "info");
       return;
     }
-    if (label === "Enable section" || label === "Disable section") {
-      const wantEnabled = label === "Enable section";
-      setEnabled.mutate(
-        { id: section.id, enabled: wantEnabled },
-        { onSuccess: () => pushToast(`${section.section} ${wantEnabled ? "enabled" : "disabled"}`, "success") }
+    if (label === "Upload banner") {
+      setComposer({ component: section.component, section });
+      return;
+    }
+    if (label === "Move up" || label === "Move down") {
+      moveSection.mutate(
+        { id: section.id, direction: label === "Move up" ? "up" : "down" },
+        { onSuccess: () => pushToast(`${section.section} moved`, "success"), onError: fail },
       );
       return;
     }
-    pushToast(`${label}: ${section.section}`, "info");
+    if (label === "Enable section" || label === "Disable section" || label === "Publish now") {
+      const wantEnabled = label !== "Disable section";
+      setEnabled.mutate(
+        { id: section.id, enabled: wantEnabled },
+        {
+          onSuccess: () =>
+            pushToast(
+              wantEnabled ? `${section.section} is live on both homes` : `${section.section} hidden on both homes`,
+              "success",
+            ),
+          onError: fail,
+        },
+      );
+      return;
+    }
+    if (label === "Remove section") {
+      removeSection.mutate(section.id, {
+        onSuccess: () => pushToast(`${section.section} removed from both homes`, "success"),
+        onError: fail,
+      });
+    }
   }
 
   return (
     <div className={styles.wrap}>
       <Card className={styles.hintCard}>
         <p className={styles.hint}>
-          Compose each home surface, then check the customer app and the web app side by side. Both previews update as you enable, disable, or select a section.
+          Add a hero, strip, or any other block and upload its image. Publishing updates the customer app home and the web home from the same layout.
         </p>
       </Card>
 
@@ -191,8 +264,8 @@ export function HomeBuilderPage() {
           { value: String(enabled), label: "Enabled" },
           { value: String(disabled), label: "Disabled" },
           { value: String(pending), label: "Pending approval", color: pending ? "var(--amber-tx)" : undefined },
-          { value: "3", label: "Scheduled changes" },
-          { value: "v14", label: "Live version" },
+          { value: String(live.length), label: "Live on both homes" },
+          { value: String(ordered.filter((section) => section.imageUrl).length), label: "With images" },
         ]}
       />
 
@@ -209,7 +282,10 @@ export function HomeBuilderPage() {
             data-active={s === surface}
             onClick={() => {
               setSurface(s);
-              setSelectedId(undefined);
+              document.getElementById(s === "Web app home" ? "web-preview" : "app-preview")?.scrollIntoView({
+                behavior: "smooth",
+                block: "nearest",
+              });
             }}
           >
             {s}
@@ -250,7 +326,8 @@ export function HomeBuilderPage() {
                   key={name}
                   type="button"
                   className={styles.paletteItem}
-                  onClick={() => pushToast(`${name} added — bind its content to finish`, "success")}
+                  disabled={!canEdit}
+                  onClick={() => setComposer({ component: name })}
                 >
                   <span className={styles.paletteItemPlus}>+</span>
                   {name}
@@ -293,16 +370,16 @@ export function HomeBuilderPage() {
                 <div className={styles.phoneHeader}>
                   <div>
                     <div className={styles.phoneHeaderLabel}>Deliver to</div>
-                    <div className={styles.phoneHeaderValue}>Indiranagar · 8 min</div>
+                    <div className={styles.phoneHeaderValue}>Delivery address</div>
                   </div>
-                  <div className={styles.phoneHeaderAvatar}>PN</div>
+                  <div className={styles.phoneHeaderAvatar} />
                 </div>
                 <div className={styles.appSearch}>Search vegetables, milk, snacks</div>
                 <div className={styles.phoneBody}>
-                  {appLive.length === 0 ? (
+                  {live.length === 0 ? (
                     <div className={styles.previewEmpty}>No live sections on the customer app.</div>
                   ) : (
-                    appLive.map((section) => (
+                    live.map((section) => (
                       <PreviewSection
                         key={section.id}
                         section={section}
@@ -342,8 +419,8 @@ export function HomeBuilderPage() {
               <div className={styles.webHeader}>
                 <span className={styles.webLogo}>S</span>
                 <span className={styles.webLoc}>
-                  <span>Delivery in 8 min</span>
-                  Indiranagar
+                  <span>Delivery</span>
+                  Address
                 </span>
                 <span className={styles.webSearch}>Search for products</span>
                 <span className={styles.webCart}>Cart</span>
@@ -351,18 +428,12 @@ export function HomeBuilderPage() {
               <div className={styles.webBody}>
                 <aside className={styles.webSidebar}>
                   <div className={styles.webSideTitle}>Categories</div>
-                  {WEB_CATEGORIES.map((name) => (
-                    <div key={name} className={styles.webCat}>
-                      <span className={styles.webCatDot} />
-                      {name}
-                    </div>
-                  ))}
                 </aside>
                 <div className={styles.webMain}>
-                  {webLive.length === 0 ? (
+                  {live.length === 0 ? (
                     <div className={styles.previewEmpty}>No live sections on the web app.</div>
                   ) : (
-                    webLive.map((section) => (
+                    live.map((section) => (
                       <PreviewSection
                         key={section.id}
                         section={section}
@@ -403,8 +474,8 @@ export function HomeBuilderPage() {
                 <span className={styles.fieldValue}>{selected.boundContent}</span>
               </div>
               <div className={styles.fieldRow}>
-                <span className={styles.fieldLabel}>Surface</span>
-                <span className={styles.fieldValue}>{selected.surface.replace(/ home$/, "")}</span>
+                <span className={styles.fieldLabel}>Shows on</span>
+                <span className={styles.fieldValue}>Customer app + Web</span>
               </div>
               <div className={styles.fieldRow}>
                 <span className={styles.fieldLabel}>Author</span>
@@ -423,6 +494,34 @@ export function HomeBuilderPage() {
                 <span className={styles.fieldValue}>{selected.status?.label}</span>
               </div>
             </div>
+
+            {selected.slides && selected.slides.length > 0 ? (
+              <div className={styles.slideList}>
+                {selected.slides.map((slide) => (
+                  <div key={slide.id} className={styles.slideRow}>
+                    {slide.imageUrl ? <img src={slide.imageUrl} alt="" className={styles.slideThumb} /> : null}
+                    <span className={styles.slideTitle}>{slide.title}</span>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        className={styles.slideRemove}
+                        onClick={() =>
+                          removeSlide.mutate(
+                            { sectionId: selected.id, bannerId: slide.id },
+                            {
+                              onSuccess: () => pushToast("Banner removed from both homes", "success"),
+                              onError: fail,
+                            },
+                          )
+                        }
+                      >
+                        Remove
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
 
             {canEdit ? (
               <div className={styles.detailActions}>
@@ -443,6 +542,17 @@ export function HomeBuilderPage() {
         ) : null}
       </div>
       )}
+
+      <HomeBuilderComposer
+        open={Boolean(composer)}
+        component={composer?.component || "Hero banner"}
+        section={composer?.section}
+        onOpenChange={(open) => {
+          if (!open) setComposer(null);
+        }}
+        pending={createSection.isPending || updateSection.isPending}
+        onSubmit={publish}
+      />
     </div>
   );
 }

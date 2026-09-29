@@ -129,20 +129,9 @@ export function OpsActionDialog({
 
 type FieldSpec = { kind: "text" | "select" | "number" | "textarea"; options?: string[]; hint?: string };
 
-const STORES = ["DS-01 Indiranagar", "DS-02 Koramangala", "DS-03 HSR Layout", "DS-04 Whitefield", "DS-05 Jayanagar"];
-const AREAS = ["AREA-01 Indiranagar", "AREA-02 Koramangala", "AREA-03 HSR Layout", "AREA-04 Whitefield"];
-
 /** Field type per column, following the design's fieldSpec() heuristics. */
-function fieldSpec(col: string, index: number, screen: OpsScreenDef): FieldSpec {
+function fieldSpec(col: string, index: number): FieldSpec {
   const c = col.toLowerCase();
-  const last = index === screen.columns.length - 1;
-  if (last || /status|state|eligibility/.test(c)) {
-    const seen = new Set<string>();
-    Object.values(screen.rows).forEach((rows) => rows.forEach((r) => seen.add(cellText(r[screen.columns.length - 1]))));
-    return { kind: "select", options: seen.size ? [...seen] : ["Open", "In progress", "Completed"] };
-  }
-  if (/^area$/.test(c)) return { kind: "select", options: AREAS };
-  if (/dark store|store/.test(c) && !/container/.test(c)) return { kind: "select", options: STORES };
   if (/salary|value|revenue|incentive|deduction|payable|reward/.test(c)) return { kind: "text", hint: "Amount, e.g. ₹18,000" };
   if (/orders|stops|bags|trips|allocated|distributed|remaining|employees|interactions|downloads|visitors|conversions|batches/.test(c) && index > 0)
     return { kind: "number", hint: "Whole number" };
@@ -170,7 +159,7 @@ export function OpsRecordForm({
   const [values, setValues] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const specs = screen.columns.map((c, i) => fieldSpec(c, i, screen));
+  const specs = screen.columns.map((c, i) => fieldSpec(c, i));
 
   useEffect(() => {
     if (!mode) return;
@@ -193,11 +182,7 @@ export function OpsRecordForm({
       const prev = row?.[i];
       if (i === last) {
         const tone = prev && typeof prev === "object" ? prev.tone : undefined;
-        const seedTone = Object.values(screen.rows)
-          .flat()
-          .map((r) => r[last])
-          .find((c) => typeof c === "object" && c?.label === v);
-        return { label: v || "New", tone: (seedTone && typeof seedTone === "object" ? seedTone.tone : tone) ?? "blue" };
+        return { label: v || "New", tone: tone ?? "blue" };
       }
       return v.trim() || "—";
     });

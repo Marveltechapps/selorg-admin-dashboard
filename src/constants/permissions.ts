@@ -65,6 +65,7 @@ const OWNED_MODULES: Partial<Record<Role, ModuleId[]>> = {
     "stall-incentives",
     "stall-earnings",
   ],
+  "Stall Manager": ["stall-home", "stall-my-records"],
   "Catalog Manager": [
     "catalog",
     "categories",
@@ -134,7 +135,10 @@ export function moduleVisible(role: Role, scope: AdminScope | null | undefined, 
   return scope.types.includes(needed);
 }
 
+const STALL_MANAGER_MODULES: ModuleId[] = ["stall-home", "stall-my-records", "account"];
+
 function moduleVisibleToRole(moduleId: ModuleId, role: Role): boolean {
+  if (role === "Stall Manager") return STALL_MANAGER_MODULES.includes(moduleId);
   if (ALWAYS_VISIBLE_MODULES.includes(moduleId)) return true;
   const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === moduleId));
   if (!group) {

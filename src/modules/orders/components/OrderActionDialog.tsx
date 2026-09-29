@@ -2,10 +2,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { api } from "@/lib/apiClient";
 import { ORDER_ACTION_FORMS } from "@/types/order";
 import type { OrderActionId } from "@/types/order";
 
@@ -18,6 +20,18 @@ interface OrderActionDialogProps {
 
 export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting }: OrderActionDialogProps) {
   const fields = useMemo(() => (action ? ORDER_ACTION_FORMS[action] : []), [action]);
+  const people = useQuery({
+    queryKey: ["order-action-people", action],
+    enabled: action === "Reassign rider" || action === "Reassign picker",
+    queryFn: async () => {
+      const path = action === "Reassign rider" ? "/api/v1/admin/riders" : "/api/v1/admin/picker/pickers";
+      const res = await api.get<Array<{ id?: string; name?: string; kind?: string }>>(path);
+      const rows = Array.isArray(res) ? res : [];
+      return rows
+        .filter((row) => row.id && (action === "Reassign rider" ? row.kind !== "picker" : row.kind !== "rider"))
+        .map((row) => ({ value: row.id as string, label: row.name || (row.id as string) }));
+    },
+  });
 
   const schema = useMemo(() => {
     const shape: Record<string, z.ZodTypeAny> = {};
@@ -51,7 +65,13 @@ export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting }: O
       open={Boolean(action)}
       onOpenChange={(open) => !open && onClose()}
       title={action}
-      description={`This is written to the order's activity log and audit trail.`}
+      description={
+        action === "Add internal note" || action === "Cancel order"
+          ? "This is written to the order record."
+          : action === "Reassign rider" || action === "Reassign picker"
+            ? "Assignment uses the live directory. The request fails if the backend rejects it."
+            : "This action is only sent when a backend operation exists."
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose} type="button">
@@ -71,8 +91,16 @@ export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting }: O
               <Select
                 value={watch(f.id) || ""}
                 onValueChange={(v) => setValue(f.id, v, { shouldValidate: true })}
-                options={(f.options ?? []).map((o) => ({ value: o, label: o }))}
-                placeholder={`Select ${f.label.toLowerCase()}`}
+                options={
+                  f.id === "picker" || f.id === "rider"
+                    ? (people.data ?? [])
+                    : (f.options ?? []).map((o) => ({ value: o, label: o }))
+                }
+                placeholder={
+                  (f.id === "picker" || f.id === "rider") && people.isLoading
+                    ? "Loading directory…"
+                    : `Select ${f.label.toLowerCase()}`
+                }
               />
             ) : f.kind === "textarea" ? (
               <textarea
@@ -94,6 +122,11 @@ export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting }: O
             ) : (
               <Input {...register(f.id)} />
             )}
+            {(f.id === "picker" || f.id === "rider") && people.isError ? (
+              <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 600, color: "var(--red-tx)" }}>
+                {(people.error as Error).message}
+              </div>
+            ) : null}
             {errors[f.id] ? (
               <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 600, color: "var(--red-tx)" }}>
                 {errors[f.id]?.message as string}

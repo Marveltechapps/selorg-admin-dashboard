@@ -369,8 +369,6 @@ function PatternBody(p: Props) {
 
     case "rule": {
       const reward = V(row, 4);
-      const n = parseFloat(reward.replace(/[^\d.]/g, "")) || 0;
-      const sample = /registration/i.test(V(row, 2)) ? 24 : /first order/i.test(V(row, 2)) ? 14 : 10;
       return (
         <>
           <Panel title="Rule">
@@ -382,12 +380,8 @@ function PatternBody(p: Props) {
               {V(row, 5)} · {V(row, 6)}
             </div>
           </Panel>
-          <Panel title="Worked example">
-            <Row label={`${V(row, 2)} in a month (example)`}>{sample}</Row>
+          <Panel title="Reward">
             <Row label="Reward per trigger">{reward}</Row>
-            <Row label="Incentive earned" total>
-              ₹{Math.round(n * sample).toLocaleString("en-IN")}
-            </Row>
             <div className={styles.muted} style={{ marginTop: 8 }}>
               Editing an active rule creates a new version; the current one keeps paying until the new one is approved.
             </div>

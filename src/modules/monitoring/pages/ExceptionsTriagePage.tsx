@@ -288,7 +288,13 @@ export function ExceptionsTriagePage() {
     <div className={styles.wrap}>
       <PurposeBanner moduleId="exceptions" flow={FLOW} activeIndex={FLOW_AT} />
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="exceptions" /> : null}
+      <KpiStrip
+        moduleId="exceptions"
+        kpis={[
+          { value: String((exceptions ?? []).length), label: "Exceptions" },
+          { value: String(filtered.length), label: "In this view" },
+        ]}
+      />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (

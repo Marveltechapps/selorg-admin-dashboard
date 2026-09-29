@@ -12,7 +12,10 @@ export function useCreateEarningRule() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateEarningRuleInput) => earningRuleService.create(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      queryClient.invalidateQueries({ queryKey: ["workforce-earnings", "picker"] });
+    },
   });
 }
 
@@ -20,6 +23,9 @@ export function useEarningRuleAction() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, action }: { id: string; action: EarningRuleAction }) => earningRuleService.applyAction(id, action),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      queryClient.invalidateQueries({ queryKey: ["workforce-earnings", "picker"] });
+    },
   });
 }

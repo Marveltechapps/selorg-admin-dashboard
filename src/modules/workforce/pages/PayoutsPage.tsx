@@ -49,7 +49,14 @@ export function PayoutsPage() {
 
   return (
     <div className={styles.wrap}>
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="payouts" /> : null}
+      <KpiStrip
+        moduleId="payouts"
+        kpis={[
+          { value: String(runs.length), label: "Payout lines" },
+          { value: String(pendingCurrent.length), label: "Awaiting approval" },
+          { value: String(filtered.length), label: "In this view" },
+        ]}
+      />
 
       {CONFIG && CONFIG.flow.length > 0 ? (
         <Card className={styles.flowCard}>

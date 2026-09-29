@@ -64,7 +64,7 @@ export function DailySlotsPanel({ date }: Props) {
   }
 
   function handleCancel(slot: PickerSlot) {
-    if (!confirm(`Cancel "${slot.name}"? Riders with bookings will be unassigned.`)) return;
+    if (!confirm(`Cancel "${slot.name}"? Pickers booked on this slot will be unassigned.`)) return;
     cancel.mutate(slot.id, {
       onSuccess: () => pushToast(`"${slot.name}" cancelled`, "success"),
       onError: () => pushToast("Could not cancel slot", "error"),
@@ -92,7 +92,7 @@ export function DailySlotsPanel({ date }: Props) {
       ) : slots.length === 0 ? (
         <Card style={{ padding: 16, textAlign: "center" }}>
           <p style={{ fontSize: 12, color: "var(--mu)", margin: 0 }}>
-            No slots published for this date. Riders will see "No shifts available".
+            No picker slots published for this date.
           </p>
         </Card>
       ) : (

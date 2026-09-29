@@ -1,5 +1,7 @@
 import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+import { api } from "@/lib/apiClient";
 import { useCustomers, useCreditWallet, useSetCustomerStatus, useCreateCustomer } from "@/modules/commerce/hooks/useCustomers";
 import { CustomerFormModal } from "@/modules/commerce/components/CustomerFormModal";
 import type { NewCustomerInput } from "@/services/commerce/customerService";
@@ -14,19 +16,9 @@ import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import type { WorkspaceCell, KpiStat } from "@/types/common";
+import type { KpiStat } from "@/types/common";
 import type { Customer } from "@/types/commerce";
 import styles from "./CustomersPage.module.css";
-
-const ACTIVITY_BY_STATUS: Record<string, { title: string; meta: string }[]> = {
-  default: [
-    { title: "Order placed", meta: "Today 19:02 · Customer app" },
-    { title: "Wallet credit applied", meta: "Today 18:31 · Support · goodwill" },
-    { title: "Order delivered in 10.4 min", meta: "Yesterday · Rider" },
-    { title: "Refund completed — missing item", meta: "24 Aug · Finance" },
-    { title: "Support ticket closed · CSAT 5", meta: "22 Aug" },
-  ],
-};
 
 const CONFIG = COMMERCE_CONFIGS.customers;
 const TABS = CONFIG?.tabs ?? [];
@@ -49,39 +41,89 @@ function deriveKpis(customers: Customer[]): KpiStat[] {
   ];
 }
 
-function renderCell(cell: WorkspaceCell) {
-  if (typeof cell === "string") return cell;
-  return <Badge label={cell.label} tone={cell.tone} />;
-}
+function SimpleTab({ tab, customers }: { tab: string; customers: Customer[] }) {
+  const refunds = useQuery({
+    queryKey: ["customer-refund-queue"],
+    enabled: tab === "Refund history",
+    queryFn: async () => {
+      const res = await api.get<{ items?: Array<Record<string, unknown>> }>("/api/v1/admin/finance/refunds/queue?limit=50");
+      return res.items ?? [];
+    },
+  });
 
-function SimpleTab({ tab }: { tab: string }) {
-  const columns = CONFIG?.columns ?? [];
-  const rows = CONFIG?.rows[tab] ?? [];
-  if (rows.length === 0) return <EmptyState title={`No data in "${tab}"`} />;
-  return (
-    <Card className={styles.tableCard}>
-      <div className={styles.tableScroll}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c}>{c}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={i}>
-                {row.map((cell, j) => (
-                  <td key={j}>{renderCell(cell)}</td>
+  if (tab === "Wallets") {
+    const rows = customers.filter((c) => c.walletBalance > 0);
+    if (rows.length === 0) return <EmptyState title="No wallets with a balance" />;
+    return (
+      <Card className={styles.tableCard}>
+        <div className={styles.tableScroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                {(CONFIG?.columns ?? []).map((c) => (
+                  <th key={c}>{c}</th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
+            </thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <div>{c.name}</div>
+                    <div className={styles.publicId}>{c.uniqueId || "—"}</div>
+                  </td>
+                  <td>{c.phone}</td>
+                  <td>{c.orders}</td>
+                  <td>{c.totalSpend}</td>
+                  <td>{c.lastOrder}</td>
+                  <td>{formatRupees(c.walletBalance)}</td>
+                  <td>{c.tickets}</td>
+                  <td><Badge label={c.status.label} tone={c.status.tone} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    );
+  }
+
+  if (tab === "Refund history") {
+    if (refunds.isLoading) return <CardSkeleton />;
+    if (refunds.isError) return <ErrorState message={(refunds.error as Error).message} onRetry={() => refunds.refetch()} />;
+    const rows = refunds.data ?? [];
+    if (rows.length === 0) return <EmptyState title="No refunds in the queue" />;
+    return (
+      <Card className={styles.tableCard}>
+        <div className={styles.tableScroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Order</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Requested</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr key={String(row._id || row.id || i)}>
+                  <td>{String(row.customerName || "—")}</td>
+                  <td>{String(row.orderNumber || "—")}</td>
+                  <td>{formatRupees(Number(row.amount || 0))}</td>
+                  <td>{String(row.status || "—")}</td>
+                  <td>{row.requestedAt ? new Date(String(row.requestedAt)).toLocaleString("en-IN") : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    );
+  }
+
+  return <EmptyState title="Select a customer on the Customers tab to see their orders." />;
 }
 
 function formatRupees(amount: number): string {
@@ -102,6 +144,18 @@ export function CustomersPage() {
   const canCredit = can("customers", "edit");
   const [showCreditForm, setShowCreditForm] = useState(false);
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
+
+  const activityCustomerId = selectedId ?? customers?.[0]?.id;
+  const activity = useQuery({
+    queryKey: ["customer-orders", activityCustomerId],
+    enabled: Boolean(activityCustomerId),
+    queryFn: async () => {
+      const res = await api.get<Array<{ id: string; orderNumber?: string; status?: string; paymentStatus?: string; totalBill?: number; createdAt?: string }>>(
+        `/api/v1/admin/customers/${activityCustomerId}/orders`,
+      );
+      return Array.isArray(res) ? res : [];
+    },
+  });
 
   const kpis = useMemo(() => (customers ? deriveKpis(customers) : []), [customers]);
 
@@ -181,6 +235,7 @@ export function CustomersPage() {
                       <span className={styles.customerName}>{c.name}</span>
                       <Badge label={c.status.label} tone={c.status.tone} />
                     </div>
+                    <div className={styles.publicId}>{c.uniqueId || "—"}</div>
                     <div className={styles.cardMeta}>{c.phone}</div>
 
                     <div className={styles.statRow}>
@@ -208,6 +263,7 @@ export function CustomersPage() {
               <div className={styles.detailHeader}>
                 <div>
                   <div className={styles.detailTitle}>{selected.name}</div>
+                  <div className={styles.publicId}>{selected.uniqueId || "—"}</div>
                   <div className={styles.detailMeta}>{selected.phone}</div>
                 </div>
                 <Badge label={selected.status.label} tone={selected.status.tone} />
@@ -237,7 +293,7 @@ export function CustomersPage() {
               </div>
 
               <div className={styles.actionRow}>
-                <Button size="sm" onClick={() => pushToast(`Opening orders for ${selected.name}`, "info")}>
+                <Button size="sm" onClick={() => pushToast("This customer's orders are listed under Customer activity.", "info")}>
                   View orders
                 </Button>
                 {canCredit ? (
@@ -250,7 +306,7 @@ export function CustomersPage() {
                     Issue refund
                   </Button>
                 ) : null}
-                <Button size="sm" onClick={() => pushToast(`Ticket raised for ${selected.name}`, "success")}>
+                <Button size="sm" onClick={() => pushToast("Raising a ticket from the customer profile is not connected.", "error")}>
                   Raise ticket
                 </Button>
                 {canCredit ? (
@@ -258,7 +314,7 @@ export function CustomersPage() {
                     Block customer
                   </Button>
                 ) : null}
-                <Button size="sm" onClick={() => pushToast(`Exporting profile for ${selected.name}`, "success")}>
+                <Button size="sm" onClick={() => pushToast("Profile export is not connected.", "error")}>
                   Export profile
                 </Button>
               </div>
@@ -298,12 +354,23 @@ export function CustomersPage() {
             <Card className={styles.activityCard}>
               <div className={styles.activityTitle}>Customer activity</div>
               <div className={styles.activityList}>
-                {(ACTIVITY_BY_STATUS.default ?? []).map((entry) => (
-                  <div key={entry.title} className={styles.activityRow}>
+                {activity.isLoading ? <div className={styles.activityMeta}>Loading orders…</div> : null}
+                {activity.isError ? <div className={styles.activityMeta}>{(activity.error as Error).message}</div> : null}
+                {(activity.data ?? []).length === 0 && !activity.isLoading && !activity.isError ? (
+                  <div className={styles.activityMeta}>No orders for this customer.</div>
+                ) : null}
+                {(activity.data ?? []).map((entry) => (
+                  <div key={entry.id} className={styles.activityRow}>
                     <span className={styles.activityDot} />
                     <div>
-                      <div className={styles.activityEvent}>{entry.title}</div>
-                      <div className={styles.activityMeta}>{entry.meta}</div>
+                      <div className={styles.activityEvent}>{entry.orderNumber || entry.id} · {entry.status}</div>
+                      <div className={styles.activityMeta}>
+                        {entry.createdAt ? new Date(entry.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—"}
+                        {" · "}
+                        {formatRupees(entry.totalBill ?? 0)}
+                        {" · "}
+                        {entry.paymentStatus || "—"}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -312,7 +379,7 @@ export function CustomersPage() {
           ) : null}
         </>
       ) : (
-        <SimpleTab tab={tab} />
+        <SimpleTab tab={tab} customers={customers} />
       )}
 
       <CustomerFormModal

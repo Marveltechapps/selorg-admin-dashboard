@@ -3,14 +3,12 @@ import { Send, StickyNote } from "lucide-react";
 import {
   useSupportTickets,
   useReplyToTicket,
-  useAssignAgent,
   useSetTicketStatus,
 } from "@/modules/support/hooks/useSupportTickets";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Select } from "@/components/ui/Select";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { FlowStrip } from "@/components/workspace/FlowStrip";
@@ -40,19 +38,9 @@ const FLOW_BY_KIND: Record<SupportWorkerKind, { label: string; actor: string }[]
 };
 const FLOW_AT = 2;
 
-const AGENTS_BY_KIND: Record<SupportWorkerKind, string[]> = {
-  rider: ["Kavya S.", "Rohit V.", "Latha S."],
-  picker: ["Divya M.", "Nisha R."],
-};
-
 const MODULE_BY_KIND: Record<SupportWorkerKind, ModuleId> = {
   rider: "rider-support",
   picker: "picker-support",
-};
-
-const RESPONSE_STATS: Record<SupportWorkerKind, { firstResponse: string; csat: string }> = {
-  rider: { firstResponse: "16 min", csat: "4.5" },
-  picker: { firstResponse: "14 min", csat: "4.6" },
 };
 
 const TABS = ["My queue", "Open", "Urgent", "Waiting", "Escalated", "Resolved"];
@@ -75,7 +63,6 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
   const [reply, setReply] = useState("");
   const [noteText, setNoteText] = useState("");
   const replyMutation = useReplyToTicket(kind);
-  const assignAgent = useAssignAgent(kind);
   const setStatus = useSetTicketStatus(kind);
   const pushToast = useUiStore((s) => s.pushToast);
   const { can } = usePermission();
@@ -96,7 +83,6 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
   const escalated = tickets.filter((t) => (t.status?.label ?? "") === "Escalated").length;
 
   const canReply = can(moduleId, "edit");
-  const canAssign = can(moduleId, "assign");
 
   function sendReply() {
     if (!selected || !reply.trim()) return;
@@ -131,8 +117,6 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
           { value: String(urgent), label: "Urgent", color: urgent ? "var(--red-tx)" : undefined },
           { value: String(waiting), label: "Waiting", color: waiting ? "var(--amber-tx)" : undefined },
           { value: String(escalated), label: "Escalated", color: escalated ? "var(--red-tx)" : undefined },
-          { value: RESPONSE_STATS[kind].firstResponse, label: "First response" },
-          { value: RESPONSE_STATS[kind].csat, label: "CSAT" },
         ]}
       />
 
@@ -186,18 +170,10 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
                 <Badge label={selected.status.label} tone={selected.status.tone} />
               </div>
 
-              {canAssign ? (
-                <div className={styles.assignRow}>
-                  <span className={styles.assignLabel}>Agent</span>
-                  <Select
-                    value={selected.agent}
-                    onValueChange={(v) =>
-                      assignAgent.mutate({ id: selected.id, agent: v }, { onSuccess: () => pushToast(`Assigned to ${v}`, "success") })
-                    }
-                    options={AGENTS_BY_KIND[kind].map((a) => ({ value: a, label: a }))}
-                  />
-                </div>
-              ) : null}
+              <div className={styles.assignRow}>
+                <span className={styles.assignLabel}>Agent</span>
+                <span>{selected.agent}</span>
+              </div>
 
               <div className={styles.thread}>
                 {selected.thread.length === 0 ? (

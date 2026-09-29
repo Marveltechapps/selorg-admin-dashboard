@@ -7,6 +7,7 @@ export const ROLES = [
   "Customer Support",
   "Finance Admin",
   "Catalog Manager",
+  "Stall Manager",
 ] as const;
 
 export type Role = (typeof ROLES)[number];
@@ -63,6 +64,8 @@ export interface AdminUser {
   phone?: string;
   scopeLabel?: string;
   employeeId?: string;
+  /** Public code for this admin account, e.g. USR-K7M2PQ. */
+  uniqueId?: string;
   reportingTo?: string;
   joined?: string;
 }

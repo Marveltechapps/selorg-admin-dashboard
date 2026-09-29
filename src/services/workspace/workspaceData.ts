@@ -20,7 +20,7 @@ import { SYSTEM_CONFIGS } from "./data/system";
  * `wh-inv`, `inbound`, `putaway`, `transfers`, `picking`, `bags`, `racks`, `store-inv`,
  * `stores`, `catalog`, `customers`, `support`, `promotions`, `rider-dir`, `picker-dir`,
  * `rider-earn`, `picker-earn`, `payouts`, `shifts`, `roster`, `exceptions`, `scanner`,
- * `scan-history`, `audit`, `users`, `settings` and `reports` are deliberately omitted below —
+ * `scan-history`, `audit`, `users`, `settings`, `reports` and `barcodes` are deliberately omitted below —
  * each has its own bespoke module now (their seeds reuse this same transcribed data, reshaped)
  * and the plain table route is no longer registered for them. Bulk Delivery and Container Stalls
  * use the ops screen engine, so those configs are omitted too. `payments`, `returns` and `zones`
@@ -49,5 +49,5 @@ export const WORKSPACE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     "roster",
   ]),
   ...omit(CMS_CONFIGS, ["cms", "cms-home", "cms-media", "cms-cal"]),
-  ...omit(SYSTEM_CONFIGS, ["integrations", "notifications", "exceptions", "users", "audit", "settings"]),
+  ...omit(SYSTEM_CONFIGS, ["integrations", "notifications", "exceptions", "users", "audit", "settings", "barcodes"]),
 };

@@ -31,7 +31,13 @@ export function AuditLogPage() {
         </Card>
       ) : null}
 
-      {CONFIG ? <KpiStrip kpis={CONFIG.kpis} moduleId="audit" /> : null}
+      <KpiStrip
+        moduleId="audit"
+        kpis={[
+          { value: String(allEvents.length), label: "Events" },
+          { value: String(filtered.length), label: "In this view" },
+        ]}
+      />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (

@@ -1,9 +1,15 @@
-import { useMemo, useState } from "react";
-import { Image as ImageIcon, FileVideo, Shapes, Archive } from "lucide-react";
-import { useMediaAssets, useArchiveAsset } from "@/modules/cms/hooks/useMedia";
+import { useMemo, useRef, useState } from "react";
+import { Image as ImageIcon, FileVideo, Shapes, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { useMediaAssets, useUpdateAsset, useReplaceAsset, useDeleteAsset } from "@/modules/cms/hooks/useMedia";
+import { homeSectionService } from "@/services/cms";
+import type { MediaAsset } from "@/types/mediaAsset";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Input, FieldLabel } from "@/components/ui/Input";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { FlowStrip } from "@/components/workspace/FlowStrip";
@@ -25,7 +31,14 @@ function formatIcon(format: string) {
 export function MediaLibraryPage() {
   const { data: assets, isLoading, isError, refetch } = useMediaAssets();
   const [tab, setTab] = useState(TABS[0] as string);
-  const archive = useArchiveAsset();
+  const [editing, setEditing] = useState<MediaAsset | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [deleting, setDeleting] = useState<MediaAsset | null>(null);
+  const [replacing, setReplacing] = useState<MediaAsset | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const updateAsset = useUpdateAsset();
+  const replaceAsset = useReplaceAsset();
+  const deleteAsset = useDeleteAsset();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
@@ -46,6 +59,63 @@ export function MediaLibraryPage() {
   const archived = assets.filter((a) => a.status.label === "Archived" || a.categories.includes("Archived")).length;
   const canEdit = can("cms-media", "edit");
 
+  function openEdit(asset: MediaAsset) {
+    setEditing(asset);
+    setEditTitle(asset.filename);
+  }
+
+  function saveEdit() {
+    if (!editing || !editTitle.trim()) return;
+    updateAsset.mutate(
+      { id: editing.id, input: { title: editTitle.trim(), currentUrl: editing.imageUrl } },
+      {
+        onSuccess: () => {
+          pushToast(`${editTitle.trim()} updated`, "success");
+          setEditing(null);
+        },
+        onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't update that asset", "error"),
+      },
+    );
+  }
+
+  function startReplace(asset: MediaAsset) {
+    setReplacing(asset);
+    fileRef.current?.click();
+  }
+
+  async function onReplaceFile(file: File | undefined) {
+    const asset = replacing;
+    setReplacing(null);
+    if (fileRef.current) fileRef.current.value = "";
+    if (!file || !asset) return;
+    try {
+      const imageUrl = await homeSectionService.uploadImage(file);
+      replaceAsset.mutate(
+        { id: asset.id, input: { imageUrl, currentUrl: asset.imageUrl } },
+        {
+          onSuccess: () => pushToast(`${asset.filename} replaced`, "success"),
+          onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't replace that file", "error"),
+        },
+      );
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Couldn't upload that file", "error");
+    }
+  }
+
+  function confirmDelete() {
+    if (!deleting) return;
+    deleteAsset.mutate(
+      { id: deleting.id, currentUrl: deleting.imageUrl },
+      {
+        onSuccess: () => {
+          pushToast(`${deleting.filename} deleted`, "success");
+          setDeleting(null);
+        },
+        onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't delete that asset", "error"),
+      },
+    );
+  }
+
   return (
     <div className={styles.wrap}>
       <Card className={styles.hintCard}>
@@ -61,7 +131,6 @@ export function MediaLibraryPage() {
           { value: String(inUse), label: "In use" },
           { value: String(unused), label: "Unused" },
           { value: String(archived), label: "Archived" },
-          { value: "1.4 GB", label: "Storage" },
           { value: String(awaiting), label: "Awaiting approval", color: awaiting ? "var(--amber-tx)" : undefined },
         ]}
       />
@@ -69,6 +138,14 @@ export function MediaLibraryPage() {
       <Card className={styles.flowCard}>
         <FlowStrip flow={FLOW} activeIndex={FLOW_AT} />
       </Card>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*,video/mp4,.svg"
+        hidden
+        onChange={(event) => void onReplaceFile(event.target.files?.[0])}
+      />
 
       <div className={styles.tabs}>
         {TABS.map((t) => (
@@ -87,7 +164,7 @@ export function MediaLibraryPage() {
             return (
               <Card key={asset.id} className={styles.card}>
                 <div className={styles.swatch} data-format={asset.format}>
-                  <Icon size={22} strokeWidth={1.6} />
+                  {asset.imageUrl ? <img src={asset.imageUrl} alt="" /> : <Icon size={22} strokeWidth={1.6} />}
                 </div>
                 <div className={styles.cardBody}>
                   <div className={styles.filename}>{asset.filename}</div>
@@ -101,16 +178,18 @@ export function MediaLibraryPage() {
                     </span>
                     <Badge label={asset.status.label} tone={asset.status.tone} />
                   </div>
-                  {canEdit && asset.status.label !== "Archived" ? (
-                    <button
-                      type="button"
-                      className={styles.archiveBtn}
-                      onClick={() =>
-                        archive.mutate(asset.id, { onSuccess: () => pushToast(`${asset.filename} archived`, "success") })
-                      }
-                    >
-                      <Archive size={12} /> Archive
-                    </button>
+                  {canEdit ? (
+                    <div className={styles.actions}>
+                      <button type="button" className={styles.actionBtn} onClick={() => openEdit(asset)}>
+                        <Pencil size={12} /> Edit
+                      </button>
+                      <button type="button" className={styles.actionBtn} onClick={() => startReplace(asset)}>
+                        <RefreshCw size={12} /> Replace
+                      </button>
+                      <button type="button" className={styles.actionBtn} data-danger="true" onClick={() => setDeleting(asset)}>
+                        <Trash2 size={12} /> Delete
+                      </button>
+                    </div>
                   ) : null}
                 </div>
               </Card>
@@ -118,6 +197,33 @@ export function MediaLibraryPage() {
           })}
         </div>
       )}
+
+      <Dialog
+        open={Boolean(editing)}
+        onOpenChange={(open) => { if (!open) setEditing(null); }}
+        title="Edit asset"
+        description={editing ? editing.usedIn : undefined}
+        footer={
+          <>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button size="sm" variant="primary" isLoading={updateAsset.isPending} onClick={saveEdit}>Save</Button>
+          </>
+        }
+      >
+        <FieldLabel>Name</FieldLabel>
+        <Input value={editTitle} onChange={(event) => setEditTitle(event.target.value)} />
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        onOpenChange={(open) => { if (!open) setDeleting(null); }}
+        title="Delete this asset?"
+        description={deleting ? `${deleting.filename} will be removed from ${deleting.usedIn}.` : undefined}
+        confirmLabel="Delete"
+        tone="danger"
+        isLoading={deleteAsset.isPending}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
+import { useSessionStore } from "@/store/sessionStore";
 import { lazy } from "react";
 import type { ComponentType } from "react";
 import { RequireAuth } from "@/app/router/RequireAuth";
@@ -46,12 +47,12 @@ const RiderSupportPage = lazy(() =>
 const PickerSupportPage = lazy(() =>
   import("@/modules/support/pages/PickerSupportPage").then((m) => ({ default: m.PickerSupportPage }))
 );
-const ContentPipelinePage = lazy(() =>
-  import("@/modules/cms/pages/ContentPipelinePage").then((m) => ({ default: m.ContentPipelinePage }))
-);
-const IntegrationsPage = lazy(() =>
-  import("@/modules/integrations/pages/IntegrationsPage").then((m) => ({ default: m.IntegrationsPage }))
-);
+// const ContentPipelinePage = lazy(() =>
+//   import("@/modules/cms/pages/ContentPipelinePage").then((m) => ({ default: m.ContentPipelinePage }))
+// );
+// const IntegrationsPage = lazy(() =>
+//   import("@/modules/integrations/pages/IntegrationsPage").then((m) => ({ default: m.IntegrationsPage }))
+// );
 const HomeBuilderPage = lazy(() =>
   import("@/modules/cms/pages/HomeBuilderPage").then((m) => ({ default: m.HomeBuilderPage }))
 );
@@ -61,9 +62,9 @@ const NotificationsPage = lazy(() =>
 const MediaLibraryPage = lazy(() =>
   import("@/modules/cms/pages/MediaLibraryPage").then((m) => ({ default: m.MediaLibraryPage }))
 );
-const ContentCalendarPage = lazy(() =>
-  import("@/modules/cms/pages/ContentCalendarPage").then((m) => ({ default: m.ContentCalendarPage }))
-);
+// const ContentCalendarPage = lazy(() =>
+//   import("@/modules/cms/pages/ContentCalendarPage").then((m) => ({ default: m.ContentCalendarPage }))
+// );
 const VendorsPage = lazy(() => import("@/modules/vendors/pages/VendorsPage").then((m) => ({ default: m.VendorsPage })));
 const RiderDirectoryPage = lazy(() =>
   import("@/modules/workforce/pages/RiderDirectoryPage").then((m) => ({ default: m.RiderDirectoryPage }))
@@ -91,9 +92,9 @@ const WarehouseInventoryPage = lazy(() =>
 const ReceivingPage = lazy(() =>
   import("@/modules/warehouse/pages/ReceivingPage").then((m) => ({ default: m.ReceivingPage }))
 );
-const PutawayAssignPage = lazy(() =>
-  import("@/modules/warehouse/pages/PutawayAssignPage").then((m) => ({ default: m.PutawayAssignPage }))
-);
+// const PutawayAssignPage = lazy(() =>
+//   import("@/modules/warehouse/pages/PutawayAssignPage").then((m) => ({ default: m.PutawayAssignPage }))
+// );
 const TransfersKanbanPage = lazy(() =>
   import("@/modules/warehouse/pages/TransfersKanbanPage").then((m) => ({ default: m.TransfersKanbanPage }))
 );
@@ -136,6 +137,9 @@ const DarkstoreReceivePage = lazy(() =>
 const DarkStoreOrdersPage = lazy(() =>
   import("@/modules/darkstore/pages/DarkStoreOrdersPage").then((m) => ({ default: m.DarkStoreOrdersPage }))
 );
+const ProductBarcodesPage = lazy(() =>
+  import("@/modules/monitoring/pages/ProductBarcodesPage").then((m) => ({ default: m.ProductBarcodesPage }))
+);
 const CatalogPage = lazy(() => import("@/modules/catalog/pages/CatalogPage").then((m) => ({ default: m.CatalogPage })));
 const PromotionsPage = lazy(() =>
   import("@/modules/catalog/pages/PromotionsPage").then((m) => ({ default: m.PromotionsPage }))
@@ -173,9 +177,9 @@ const AuditLogPage = lazy(() =>
 const UsersDirectoryPage = lazy(() =>
   import("@/modules/system/pages/UsersDirectoryPage").then((m) => ({ default: m.UsersDirectoryPage }))
 );
-const SettingsPage = lazy(() =>
-  import("@/modules/system/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
-);
+// const SettingsPage = lazy(() =>
+//   import("@/modules/system/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+// );
 const ReportsCatalogPage = lazy(() =>
   import("@/modules/system/pages/ReportsCatalogPage").then((m) => ({ default: m.ReportsCatalogPage }))
 );
@@ -203,6 +207,23 @@ const EmployeeReportPage = lazy(() =>
 const CustomerReportPage = lazy(() =>
   import("@/modules/analytics/pages/CustomerReportPage").then((m) => ({ default: m.CustomerReportPage }))
 );
+const StallManagersPage = lazy(() =>
+  import("@/modules/stallManager/pages/StallManagersPage").then((m) => ({ default: m.StallManagersPage }))
+);
+const StallRecordsPage = lazy(() =>
+  import("@/modules/stallManager/pages/StallRecordsPage").then((m) => ({ default: m.StallRecordsPage }))
+);
+const StallHomePage = lazy(() =>
+  import("@/modules/stallManager/pages/StallHomePage").then((m) => ({ default: m.StallHomePage }))
+);
+const MyRecordsPage = lazy(() =>
+  import("@/modules/stallManager/pages/MyRecordsPage").then((m) => ({ default: m.MyRecordsPage }))
+);
+
+function HomeRedirect() {
+  const role = useSessionStore((s) => s.role);
+  return <Navigate to={role === "Stall Manager" ? "/stall-home" : "/dashboard"} replace />;
+}
 
 /** Routes with a real page built so far — every other ModuleId falls back to the placeholder. */
 const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
@@ -216,12 +237,12 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "earn-rules": EarningRulesPage,
   "rider-support": RiderSupportPage,
   "picker-support": PickerSupportPage,
-  cms: ContentPipelinePage,
-  integrations: IntegrationsPage,
+  // cms: ContentPipelinePage,
+  // integrations: IntegrationsPage,
   "cms-home": HomeBuilderPage,
   notifications: NotificationsPage,
   "cms-media": MediaLibraryPage,
-  "cms-cal": ContentCalendarPage,
+  // "cms-cal": ContentCalendarPage,
   vendors: VendorsPage,
   "rider-dir": RiderDirectoryPage,
   "picker-dir": PickerDirectoryPage,
@@ -233,7 +254,7 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   wh: WarehouseHierarchyPage,
   "wh-inv": WarehouseInventoryPage,
   inbound: ReceivingPage,
-  putaway: PutawayAssignPage,
+  // putaway: PutawayAssignPage,
   transfers: TransfersKanbanPage,
   "wh-approvals": DarkstoreRequestsPage,
   "wh-users": WarehouseUsersPage,
@@ -251,6 +272,7 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "ds-request": DarkstoreTransferRequestsPage,
   "ds-receive": DarkstoreReceivePage,
   catalog: CatalogPage,
+  barcodes: ProductBarcodesPage,
   promotions: PromotionsPage,
   mastersheet: MasterSheetPage,
   account: AccountPage,
@@ -263,22 +285,36 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "scan-history": ScanHistoryPage,
   audit: AuditLogPage,
   users: UsersDirectoryPage,
-  settings: SettingsPage,
+  // settings: SettingsPage,
   reports: ReportsCatalogPage,
   "rpt-overall": OverallReportPage,
   "rpt-sales": SalesReportPage,
   "rpt-ops": OperationsReportPage,
   "rpt-people": EmployeeReportPage,
   "rpt-customer": CustomerReportPage,
+  "stall-managers": StallManagersPage,
+  "stall-records": StallRecordsPage,
+  "stall-home": StallHomePage,
+  "stall-my-records": MyRecordsPage,
   zones: ZonesPage,
   ...Object.fromEntries(WORKSPACE_MODULE_IDS.map((id) => [id, WorkspaceModulePage])),
   ...Object.fromEntries(OPS_ROUTE_IDS.map((id) => [id, OpsModulePage])),
   "bulk-orders": BulkOrdersPage,
 };
 
+/** Commented out of the dashboard UI and routing. */
+const COMMENTED_OUT_MODULES = new Set<ModuleId>([
+  "cms",
+  "cms-cal",
+  "putaway",
+  "settings",
+  "integrations",
+  "bulk-track",
+]);
+
 /** "orders"/"order-detail" get explicit nested routes below (list + direct-URL detail, request §9). */
 const ALL_MODULE_IDS = (Object.keys(MODULE_BREADCRUMBS) as ModuleId[]).filter(
-  (id) => id !== "orders" && id !== "order-detail"
+  (id) => id !== "orders" && id !== "order-detail" && !COMMENTED_OUT_MODULES.has(id)
 );
 
 export const router = createBrowserRouter([
@@ -290,7 +326,7 @@ export const router = createBrowserRouter([
       {
         element: <AdminLayout />,
         children: [
-          { index: true, element: <Navigate to="/dashboard" replace /> },
+          { index: true, element: <HomeRedirect /> },
           {
             path: "orders",
             element: (

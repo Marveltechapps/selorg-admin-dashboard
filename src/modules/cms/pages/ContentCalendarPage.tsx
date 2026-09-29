@@ -1,10 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useContentCalendar } from "@/modules/cms/hooks/useContentCalendar";
+import { useUpdateContent } from "@/modules/cms/hooks/useContent";
+import type { ContentStage } from "@/types/contentItem";
 import type { ScheduledContent } from "@/types/scheduledContent";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { Button } from "@/components/ui/Button";
+import { CardSkeleton } from "@/components/ui/Skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
@@ -35,12 +39,36 @@ function ladderIndexFor(statusLabel: string): number {
 
 const CAL_ACTIONS = ["Schedule publish", "Reschedule", "Resolve slot clash", "Unpublish"];
 
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromLocalInput(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function inNextTwoWeeks(item: ScheduledContent): boolean {
+  if (!item.scheduleStart) return true;
+  const now = Date.now();
+  const horizon = now + 14 * 24 * 60 * 60 * 1000;
+  const start = new Date(item.scheduleStart).getTime();
+  const end = item.scheduleEnd ? new Date(item.scheduleEnd).getTime() : start;
+  return start <= horizon && end >= now - 24 * 60 * 60 * 1000;
+}
+
 function tabsFor(item: ScheduledContent): string[] {
-  const tabs = ["Next 14 days"];
+  const tabs: string[] = [];
+  if (inNextTwoWeeks(item)) tabs.push("Next 14 days");
   if (item.status.label === "Goes live") tabs.push("Going live");
-  if (item.status.label === "Expires" || item.status.label === "Expires today") tabs.push("Expiring");
+  if (item.status.label.startsWith("Expires")) tabs.push("Expiring");
   if (item.hasConflict) tabs.push("Conflicts");
-  return tabs;
+  return tabs.length ? tabs : ["Next 14 days"];
 }
 
 export function ContentCalendarPage() {
@@ -50,8 +78,13 @@ export function ContentCalendarPage() {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const canEdit = can("cms-cal", "edit");
+  const updateContent = useUpdateContent();
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
 
-  const { data: apiContent } = useContentCalendar();
+  const { data: apiContent, isLoading, isError, refetch } = useContentCalendar();
   const allContent = apiContent ?? [];
 
   const filtered = useMemo(
@@ -76,6 +109,53 @@ export function ContentCalendarPage() {
 
   const selected = allContent.find((c) => c.id === selectedId);
 
+  useEffect(() => {
+    if (!selected) return;
+    setTitle(selected.title);
+    setBody(selected.body);
+    setStartAt(toLocalInput(selected.scheduleStart));
+    setEndAt(toLocalInput(selected.scheduleEnd));
+  }, [selected]);
+
+  if (isLoading) return <CardSkeleton />;
+  if (isError) return <ErrorState message="Couldn't load the content calendar." onRetry={() => refetch()} />;
+
+  function save(patch: { stage?: ContentStage; shiftHour?: boolean }, label: string) {
+    if (!selected) return;
+    let scheduleStart = fromLocalInput(startAt);
+    let scheduleEnd = fromLocalInput(endAt);
+    if (patch.shiftHour && scheduleStart) {
+      const start = new Date(scheduleStart);
+      start.setHours(start.getHours() + 1);
+      scheduleStart = start.toISOString();
+      if (scheduleEnd) {
+        const end = new Date(scheduleEnd);
+        end.setHours(end.getHours() + 1);
+        scheduleEnd = end.toISOString();
+      }
+    }
+    if ((patch.stage === "Scheduled" || label === "Reschedule") && !scheduleStart) {
+      pushToast("Choose a start date and time", "error");
+      return;
+    }
+    updateContent.mutate(
+      {
+        id: selected.id,
+        patch: {
+          title: title.trim() || selected.title,
+          body,
+          scheduleStart,
+          scheduleEnd,
+          ...(patch.stage ? { stage: patch.stage } : {}),
+        },
+      },
+      {
+        onSuccess: () => pushToast(`${selected.title} · ${label}`, "success"),
+        onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't save that change", "error"),
+      },
+    );
+  }
+
   if (selected) {
     const primary = selected.hasConflict ? "Resolve slot clash" : "Schedule publish";
     const secondary = CAL_ACTIONS.filter((a) => a !== primary);
@@ -97,33 +177,45 @@ export function ContentCalendarPage() {
               </div>
 
               <div className={styles.fieldLabel}>Title</div>
-              <input className={styles.titleInput} defaultValue={selected.title} readOnly={!canEdit} />
+              <input className={styles.titleInput} value={title} readOnly={!canEdit} onChange={(event) => setTitle(event.target.value)} />
 
               <div className={styles.fieldLabel}>Body</div>
-              <textarea
-                className={styles.bodyInput}
-                readOnly={!canEdit}
-                defaultValue="Body copy and imagery for this item render here exactly as the customer app lays them out."
-              />
+              <textarea className={styles.bodyInput} readOnly={!canEdit} value={body} onChange={(event) => setBody(event.target.value)} />
+
+              <div className={styles.fieldLabel}>Goes live</div>
+              <input className={styles.titleInput} type="datetime-local" value={startAt} readOnly={!canEdit} onChange={(event) => setStartAt(event.target.value)} />
+
+              <div className={styles.fieldLabel}>Expires</div>
+              <input className={styles.titleInput} type="datetime-local" value={endAt} readOnly={!canEdit} onChange={(event) => setEndAt(event.target.value)} />
 
               {canEdit ? (
                 <div className={styles.editorActions}>
-                  <button
-                    type="button"
-                    className={styles.primaryActionBtn}
-                    onClick={() => pushToast(`${primary}: ${selected.title}`, "success")}
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    isLoading={updateContent.isPending}
+                    onClick={() =>
+                      save(
+                        primary === "Resolve slot clash" ? { shiftHour: true, stage: "Scheduled" } : { stage: "Scheduled" },
+                        primary,
+                      )
+                    }
                   >
                     {primary}
-                  </button>
-                  {secondary.map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      className={styles.secondaryActionBtn}
-                      onClick={() => pushToast(`${a}: ${selected.title}`, "info")}
+                  </Button>
+                  {secondary.map((action) => (
+                    <Button
+                      key={action}
+                      size="sm"
+                      isLoading={updateContent.isPending}
+                      onClick={() => {
+                        if (action === "Unpublish") save({ stage: "Archived" }, action);
+                        else if (action === "Resolve slot clash") save({ shiftHour: true, stage: "Scheduled" }, action);
+                        else save({ stage: "Scheduled" }, action);
+                      }}
                     >
-                      {a}
-                    </button>
+                      {action}
+                    </Button>
                   ))}
                 </div>
               ) : null}
@@ -151,9 +243,7 @@ export function ContentCalendarPage() {
                 ))}
               </div>
               <div className={styles.ladderNext}>
-                {FLOW_AT < FLOW.length - 1
-                  ? `Next: ${FLOW[FLOW_AT + 1]!.label} · ${FLOW[FLOW_AT + 1]!.actor}`
-                  : "This is the final stage"}
+                {at < LADDER.length - 1 ? `Next: ${LADDER[at + 1]}` : "This is the final stage"}
               </div>
             </Card>
           </div>
@@ -173,9 +263,7 @@ export function ContentCalendarPage() {
                 ) : (
                   <div className={styles.previewText}>
                     <div className={styles.previewTextTitle}>{selected.title}</div>
-                    <div className={styles.previewTextBody}>
-                      Body copy and imagery for this item render here exactly as the customer app lays them out.
-                    </div>
+                    <div className={styles.previewTextBody}>{body || "No body copy yet."}</div>
                   </div>
                 )}
                 <div className={styles.previewFiller}>
@@ -239,7 +327,6 @@ export function ContentCalendarPage() {
           { value: String(allContent.length), label: "Scheduled" },
           { value: String(goingLive), label: "Going live" },
           { value: String(expiring), label: "Expiring", color: expiring ? "var(--red-tx)" : undefined },
-          { value: "4", label: "Next 7 days" },
           { value: String(conflicts), label: "Conflicts", color: conflicts ? "var(--amber-tx)" : undefined },
           { value: String(surfacesAffected), label: "Surfaces affected" },
         ]}

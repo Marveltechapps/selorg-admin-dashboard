@@ -62,6 +62,7 @@ export const PERM_GRID: Record<Role, string[]> = {
     "00000000", "11101110", "00000000", "00000000", "00000000", "00000000",
     "10000100", "00000000",
   ],
+  "Stall Manager": Array(14).fill("00000000"),
 };
 
 export const ROLE_SCOPE: Record<Role, string> = {
@@ -73,6 +74,7 @@ export const ROLE_SCOPE: Record<Role, string> = {
   "Customer Support": "Global read, capped refund rights",
   "Finance Admin": "Global — finance and settlement data",
   "Catalog Manager": "Global — catalog and pricing only",
+  "Stall Manager": "One container stall in its dark store area",
 };
 
 export function grantedCount(role: Role): number {
