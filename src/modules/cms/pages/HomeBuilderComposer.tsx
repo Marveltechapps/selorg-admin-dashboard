@@ -175,6 +175,14 @@ export function HomeBuilderComposer({
           </>
         ) : null}
 
+        {component === "Category carousel" ? (
+          <p className={styles.formNote}>Publishes the live category rail. Every active category shows on the customer app and the web home.</p>
+        ) : null}
+
+        {component === "Product carousel" ? (
+          <p className={styles.formNote}>Publishes a product row from the catalog. The preview lists every product bound to this section.</p>
+        ) : null}
+
         {needsCollection ? (
           <label className={styles.formField}>
             <span>Collection</span>

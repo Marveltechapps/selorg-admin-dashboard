@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Navigate, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import { useOpsRealtime } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { useSessionStore } from "@/store/sessionStore";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -9,6 +10,7 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import styles from "./AdminLayout.module.css";
 
 export function AdminLayout() {
+  useOpsRealtime();
   const role = useSessionStore((s) => s.role);
   const { pathname } = useLocation();
   const stallHome =

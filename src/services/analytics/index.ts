@@ -13,5 +13,6 @@ export type {
   PaymentMethodRow,
   FinancialSummary,
   RevenueBreakdownRow,
+  EmployeeReportRow,
   IAnalyticsService,
 } from "./analyticsService";

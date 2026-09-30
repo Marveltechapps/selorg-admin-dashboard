@@ -2,9 +2,26 @@
   padding: 16px 18px;
 }
 
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .title {
   font-size: 14.5px;
   font-weight: 800;
+}
+
+.live {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.live[data-on="true"] {
+  color: var(--brand);
 }
 
 .sub {

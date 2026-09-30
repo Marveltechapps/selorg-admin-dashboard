@@ -13,6 +13,7 @@ import type {
   PaymentMethodRow,
   FinancialSummary,
   RevenueBreakdownRow,
+  EmployeeReportRow,
   IAnalyticsService,
 } from "./analyticsService";
 
@@ -146,5 +147,13 @@ export const realAnalyticsService: IAnalyticsService = {
     } catch {
       return [];
     }
+  },
+
+  async getPickerReport(range: AnalyticsRange): Promise<EmployeeReportRow[]> {
+    return api.get<EmployeeReportRow[]>(`${BASE}/pickers`, { range });
+  },
+
+  async getRiderReport(range: AnalyticsRange): Promise<EmployeeReportRow[]> {
+    return api.get<EmployeeReportRow[]>(`${BASE}/rider-performance`, { range });
   },
 };

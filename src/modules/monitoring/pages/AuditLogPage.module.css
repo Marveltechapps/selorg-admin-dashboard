@@ -63,7 +63,7 @@
   font-weight: 700;
   font-family: var(--font-mono);
   color: var(--mu);
-  flex: 0 0 44px;
+  flex: 0 0 108px;
   padding-top: 1px;
 }
 
@@ -93,6 +93,30 @@
   padding: 2px 8px;
   border-radius: 20px;
   background: var(--soft);
+}
+
+.module[data-role="Customer"] {
+  color: var(--brand);
+  background: var(--bsoft);
+}
+.module[data-role="Picker"] {
+  color: var(--amber-tx);
+  background: var(--amber-bg, var(--soft));
+}
+.module[data-role="Rider"] {
+  color: var(--green-tx, var(--brand));
+  background: var(--green-bg, var(--soft));
+}
+.module[data-role="Admin"] {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.details {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .meta {

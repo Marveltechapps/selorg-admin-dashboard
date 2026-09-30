@@ -1,5 +1,5 @@
 import { api } from "@/lib/apiClient";
-import type { DashboardSnapshot } from "@/modules/dashboard/types";
+import type { DashboardAlert, DashboardSnapshot } from "@/modules/dashboard/types";
 import type { DashboardService } from "./dashboardService";
 import type { DashboardRange } from "@/modules/dashboard/hooks/useDashboard";
 
@@ -36,6 +36,31 @@ interface PeakHour {
   revenue: number;
 }
 
+interface LiveAlertDto {
+  id: string;
+  title: string;
+  detail: string;
+  severity: "critical" | "warning" | "info";
+  at: string;
+  linkTo: string;
+}
+
+const ALERT_COLOR: Record<LiveAlertDto["severity"], string> = {
+  critical: "var(--red-tx)",
+  warning: "var(--amber-tx)",
+  info: "#8a5cd6",
+};
+
+function formatAgo(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ms) || ms < 60_000) return "now";
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.round(hours / 24)}d`;
+}
+
 function formatRupees(amount: number): string {
   if (amount >= 100000) return `₹${(amount / 100000).toFixed(2)}L`;
   if (amount >= 1000) return `₹${(amount / 1000).toFixed(1)}K`;
@@ -59,23 +84,42 @@ async function safeGet<T>(path: string): Promise<T | null> {
   }
 }
 
+function mapAlert(alert: LiveAlertDto): DashboardAlert {
+  return {
+    id: alert.id,
+    title: alert.title,
+    detail: alert.detail,
+    color: ALERT_COLOR[alert.severity] ?? ALERT_COLOR.warning,
+    ago: formatAgo(alert.at),
+    linkTo: alert.linkTo,
+  };
+}
+
+const ALERTS_UNAVAILABLE: DashboardAlert = {
+  id: "alerts-unavailable",
+  title: "Alerts unavailable",
+  detail: "The command centre could not load live alerts. Refresh to try again.",
+  color: "var(--red-tx)",
+  ago: "now",
+  linkTo: "/dashboard",
+};
+
+async function loadAlerts(): Promise<DashboardAlert[]> {
+  const liveAlerts = await safeGet<LiveAlertDto[]>("/api/v1/admin/analytics/live-alerts");
+  return liveAlerts ? liveAlerts.map(mapAlert) : [ALERTS_UNAVAILABLE];
+}
+
 export const realDashboardService: DashboardService = {
   async getSnapshot(range: DashboardRange = "30d"): Promise<DashboardSnapshot> {
     const q = `?range=${range}`;
 
-    const [metrics, ops, payments, peakHours] = await Promise.all([
+    const [metrics, ops, payments, peakHours, alerts] = await Promise.all([
       safeGet<RealtimeMetrics>(`/api/v1/admin/analytics/realtime${q}`),
       safeGet<OperationalMetrics>(`/api/v1/admin/analytics/operational${q}`),
       safeGet<PaymentMethod[]>(`/api/v1/admin/analytics/payment-methods${q}`),
       safeGet<PeakHour[]>(`/api/v1/admin/analytics/peak-hours${q}`),
+      loadAlerts(),
     ]);
-
-    const failed = [
-      metrics ? null : "Realtime metrics",
-      ops ? null : "Operational metrics",
-      payments ? null : "Payment mix",
-      peakHours ? null : "Peak hours",
-    ].filter((item): item is string => Boolean(item));
 
     const m = metrics;
     const o = ops;
@@ -140,14 +184,7 @@ export const realDashboardService: DashboardService = {
         pendingPct: 0,
       })),
 
-      alerts: failed.map((title) => ({
-        id: title,
-        title,
-        detail: "The command centre could not load this figure. It is not shown as zero.",
-        color: "var(--red-tx)",
-        ago: "now",
-        linkTo: "/reports",
-      })),
+      alerts,
 
       storeRows: [],
 
@@ -169,5 +206,9 @@ export const realDashboardService: DashboardService = {
             { label: "No payment data yet", value: "—", pct: 0, color: "var(--mu)" },
           ],
     };
+  },
+
+  getLiveAlerts() {
+    return loadAlerts();
   },
 };

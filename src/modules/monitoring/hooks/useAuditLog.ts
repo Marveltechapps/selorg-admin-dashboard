@@ -16,10 +16,21 @@ const TAB_MAP: Record<string, AuditEvent["tab"]> = {
   user: "Access",
   role: "Access",
   access: "Access",
+  auth: "Access",
+  login: "Access",
+  logout: "Access",
+  session: "Access",
+  permission: "Access",
 };
 
+const ROLES = ["Customer", "Picker", "Rider", "Admin"] as const;
+
+function asRole(value: string): AuditEvent["role"] {
+  return (ROLES as readonly string[]).includes(value) ? (value as AuditEvent["role"]) : "Admin";
+}
+
 function inferTab(module?: string, event?: string): AuditEvent["tab"] {
-  const key = (module ?? event ?? "").toLowerCase();
+  const key = `${module ?? ""} ${event ?? ""}`.toLowerCase();
   for (const [k, v] of Object.entries(TAB_MAP)) {
     if (key.includes(k)) return v;
   }
@@ -29,33 +40,68 @@ function inferTab(module?: string, event?: string): AuditEvent["tab"] {
 function extract(res: unknown): unknown[] {
   if (Array.isArray(res)) return res;
   const r = res as Record<string, unknown>;
-  return (r["data"] ?? r["list"] ?? r["logs"] ?? r["events"] ?? []) as unknown[];
+  const nested = r["data"] ?? r["list"] ?? r["logs"] ?? r["events"];
+  if (Array.isArray(nested)) return nested;
+  if (nested && typeof nested === "object") {
+    const inner = nested as Record<string, unknown>;
+    const list = inner["data"] ?? inner["list"] ?? inner["logs"] ?? inner["events"];
+    if (Array.isArray(list)) return list;
+  }
+  return [];
 }
 
-export function useAuditLog(tab?: string) {
+function text(value: unknown): string {
+  if (value == null || value === "") return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
+}
+
+function formatWhen(value: unknown): string {
+  const raw = text(value);
+  if (!raw) return "—";
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  return date.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function diffText(entry: Record<string, unknown>, side: "old" | "new"): string {
+  const direct = text(side === "old" ? entry["oldValue"] ?? entry["before"] : entry["newValue"] ?? entry["after"]);
+  if (direct && direct !== "—") return direct;
+  const changes = entry["changes"];
+  if (!Array.isArray(changes) || changes.length === 0) return direct || "—";
+  const parts = changes.map((change) => {
+    const row = change as Record<string, unknown>;
+    const field = text(row["field"] ?? row["key"]) || "field";
+    const value = text(side === "old" ? row["oldValue"] ?? row["before"] : row["newValue"] ?? row["after"]) || "—";
+    return `${field}: ${value}`;
+  });
+  return parts.join(" · ") || "—";
+}
+
+export function useAuditLog() {
   return useQuery({
-    queryKey: ["audit-log", tab],
+    queryKey: ["audit-log"],
     queryFn: async (): Promise<AuditEvent[]> => {
-      try {
-        const res = await api.get<unknown>("/api/v1/admin/audit/logs");
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return extract(res).map((e: any, i) => ({
-          id: String(e["_id"] ?? e["id"] ?? `aud-${i}`),
-          event: String(e["action"] ?? e["event"] ?? e["type"] ?? "Event"),
-          user: String(e["user"] ?? e["adminUser"] ?? e["performedBy"] ?? "System"),
-          module: String(e["module"] ?? e["resource"] ?? "—"),
-          record: String(e["recordId"] ?? e["targetId"] ?? e["record"] ?? "—"),
-          oldValue: String(e["oldValue"] ?? e["before"] ?? "—"),
-          newValue: String(e["newValue"] ?? e["after"] ?? "—"),
-          deviceIp: String(e["ip"] ?? e["deviceIp"] ?? "—"),
-          time: e["createdAt"]
-            ? new Date(String(e["createdAt"])).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-            : String(e["time"] ?? "—"),
-          tab: inferTab(e["module"], e["action"]),
-        }));
-      } catch {
-        return [];
-      }
+      const res = await api.get<unknown>("/api/v1/admin/audit/logs", { limit: 200 });
+      return extract(res).map((entry, i) => {
+        const e = (entry ?? {}) as Record<string, unknown>;
+        const user = text(e["user"] ?? e["userName"] ?? e["adminUser"] ?? e["performedBy"]) || "System";
+        const email = text(e["userEmail"]);
+        return {
+          id: text(e["_id"] ?? e["id"]) || `aud-${i}`,
+          event: text(e["action"] ?? e["event"] ?? e["type"]) || "Event",
+          user: email && email !== user ? `${user} · ${email}` : user,
+          module: text(e["module"] ?? e["resource"]) || "—",
+          record: text(e["record"] ?? e["recordId"] ?? e["resourceId"] ?? e["entityId"] ?? e["targetId"]) || "—",
+          oldValue: diffText(e, "old"),
+          newValue: diffText(e, "new"),
+          deviceIp: text(e["deviceIp"] ?? e["ipAddress"] ?? e["ip"]) || "—",
+          time: formatWhen(e["createdAt"] ?? e["timestamp"] ?? e["time"]),
+          role: asRole(text(e["role"])),
+          details: text(e["details"] ?? e["description"]),
+          tab: inferTab(text(e["module"]), text(e["action"] ?? e["event"])),
+        };
+      });
     },
     staleTime: 30_000,
   });

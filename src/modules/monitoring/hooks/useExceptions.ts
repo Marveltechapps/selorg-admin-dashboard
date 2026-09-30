@@ -4,7 +4,11 @@ import { exceptionsService } from "@/services/monitoring";
 const KEY = ["monitoring-exceptions"];
 
 export function useExceptions() {
-  return useQuery({ queryKey: KEY, queryFn: () => exceptionsService.list() });
+  return useQuery({
+    queryKey: KEY,
+    queryFn: () => exceptionsService.list(),
+    refetchInterval: 8_000,
+  });
 }
 
 export function useAssignException() {

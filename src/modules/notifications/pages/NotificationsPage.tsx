@@ -39,6 +39,12 @@ const TILE_COLOR: Record<Sev, { c: string; bg: string }> = {
   Resolved: { c: "var(--brand)", bg: "var(--bsoft)" },
 };
 
+function asBadge(status: BadgeT | string | null | undefined): BadgeT {
+  if (status && typeof status === "object" && typeof status.label === "string") return status;
+  if (typeof status === "string" && status.trim()) return { label: status, tone: "grey" };
+  return { label: "Unknown", tone: "grey" };
+}
+
 function sevOf(text: string): Sev {
   if (/critical|failed|breach|offline|error/i.test(text)) return "Critical";
   if (/warn|delay|pending|low|paused|watch|expir/i.test(text)) return "Warning";
@@ -79,8 +85,8 @@ export function NotificationsPage() {
           col2: String(row[2]),
           col3: String(row[3]),
           col4: String(row[4]),
-          when: String(row[6]),
-          status: typeof status === "string" ? { label: status, tone: "grey" } : status!,
+          when: String(row[6] ?? "—"),
+          status: asBadge(status as BadgeT | string | null | undefined),
         };
       });
     }
@@ -95,7 +101,7 @@ export function NotificationsPage() {
         col3: e.channel,
         col4: e.timing,
         when: e.delivery,
-        status: e.status,
+        status: asBadge(e.status),
         entry: e,
       }));
   }, [tab, entries, log]);
@@ -106,13 +112,15 @@ export function NotificationsPage() {
   const canEdit = can("notifications", "edit");
 
   const tiles: { sev: Sev; count: number }[] = (["Critical", "Warning", "Information", "Resolved"] as Sev[]).map(
-    (sev) => ({ sev, count: rows.filter((r) => sevOf(`${r.status.label} ${r.title}`) === sev).length })
+    (sev) => ({ sev, count: rows.filter((r) => sevOf(`${asBadge(r.status).label} ${r.title}`) === sev).length })
   );
 
   function toggle(entry: NotificationEntry) {
+    const status = asBadge(entry.status);
+    const turningOn = status.label !== "Active";
     setActive.mutate(
-      { id: entry.id, active: entry.status.label !== "Active" },
-      { onSuccess: () => pushToast(`${entry.name} ${entry.status.label === "Active" ? "paused" : "activated"}`, "success") }
+      { id: entry.id, active: turningOn, kind: entry.kind },
+      { onSuccess: () => pushToast(`${entry.name} ${turningOn ? "activated" : "paused"}`, "success") }
     );
   }
 
@@ -153,7 +161,8 @@ export function NotificationsPage() {
       ) : (
         <div className={styles.list}>
           {rows.map((row) => {
-            const sev = sevOf(`${row.status.label} ${row.title}`);
+            const status = asBadge(row.status);
+            const sev = sevOf(`${status.label} ${row.title}`);
             return (
               <Card key={row.key} className={styles.item} style={{ borderLeftColor: TILE_COLOR[sev].c }}>
                 <span className={styles.sevPill} style={{ background: TILE_COLOR[sev].bg, color: TILE_COLOR[sev].c }}>
@@ -170,7 +179,7 @@ export function NotificationsPage() {
                   {canEdit && row.entry && row.entry.kind !== "channel" ? (
                     <div className={styles.actionsRow}>
                       <Button size="sm" onClick={() => toggle(row.entry!)}>
-                        {row.status.label === "Active" ? (
+                        {status.label === "Active" ? (
                           <>
                             <Pause size={12} /> Pause
                           </>
@@ -195,7 +204,7 @@ export function NotificationsPage() {
                   ) : null}
                 </div>
                 <div className={styles.itemRight}>
-                  <Badge label={row.status.label} tone={row.status.tone} />
+                  <Badge label={status.label} tone={status.tone} />
                   <div className={styles.itemWhen}>{row.when}</div>
                 </div>
               </Card>

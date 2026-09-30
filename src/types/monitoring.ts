@@ -69,5 +69,7 @@ export interface AuditEvent {
   newValue: string;
   deviceIp: string;
   time: string;
+  role: "Customer" | "Picker" | "Rider" | "Admin";
+  details: string;
   tab: "Inventory" | "Orders & refunds" | "Access" | "Config";
 }

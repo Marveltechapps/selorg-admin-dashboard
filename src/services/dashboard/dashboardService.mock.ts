@@ -74,4 +74,8 @@ export const mockDashboardService: DashboardService = {
     await mockDelay();
     return SNAPSHOT;
   },
+  async getLiveAlerts() {
+    await mockDelay();
+    return SNAPSHOT.alerts;
+  },
 };

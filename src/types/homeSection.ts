@@ -7,6 +7,14 @@ export interface HomeSlide {
   link?: string;
 }
 
+export interface HomePreviewItem {
+  id: string;
+  title: string;
+  imageUrl?: string;
+  price?: number;
+  mrp?: number;
+}
+
 export interface HomeSection {
   id: string;
   section: string;
@@ -23,6 +31,8 @@ export interface HomeSection {
   link?: string;
   layout?: "hero" | "strip" | "scroll" | "grid" | "";
   slides?: HomeSlide[];
+  items?: HomePreviewItem[];
+  itemCount?: number;
 }
 
 export interface HomeBuilderInput {

@@ -57,11 +57,18 @@ const DETAIL_ACTIONS = [
 
 const APP_TABS = ["Home", "Search", "Cart", "Account"];
 
-function previewKind(component: string): "hero" | "carousel" | "strip" | "block" {
+function previewKind(component: string): "hero" | "scroll" | "strip" | "categories" | "products" | "text" | "block" {
   if (/hero/i.test(component)) return "hero";
-  if (/scroll|carousel|collection/i.test(component)) return "carousel";
-  if (/strip|announcement|promotional/i.test(component)) return "strip";
+  if (/scroll/i.test(component)) return "scroll";
+  if (/strip|promotional/i.test(component)) return "strip";
+  if (/category/i.test(component)) return "categories";
+  if (/product|collection/i.test(component)) return "products";
+  if (/announcement|^text$/i.test(component)) return "text";
   return "block";
+}
+
+function rupee(value: number) {
+  return `₹${Math.round(value).toLocaleString("en-IN")}`;
 }
 
 function isLiveSection(section: HomeSection) {
@@ -81,7 +88,12 @@ function PreviewSection({
   onSelect: (section: HomeSection) => void;
 }) {
   const kind = previewKind(section.component);
-  const tiles = variant === "web" ? 3 : 4;
+  const slides = (section.slides ?? []).filter((slide) => slide.imageUrl);
+  const items = section.items ?? [];
+  const more =
+    section.itemCount && section.itemCount > (kind === "products" || kind === "categories" ? items.length : slides.length)
+      ? `Showing ${kind === "products" || kind === "categories" ? items.length : slides.length} of ${section.itemCount}`
+      : "";
 
   return (
     <button
@@ -90,50 +102,81 @@ function PreviewSection({
       data-selected={selected}
       onClick={() => onSelect(section)}
     >
-      {kind === "strip" ? (
-        <div className={styles.previewStrip} data-image={Boolean(section.imageUrl)}>
-          {section.imageUrl ? <img src={section.imageUrl} alt="" className={styles.previewImage} /> : null}
+      {kind === "text" ? (
+        <div className={styles.previewAnnounce}>
           <div className={styles.previewStripName}>{section.section}</div>
           <div className={styles.previewStripBound}>{section.text || section.boundContent}</div>
         </div>
       ) : null}
-      {kind === "hero" ? (
-        <div className={styles.previewHero} data-variant={variant} data-image={Boolean(section.imageUrl)}>
-          {section.imageUrl ? <img src={section.imageUrl} alt="" className={styles.previewImage} /> : null}
-          <div className={styles.previewHeroName}>{section.section}</div>
-          <div className={styles.previewHeroBound}>{section.boundContent}</div>
-        </div>
-      ) : null}
-      {kind === "carousel" ? (
+
+      {kind === "strip" || kind === "hero" || kind === "scroll" ? (
         <div>
           <div className={styles.previewCarouselName}>{section.section}</div>
-          <div className={styles.previewCarouselTiles}>
-            {(section.slides?.filter((slide) => slide.imageUrl).length
-              ? section.slides.filter((slide) => slide.imageUrl).slice(0, 6)
-              : Array.from({ length: tiles }, (_, tile) => ({ id: String(tile), imageUrl: "", title: "" }))
-            ).map((slide) => (
-              <div key={slide.id} className={styles.previewTile}>
-                {slide.imageUrl ? (
-                  <img src={slide.imageUrl} alt="" className={styles.previewTileImage} />
-                ) : (
-                  <div className={styles.previewTileBox} data-variant={variant} />
-                )}
-                <div className={styles.previewTileLine} />
-              </div>
-            ))}
-          </div>
+          {slides.length === 0 ? (
+            <div className={styles.previewEmpty}>Upload a banner to show it here</div>
+          ) : (
+            <div className={styles.bannerRow} data-mode={kind === "scroll" ? "scroll" : "full"}>
+              {slides.map((slide) => (
+                <figure key={slide.id} className={styles.bannerFigure} data-variant={variant} data-tall={kind === "hero" ? "true" : "false"}>
+                  <img src={slide.imageUrl} alt={slide.title} />
+                  {slides.length > 1 ? <figcaption>{slide.title}</figcaption> : null}
+                </figure>
+              ))}
+            </div>
+          )}
         </div>
       ) : null}
+
+      {kind === "categories" || kind === "products" ? (
+        <div>
+          <div className={styles.previewCarouselName}>
+            {section.section}
+            {section.itemCount ? <span className={styles.previewCount}>{section.itemCount}</span> : null}
+          </div>
+          {items.length === 0 ? (
+            <div className={styles.previewEmpty}>
+              {kind === "categories" ? "No categories to show." : "No products in this section."}
+            </div>
+          ) : (
+            <div className={styles.previewCarouselTiles}>
+              {items.map((item) => (
+                <div key={item.id} className={styles.previewTile} data-variant={variant} data-round={kind === "categories"}>
+                  {item.imageUrl ? (
+                    <img src={item.imageUrl} alt="" className={kind === "categories" ? styles.previewCatImage : styles.previewTileImage} />
+                  ) : (
+                    <div className={kind === "categories" ? styles.previewCatImage : styles.previewTileBox} data-variant={variant} />
+                  )}
+                  <div className={styles.previewTileName}>{item.title}</div>
+                  {kind === "products" && typeof item.price === "number" ? (
+                    <div className={styles.previewTilePrice}>
+                      {rupee(item.price)}
+                      {typeof item.mrp === "number" && item.mrp > item.price ? (
+                        <span className={styles.previewTileMrp}>{rupee(item.mrp)}</span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+          {more ? <div className={styles.previewMore}>{more}</div> : null}
+        </div>
+      ) : null}
+
       {kind === "block" ? (
         <div className={styles.previewBlock}>
-          {section.imageUrl ? <img src={section.imageUrl} alt="" className={styles.previewBlockImage} /> : null}
+          {slides.length > 0 ? (
+            <div className={styles.bannerRow} data-mode="full">
+              {slides.map((slide) => (
+                <figure key={slide.id} className={styles.bannerFigure} data-variant={variant}>
+                  <img src={slide.imageUrl} alt={slide.title} />
+                </figure>
+              ))}
+            </div>
+          ) : section.imageUrl ? (
+            <img src={section.imageUrl} alt="" className={styles.previewBlockImage} />
+          ) : null}
           <div className={styles.previewBlockName}>{section.section}</div>
-          {section.imageUrl ? null : (
-            <>
-              <div className={styles.previewBlockLine1} />
-              <div className={styles.previewBlockLine2} />
-            </>
-          )}
           <div className={styles.previewBlockBound}>{section.text || section.boundContent}</div>
         </div>
       ) : null}
@@ -174,6 +217,7 @@ export function HomeBuilderPage() {
   const pending = sections.filter((s) => s.status?.label === "Pending approval").length;
   const canEdit = can("cms-home", "edit");
   const selected = ordered.find((s) => s.id === selectedId) ?? ordered[0];
+  const categoryItems = live.find((section) => /category/i.test(section.component))?.items ?? [];
 
   function selectSection(section: HomeSection) {
     setSelectedId(section.id);
@@ -211,8 +255,7 @@ export function HomeBuilderPage() {
 
   function runDetailAction(label: string, section: HomeSection) {
     if (label === "Preview on device") {
-      const frame = surface === "Web app home" ? "web-preview" : "app-preview";
-      document.getElementById(frame)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      setSurface((current) => (current === "Web app home" ? "Customer app home" : "Web app home"));
       return;
     }
     if (label === "Upload banner") {
@@ -253,7 +296,7 @@ export function HomeBuilderPage() {
     <div className={styles.wrap}>
       <Card className={styles.hintCard}>
         <p className={styles.hint}>
-          Add a hero, strip, or any other block and upload its image. Publishing updates the customer app home and the web home from the same layout.
+          Customer app home shows the phone. Web app home shows the browser. Both use the same live sections, banners, categories, and products.
         </p>
       </Card>
 
@@ -280,13 +323,7 @@ export function HomeBuilderPage() {
             type="button"
             className={styles.tabChip}
             data-active={s === surface}
-            onClick={() => {
-              setSurface(s);
-              document.getElementById(s === "Web app home" ? "web-preview" : "app-preview")?.scrollIntoView({
-                behavior: "smooth",
-                block: "nearest",
-              });
-            }}
+            onClick={() => setSurface(s)}
           >
             {s}
           </button>
@@ -356,8 +393,9 @@ export function HomeBuilderPage() {
           </Card>
         </div>
 
-        <div className={styles.previewStage}>
-          <div className={styles.device} id="app-preview" data-active={surface === "Customer app home"}>
+        <div className={styles.previewStage} data-surface={surface === "Web app home" ? "web" : "app"}>
+          {surface === "Customer app home" ? (
+          <div className={styles.device} id="app-preview">
             <div className={styles.deviceHead}>
               <span className={styles.liveDot} />
               <span className={styles.deviceTitle}>Customer app</span>
@@ -401,8 +439,8 @@ export function HomeBuilderPage() {
             </div>
             <div className={styles.previewCaption}>Phone · disabled and draft sections stay hidden</div>
           </div>
-
-          <div className={styles.device} id="web-preview" data-active={surface === "Web app home"}>
+          ) : (
+          <div className={styles.device} id="web-preview">
             <div className={styles.deviceHead}>
               <span className={styles.liveDot} />
               <span className={styles.deviceTitle}>Web app</span>
@@ -428,6 +466,16 @@ export function HomeBuilderPage() {
               <div className={styles.webBody}>
                 <aside className={styles.webSidebar}>
                   <div className={styles.webSideTitle}>Categories</div>
+                  {categoryItems.length === 0 ? (
+                    <div className={styles.webCat}>All categories</div>
+                  ) : (
+                    categoryItems.map((item) => (
+                      <div key={item.id} className={styles.webCat}>
+                        {item.imageUrl ? <img src={item.imageUrl} alt="" className={styles.webCatImg} /> : <span className={styles.webCatDot} />}
+                        {item.title}
+                      </div>
+                    ))
+                  )}
                 </aside>
                 <div className={styles.webMain}>
                   {live.length === 0 ? (
@@ -458,6 +506,7 @@ export function HomeBuilderPage() {
             </div>
             <div className={styles.previewCaption}>Desktop · category rail and offers sit beside the sections</div>
           </div>
+          )}
         </div>
 
         {selected ? (

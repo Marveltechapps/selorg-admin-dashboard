@@ -94,6 +94,23 @@ export interface RevenueBreakdownRow {
   color: string;
 }
 
+export interface EmployeeReportRow {
+  id: string;
+  name: string;
+  code: string;
+  store: string;
+  role: "picker" | "rider";
+  shifts: number;
+  hours: number;
+  orders: number;
+  items: number;
+  accuracy: number | null;
+  avgMinutes: number | null;
+  onTimeRate: number | null;
+  status: string;
+  online: boolean;
+}
+
 export interface IAnalyticsService {
   getRealtimeMetrics(range: AnalyticsRange): Promise<RealtimeMetrics>;
   getTimeSeries(range: AnalyticsRange): Promise<TimeSeriesPoint[]>;
@@ -107,4 +124,6 @@ export interface IAnalyticsService {
   getPaymentMethods(range: AnalyticsRange): Promise<PaymentMethodRow[]>;
   getFinancialSummary(range: AnalyticsRange): Promise<FinancialSummary>;
   getRevenueBreakdown(range: AnalyticsRange): Promise<RevenueBreakdownRow[]>;
+  getPickerReport(range: AnalyticsRange): Promise<EmployeeReportRow[]>;
+  getRiderReport(range: AnalyticsRange): Promise<EmployeeReportRow[]>;
 }

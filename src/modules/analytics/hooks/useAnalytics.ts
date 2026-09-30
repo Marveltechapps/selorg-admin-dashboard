@@ -79,6 +79,20 @@ export function useFinancialSummary(range: AnalyticsRange) {
   });
 }
 
+export function usePickerReport(range: AnalyticsRange) {
+  return useQuery({
+    queryKey: ["analytics", "pickers", range],
+    queryFn: () => analyticsService.getPickerReport(range),
+  });
+}
+
+export function useRiderReport(range: AnalyticsRange) {
+  return useQuery({
+    queryKey: ["analytics", "riders", range],
+    queryFn: () => analyticsService.getRiderReport(range),
+  });
+}
+
 export function useRevenueBreakdown(range: AnalyticsRange) {
   return useQuery({
     queryKey: ["analytics", "revenue", range],

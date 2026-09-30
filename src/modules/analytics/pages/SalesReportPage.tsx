@@ -3,6 +3,7 @@ import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
+import { ReportExportButton } from "@/modules/analytics/components/ReportExportButton";
 import {
   useRealtimeMetrics,
   useProducts,
@@ -55,17 +56,20 @@ export function SalesReportPage() {
       {/* Range selector */}
       <Card>
         <div className={styles.section}>
-          <div className={styles.rangeBar}>
-            {RANGES.map((r) => (
-              <button
-                key={r}
-                className={styles.rangeBtn}
-                data-active={range === r ? "true" : "false"}
-                onClick={() => setRange(r)}
-              >
-                {r}
-              </button>
-            ))}
+          <div className={styles.topRow}>
+            <div className={styles.rangeBar}>
+              {RANGES.map((r) => (
+                <button
+                  key={r}
+                  className={styles.rangeBtn}
+                  data-active={range === r ? "true" : "false"}
+                  onClick={() => setRange(r)}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <ReportExportButton range={range} report="sales" />
           </div>
         </div>
       </Card>

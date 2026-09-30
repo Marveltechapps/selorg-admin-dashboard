@@ -1,0 +1,140 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.live[data-on="true"] {
+  color: var(--brand);
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mu);
+}
+
+.live[data-on="true"] .liveDot {
+  background: var(--brand);
+  animation: omPulse 2s ease-in-out infinite;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  padding: 14px 16px;
+}
+
+.cardTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardTitle {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--tx);
+  text-decoration: none;
+}
+
+.cardTitle:hover {
+  color: var(--brand);
+}
+
+.count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.step {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bd);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.step[data-done="true"] {
+  color: var(--tx);
+  background: var(--soft);
+}
+
+.step[data-active="true"] {
+  color: #fff;
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rowTitle {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.rowMeta {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--mu);
+}
+
+.empty {
+  margin: 12px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+}

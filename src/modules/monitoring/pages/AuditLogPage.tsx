@@ -3,23 +3,30 @@ import { useAuditLog } from "@/modules/monitoring/hooks/useAuditLog";
 import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
+import { CardSkeleton } from "@/components/ui/Skeleton";
 import { FlowStrip } from "@/components/workspace/FlowStrip";
 import styles from "./AuditLogPage.module.css";
 
 const CONFIG = SYSTEM_CONFIGS.audit;
 const TABS = CONFIG?.tabs ?? [];
+const ROLES = ["All roles", "Customer", "Picker", "Rider", "Admin"] as const;
 
-/** Immutable audit timeline — events are logged, never edited (spec: "you can flag or export,
- * not edit"). No mutation, no service; static seed like the other stream layouts. */
+/** Immutable audit timeline. Events are loaded from the admin audit API and filtered by tab. */
 export function AuditLogPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All events");
-  const { data: apiEvents } = useAuditLog(tab);
+  const [role, setRole] = useState<(typeof ROLES)[number]>("All roles");
+  const { data: apiEvents, isLoading, isError, error, refetch } = useAuditLog();
   const allEvents = apiEvents ?? [];
 
   const filtered = useMemo(
-    () => (tab === "All events" ? allEvents : allEvents.filter((e) => e.tab === tab)),
-    [tab, allEvents]
+    () =>
+      allEvents.filter((event) => {
+        const roleOk = role === "All roles" || event.role === role;
+        const tabOk = tab === "All events" || event.tab === tab;
+        return roleOk && tabOk;
+      }),
+    [tab, role, allEvents]
   );
 
   return (
@@ -40,6 +47,14 @@ export function AuditLogPage() {
       />
 
       <div className={styles.tabs}>
+        {ROLES.map((item) => (
+          <button key={item} type="button" className={styles.tabChip} data-active={item === role} onClick={() => setRole(item)}>
+            {item}
+          </button>
+        ))}
+      </div>
+
+      <div className={styles.tabs}>
         {TABS.map((t) => (
           <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
             {t}
@@ -47,8 +62,12 @@ export function AuditLogPage() {
         ))}
       </div>
 
-      {filtered.length === 0 ? (
-        <EmptyState title={`No events in "${tab}"`} />
+      {isLoading ? (
+        <CardSkeleton />
+      ) : isError ? (
+        <ErrorState message={error instanceof Error ? error.message : "Couldn't load the audit log."} onRetry={() => refetch()} />
+      ) : filtered.length === 0 ? (
+        <EmptyState title={`No events in "${role === "All roles" ? tab : role}"`} description="Customer, picker, rider, and admin actions are listed here with the change and its details." />
       ) : (
         <Card className={styles.feedCard}>
           {filtered.map((event) => (
@@ -57,11 +76,15 @@ export function AuditLogPage() {
               <div className={styles.body}>
                 <div className={styles.top}>
                   <span className={styles.eventName}>{event.event}</span>
+                  <span className={styles.module} data-role={event.role}>{event.role}</span>
                   <span className={styles.module}>{event.module}</span>
                 </div>
                 <div className={styles.meta}>
                   {event.user} · {event.record} · {event.deviceIp}
                 </div>
+                {event.details && event.details !== event.newValue && event.details !== "—" ? (
+                  <div className={styles.details}>{event.details}</div>
+                ) : null}
                 <div className={styles.diff}>
                   <span className={styles.oldValue}>{event.oldValue}</span>
                   <span className={styles.arrow}>→</span>

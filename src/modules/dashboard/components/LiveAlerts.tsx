@@ -3,12 +3,15 @@ import type { DashboardAlert } from "@/modules/dashboard/types";
 import { Card } from "@/components/ui/Card";
 import styles from "./LiveAlerts.module.css";
 
-export function LiveAlerts({ alerts }: { alerts: DashboardAlert[] }) {
+export function LiveAlerts({ alerts, live = false }: { alerts: DashboardAlert[]; live?: boolean }) {
   const navigate = useNavigate();
 
   return (
     <Card className={styles.card}>
-      <div className={styles.title}>Live alerts</div>
+      <div className={styles.titleRow}>
+        <div className={styles.title}>Live alerts</div>
+        <span className={styles.live} data-on={live}>{live ? "Live" : "Refreshing"}</span>
+      </div>
       {alerts.length > 0 ? (
         <>
           <div className={styles.sub}>Needs action now</div>

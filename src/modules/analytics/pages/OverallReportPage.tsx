@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
+import { ReportExportButton } from "@/modules/analytics/components/ReportExportButton";
 import {
   useRealtimeMetrics,
   useFinancialSummary,
@@ -27,12 +27,6 @@ export function OverallReportPage() {
   const realtime = useRealtimeMetrics(range);
   const financial = useFinancialSummary(range);
   const revenue = useRevenueBreakdown(range);
-
-  const API_BASE = (import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333") as string;
-
-  function handleExport() {
-    window.open(`${API_BASE}/api/v1/admin/analytics/export?format=csv&range=${range}&report=financial-summary`);
-  }
 
   const kpis = realtime.data
     ? [
@@ -70,9 +64,7 @@ export function OverallReportPage() {
                 </button>
               ))}
             </div>
-            <Button size="sm" variant="secondary" className={styles.exportBtn} onClick={handleExport}>
-              Export CSV
-            </Button>
+            <ReportExportButton range={range} report="overall" />
           </div>
         </div>
       </Card>

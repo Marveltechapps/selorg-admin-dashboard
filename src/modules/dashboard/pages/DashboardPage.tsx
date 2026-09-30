@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useDashboard, type DashboardRange } from "@/modules/dashboard/hooks/useDashboard";
+import { useLiveAlerts } from "@/modules/dashboard/hooks/useLiveAlerts";
 import { HeroKpis } from "@/modules/dashboard/components/HeroKpis";
 import { OrderFlowChart } from "@/modules/dashboard/components/OrderFlowChart";
 import { LiveAlerts } from "@/modules/dashboard/components/LiveAlerts";
+import { LiveOpsFlow } from "@/modules/dashboard/components/LiveOpsFlow";
 import { StoreOpsTable } from "@/modules/dashboard/components/StoreOpsTable";
 import { SupplyDeliveryPanels } from "@/modules/dashboard/components/SupplyDeliveryPanels";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -19,6 +21,7 @@ const RANGES: { label: string; value: DashboardRange }[] = [
 export function DashboardPage() {
   const [range, setRange] = useState<DashboardRange>("30d");
   const { data, isLoading, isError, refetch } = useDashboard(range);
+  const alerts = useLiveAlerts();
 
   if (isLoading) {
     return (
@@ -55,9 +58,11 @@ export function DashboardPage() {
 
       <KpiStrip kpis={data.opsKpis ?? []} moduleId="dashboard" />
 
+      <LiveOpsFlow />
+
       <div className={styles.row}>
         <OrderFlowChart hourly={data.hourly ?? []} range={range} />
-        <LiveAlerts alerts={data.alerts ?? []} />
+        <LiveAlerts alerts={alerts.data ?? data.alerts ?? []} live={alerts.live} />
       </div>
 
       <div className={styles.row}>
