@@ -8,7 +8,6 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
@@ -135,8 +134,6 @@ export function CategoryTreePage() {
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="categories" />
-
       <KpiStrip
         moduleId="categories"
         kpis={[

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Plus, Upload, Search, ChevronLeft, ChevronRight, Pencil, Printer } from "lucide-react";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
-import { useCatalogProductsPaged, useSetProductPublished, useCreateProduct, useBulkUpload, useGetProduct, useUpdateProduct } from "@/modules/catalog/hooks/useCatalog";
+import { Eye, EyeOff, Plus, Upload, Search, ChevronLeft, ChevronRight, Pencil, Printer, Trash2 } from "lucide-react";
+import { useCatalogProductsPaged, useSetProductPublished, useCreateProduct, useBulkUpload, useGetProduct, useUpdateProduct, useDeleteProduct } from "@/modules/catalog/hooks/useCatalog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
 import { warehouseInventoryService } from "@/services/warehouseInventory/warehouseInventoryService";
 import { ProductFormModal } from "@/modules/catalog/components/ProductFormModal";
@@ -28,6 +28,8 @@ let catalogRefreshedAfterBarcodeEnsure = false;
 
 export function CatalogPage() {
   const [pendingSku, setPendingSku] = useState<string | undefined>(undefined);
+  const [pendingDelete, setPendingDelete] = useState<CatalogProduct | null>(null);
+  const deleteProduct = useDeleteProduct();
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editProductId, setEditProductId] = useState<string | null>(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -169,8 +171,6 @@ export function CatalogPage() {
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="catalog" />
-
       <KpiStrip
         moduleId="catalog"
         kpis={[
@@ -300,6 +300,14 @@ export function CatalogPage() {
                         >
                           <Pencil size={13} />
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => setPendingDelete(p)}
+                          title="Delete product"
+                        >
+                          <Trash2 size={13} />
+                        </Button>
                       </div>
                   ) : null}
                   </div>
@@ -351,6 +359,28 @@ export function CatalogPage() {
         onSubmit={editProductId ? handleEditProduct : handleCreateProduct}
         isLoading={editProductId ? updateProduct.isPending : createProduct.isPending}
         editProduct={editProductId ? (editProductData ?? null) : null}
+      />
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title={`Delete ${pendingDelete?.name ?? "this product"}?`}
+        description="This removes the product from the catalog."
+        confirmLabel="Delete product"
+        tone="danger"
+        isLoading={deleteProduct.isPending}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          deleteProduct.mutate(pendingDelete._id, {
+            onSuccess: () => {
+              pushToast(`${pendingDelete.name} deleted`, "success");
+              setPendingDelete(null);
+            },
+            onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't delete this product", "error"),
+          });
+        }}
       />
 
       <BulkUploadModal

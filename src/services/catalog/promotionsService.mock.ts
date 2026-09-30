@@ -38,6 +38,12 @@ export const mockPromotionsService: PromotionsService = {
     throw new MockApiError("createCoupon not supported in mock");
   },
 
+  async deleteCoupon(id: string): Promise<void> {
+    await mockDelay(180);
+    const coupons = tableFor("coupon");
+    coupons.update((rows) => rows.filter((card) => (card.id || card.code) !== id));
+  },
+
   async setCampaignStatus(kind, code, action) {
     await mockDelay(200);
     const table = tableFor(kind);

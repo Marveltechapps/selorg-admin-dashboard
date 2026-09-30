@@ -1,4 +1,4 @@
-import type { RolesService, ApiRole, RolesKpis } from "./rolesService";
+import type { RolesService, ApiRole, RolesKpis, CreateRoleInput } from "./rolesService";
 
 const MOCK_ROLES: ApiRole[] = [
   { _id: "1", name: "Super Admin", scope: "Global", userCount: 2, moduleCount: 26, sensitiveRights: "All rights", twoFactorRequired: true, status: "system" },
@@ -17,5 +17,28 @@ export const mockRolesService: RolesService = {
   },
   async getKpis(): Promise<RolesKpis> {
     return { total: 8, withRefundRights: 3, withApproveRights: 5, changesLast30d: 17, underReview: 2 };
+  },
+  async saveAccessMatrix(name: string, accessMatrix: string[]): Promise<ApiRole> {
+    const existing = MOCK_ROLES.find((role) => role.name === name);
+    if (existing) {
+      existing.accessMatrix = accessMatrix;
+      return existing;
+    }
+    const created: ApiRole = { _id: String(MOCK_ROLES.length + 1), name, accessMatrix, status: "active" };
+    MOCK_ROLES.push(created);
+    return created;
+  },
+  async createRole(input: CreateRoleInput): Promise<ApiRole> {
+    const created: ApiRole = {
+      _id: String(MOCK_ROLES.length + 1),
+      name: input.name,
+      scope: input.accessScope ?? "Global",
+      accessScope: input.accessScope,
+      accessMatrix: input.accessMatrix,
+      status: "active",
+      userCount: 0,
+    };
+    MOCK_ROLES.push(created);
+    return created;
   },
 };

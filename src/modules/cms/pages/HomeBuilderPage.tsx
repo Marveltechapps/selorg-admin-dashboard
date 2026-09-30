@@ -13,7 +13,6 @@ import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
@@ -23,12 +22,6 @@ import type { WorkspaceRow } from "@/types/common";
 import styles from "./HomeBuilderPage.module.css";
 
 const SURFACES: HomeSection["surface"][] = ["Customer app home", "Web app home"];
-
-const FLOW = ["Section added", "Content bound", "Previewed", "Approved", "Live on home"].map((label) => ({
-  label,
-  actor: "",
-}));
-const FLOW_AT = 3;
 
 const PALETTE = [
   "Hero banner",
@@ -311,10 +304,6 @@ export function HomeBuilderPage() {
           { value: String(ordered.filter((section) => section.imageUrl).length), label: "With images" },
         ]}
       />
-
-      <Card className={styles.flowCard}>
-        <FlowStrip flow={FLOW} activeIndex={FLOW_AT} />
-      </Card>
 
       <div className={styles.tabs}>
         {SURFACES.map((s) => (

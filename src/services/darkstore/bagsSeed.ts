@@ -4,18 +4,27 @@ import type { Badge } from "@/types/common";
 
 const CONFIG = DARKSTORE_CONFIGS.bags;
 
-/** Reshapes the already-transcribed `bags` rows (workspace/data/darkstores.ts) into typed,
- * mutable bags for the progress-card tabs — same reuse pattern as warehouse/inventorySeed.ts. */
+type SourceTab = "Bag queue" | "Awaiting rack" | "Racked" | "Exceptions";
+
+function toBoardTab(source: SourceTab, statusLabel: string): Bag["tab"] | null {
+  if (source === "Exceptions") return "Exceptions";
+  if (source === "Racked" && /collected/i.test(statusLabel)) return "Rider picked";
+  if (source === "Racked") return "Racked";
+  return null;
+}
+
+/** Reshapes the transcribed bags rows into the Packed & Racked board. */
 function buildBags(): Bag[] {
   if (!CONFIG) return [];
-  // Least-advanced to most-advanced — a bag that appears in more than one tab in the source data
-  // (e.g. BAG-000986 sits in both "Bag queue" and "Awaiting rack") keeps its furthest-along tab.
-  const tabs: Bag["tab"][] = ["Bag queue", "Awaiting rack", "Racked", "Exceptions"];
+  const sources: SourceTab[] = ["Racked", "Exceptions"];
   const byId = new Map<string, Bag>();
-  for (const tab of tabs) {
-    const rows = CONFIG.rows[tab] ?? [];
+  for (const source of sources) {
+    const rows = CONFIG.rows[source] ?? [];
     for (const row of rows) {
       const [id, barcode, order, store, picker, scanned, rack, status] = row;
+      const badge = status as Badge;
+      const tab = toBoardTab(source, badge.label);
+      if (!tab) continue;
       const m = /(\d+)\s*\/\s*(\d+)/.exec(scanned as string);
       byId.set(id as string, {
         id: id as string,
@@ -23,10 +32,13 @@ function buildBags(): Bag[] {
         order: order as string,
         store: store as string,
         picker: picker as string,
+        pickerId: "—",
+        riderId: tab === "Rider picked" ? "RDR-01" : "—",
+        riderName: tab === "Rider picked" ? "Assigned rider" : "—",
         scanned: m ? Number(m[1]) : 0,
         total: m ? Number(m[2]) : 1,
         rack: rack as string,
-        status: status as Badge,
+        status: badge,
         tab,
       });
     }

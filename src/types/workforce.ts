@@ -6,7 +6,7 @@ export type { WorkerKind };
 /** A single approved rider or picker on the directory board (rider-dir / picker-dir). */
 export interface WorkforcePerson {
   id: string;
-  /** Public code, PKR- for pickers and RDR- for riders. */
+  /** Public code, PKR-0001 for pickers and RDR-0001 for riders. */
   uniqueId?: string;
   kind: WorkerKind;
   name: string;
@@ -21,6 +21,14 @@ export interface WorkforcePerson {
   stats: { label: string; value: string }[];
   status: Badge;
   tab: string;
+  /** True while the picker is online and picking. */
+  isOnline?: boolean;
+  /** ISO timestamp the current online session started. */
+  onlineSince?: string | null;
+  /** Scheduled shift name, shown while the picker is picking. */
+  shiftName?: string;
+  /** Scheduled shift window, e.g. "6:00 AM – 2:00 PM". */
+  shiftTime?: string;
 }
 
 /** One earning-ledger row (rider-earn / picker-earn). `tab` is the ledger view it belongs to —

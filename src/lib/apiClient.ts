@@ -32,15 +32,20 @@ async function handleResponse<T>(res: Response, isAuthEndpoint = false): Promise
       }
       throw new Error("Authentication required. Please login.");
     }
-    // Location-scope refusals carry a machine-readable code; surface the server's own wording so
-    // the user is told to ask for an assignment rather than shown a generic failure.
-    const err = (data as { error?: { code?: string; message?: string } }).error;
-    if (res.status === 403 && err?.code?.startsWith("SCOPE_")) {
-      const scopeError = new Error(err.message || "You do not have access to this location.");
-      (scopeError as Error & { code?: string }).code = err.code;
+    // Location-scope refusals carry a machine-readable appCode. `error.code` is the HTTP
+    // status number, so only call startsWith on an actual string.
+    const errBody = data as {
+      message?: string;
+      error?: { code?: unknown; appCode?: unknown; message?: string } | string;
+    };
+    const err = errBody.error && typeof errBody.error === "object" ? errBody.error : undefined;
+    const appCode = typeof err?.appCode === "string" ? err.appCode : typeof err?.code === "string" ? err.code : "";
+    if (res.status === 403 && appCode.startsWith("SCOPE_")) {
+      const scopeError = new Error(err?.message || errBody.message || "You do not have access to this location.");
+      (scopeError as Error & { code?: string }).code = appCode;
       throw scopeError;
     }
-    const msg = (data as { message?: string }).message || err?.message || res.statusText || "Request failed";
+    const msg = errBody.message || err?.message || res.statusText || "Request failed";
     throw new Error(msg);
   }
   const body = data as { success?: boolean; data?: T };

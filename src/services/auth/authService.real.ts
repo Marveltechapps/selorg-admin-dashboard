@@ -1,4 +1,6 @@
 import { api } from "@/lib/apiClient";
+import { isAccessMatrix } from "@/constants/accessMatrix";
+import { useAccessMatrixStore } from "@/store/accessMatrixStore";
 import type { AdminScope, AdminUser, Role, ScopedLocation } from "@/types/auth";
 import type { AuthService, LoginRequest, LoginResult } from "@/services/auth/authService";
 
@@ -16,6 +18,7 @@ interface LoginApiResponse {
 interface MeApiResponse {
   user: { id: string; email: string; name?: string; role: string; uniqueId?: string };
   permissions: string[];
+  accessMatrix?: string[] | null;
   scope: AdminScope;
   locations: ScopedLocation[];
 }
@@ -104,7 +107,11 @@ export const realAuthService: AuthService = {
 
   async fetchMe(): Promise<AdminUser> {
     const me = await api.get<MeApiResponse>("/api/v1/admin/auth/me");
-    return toAdminUser(me);
+    const user = toAdminUser(me);
+    if (isAccessMatrix(me.accessMatrix)) {
+      useAccessMatrixStore.getState().setMatrix(user.role, me.accessMatrix);
+    }
+    return user;
   },
 
   async verifyOtp(): Promise<AdminUser> {

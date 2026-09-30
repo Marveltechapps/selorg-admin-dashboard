@@ -8,7 +8,6 @@ import {
   useAvailablePickers,
 } from "@/modules/workforce/hooks/useRoster";
 import { useShiftTemplates } from "@/modules/workforce/hooks/useShifts";
-import { WORKFORCE_CONFIGS } from "@/services/workspace/data/workforce";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -16,14 +15,11 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { RosterEntry, RosterKpis } from "@/types/workforce";
 import type { KpiStat } from "@/types/common";
 import styles from "./RosterPage.module.css";
-
-const CONFIG = WORKFORCE_CONFIGS.roster;
 
 function buildKpiStats(kpis: RosterKpis): KpiStat[] {
   return [
@@ -425,12 +421,6 @@ export function RosterPage() {
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId="roster" />
-
-      {CONFIG && CONFIG.flow.length > 0 ? (
-        <Card className={styles.flowCard}>
-          <FlowStrip flow={CONFIG.flow} activeIndex={CONFIG.flowAt} />
-        </Card>
-      ) : null}
 
       <div className={styles.tabs}>
         {/* Date filter — primary navigation */}

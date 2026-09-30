@@ -1,161 +1,211 @@
-import { useState, useMemo } from "react";
-import { useBags, useMarkRacked } from "@/modules/darkstore/hooks/useBags";
-import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
+import { useMemo, useState } from "react";
+import { useBags } from "@/modules/darkstore/hooks/useBags";
+import { useRacks } from "@/modules/darkstore/hooks/useRacks";
+import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
-import { usePermission } from "@/hooks/usePermission";
-import { useUiStore } from "@/store/uiStore";
-import type { Bag } from "@/types/darkstore";
+import { BarcodeLabel } from "@/components/barcode/BarcodeLabel";
+import type { Bag, DsRack, RackPlacement } from "@/types/darkstore";
 import type { KpiStat } from "@/types/common";
 import styles from "./BagsPage.module.css";
 
-const CONFIG = DARKSTORE_CONFIGS.bags;
-const TABS = CONFIG?.tabs ?? [];
+/** HSD rack id. Rack-A2-Slot1, RA2-S1, and RACK-DS-01-A2 all become Rack-A2-Slot1. */
+function hsdRackCode(raw: string, slot = 1): string {
+  const text = raw.trim();
+  if (!text || text === "—") return "";
+  const fromCode = text.match(/^Rack-([A-Z0-9]+)-Slot(\d+)$/i);
+  if (fromCode) return `Rack-${fromCode[1].toUpperCase()}-Slot${parseInt(fromCode[2], 10)}`;
+  const display = text.match(/^R([A-Z0-9]+)\s*-\s*S(\d+)$/i);
+  if (display) return `Rack-${display[1].toUpperCase()}-Slot${parseInt(display[2], 10)}`;
+  const staging = text.match(/^RACK-.+-([A-Z0-9]+)$/i);
+  const identifier = staging?.[1] ?? (text.match(/^[A-Z0-9]+$/i) ? text : "");
+  if (!identifier) return text;
+  const slotNo = slot > 0 ? slot : 1;
+  return `Rack-${identifier.toUpperCase()}-Slot${slotNo}`;
+}
+
+const TABS = ["Rack awaiting", "Racked", "Exceptions"] as const;
+type BoardTab = (typeof TABS)[number];
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function computeKpis(bags: Bag[]): KpiStat[] {
-  const bagQueue = bags.filter((b) => b.tab === "Bag queue").length;
-  const awaitingRack = bags.filter((b) => b.tab === "Awaiting rack").length;
-  const racked = bags.filter((b) => b.tab === "Racked").length;
-  const readyForRider = bags.filter((b) => b.tab === "Racked" && b.status.label === "Ready").length;
-  const exceptions = bags.filter((b) => b.tab === "Exceptions").length;
+function dash(value: string | undefined): string {
+  const text = (value ?? "").trim();
+  return text && text !== "—" ? text : "—";
+}
 
-  const totalScanned = bags.reduce((sum, b) => sum + b.scanned, 0);
-  const totalItems = bags.reduce((sum, b) => sum + b.total, 0);
-  const scanSuccess = totalItems > 0 ? ((totalScanned / totalItems) * 100).toFixed(1) + "%" : "—";
+function storeBarcode(rack: DsRack): string {
+  const store = (rack.darkStoreCode || "STORE").trim().toUpperCase();
+  const id = (rack.rackIdentifier || "RACK").trim().toUpperCase();
+  const expected = `RACK-${store}-${id}`;
+  const printed = (rack.barcode || "").trim().toUpperCase();
+  if (printed.startsWith(`RACK-${store}-`)) return printed;
+  return expected;
+}
 
+function rackIsOccupied(rack: DsRack): boolean {
+  return rack.occupied > 0 || (rack.placements?.length ?? 0) > 0;
+}
+
+function rackedBag(rack: DsRack, placement: RackPlacement | null, code: string): Bag {
+  return {
+    id: rack.id,
+    barcode: code,
+    order: placement?.orderId || "—",
+    store: rack.darkStoreCode ? `${rack.store} · ${rack.darkStoreCode}` : rack.store,
+    picker: placement?.picker || "—",
+    pickerId: placement?.pickerId || "—",
+    riderId: "—",
+    riderName: "—",
+    scanned: 0,
+    total: 0,
+    rack: code,
+    status: { label: "Occupied", tone: "blue" },
+    tab: "Racked",
+  };
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={styles.field}>
+      <span className={styles.fieldLabel}>{label}</span>
+      <span className={styles.fieldValue}>{dash(value)}</span>
+    </div>
+  );
+}
+
+function computeKpis(emptyRacks: number, racked: number, exceptions: number): KpiStat[] {
   return [
-    { label: "Bags being picked", value: String(bagQueue) },
-    { label: "Awaiting rack placement", value: String(awaitingRack), color: "var(--amber-tx)" },
-    { label: "Bags racked", value: String(racked) },
-    { label: "Ready for rider", value: String(readyForRider) },
-    { label: "Product scan success", value: scanSuccess },
-    { label: "Barcode exceptions", value: String(exceptions), color: "var(--red-tx)" },
+    { label: "Awaiting", value: String(emptyRacks) },
+    { label: "Occupied", value: String(racked), color: "var(--blue-tx)" },
+    { label: "Exceptions", value: String(exceptions), color: exceptions ? "var(--red-tx)" : undefined },
   ];
 }
 
-function progressColor(pct: number): string {
-  if (pct === 100) return "var(--brand)";
-  if (pct >= 50) return "var(--amber-tx)";
-  return "var(--red-tx)";
-}
-
-function BagCard({
-  bag,
-  canMarkRacked,
-  onMarkRacked,
-  isPending,
-}: {
-  bag: Bag;
-  canMarkRacked: boolean;
-  onMarkRacked?: (id: string, rack: string) => void;
-  isPending?: boolean;
-}) {
-  const pct = bag.total > 0 ? Math.round((bag.scanned / bag.total) * 100) : 0;
+function EmptyRackCard({ rack }: { rack: DsRack }) {
+  const barcode = storeBarcode(rack);
   return (
     <Card className={styles.bagCard}>
       <div className={styles.cardTop}>
-        <span className={styles.bagId}>{bag.id}</span>
-        <Badge label={bag.status.label} tone={bag.status.tone} />
+        <span className={styles.bagId}>{barcode}</span>
+        <Badge label="Awaiting" tone="grey" />
       </div>
-      <div className={styles.cardMeta}>
-        {bag.order} · {bag.store}
+      <div className={styles.cardMeta}>{rack.store} · {rack.darkStoreCode}</div>
+      <div className={styles.barcode}>
+        <BarcodeLabel value={barcode} />
       </div>
-      <div className={styles.cardMeta}>{bag.picker !== "—" ? bag.picker : "Unassigned"}</div>
+      <div className={styles.fieldList}>
+        <Field label="Barcode" value={barcode} />
+        <Field label="Dark store" value={rack.darkStoreCode || rack.store} />
+        <Field label="Zone" value={rack.zone} />
+        <Field label="Open slots" value={String(rack.available)} />
+      </div>
+    </Card>
+  );
+}
 
-      <div className={styles.barRow}>
-        <div className={styles.bar}>
-          <div className={styles.barFill} style={{ width: `${pct}%`, background: progressColor(pct) }} />
-        </div>
-        <span className={styles.barLabel}>
-          {bag.scanned} / {bag.total}
-        </span>
+function RackedCard({ bag, barcode }: { bag: Bag; barcode: string }) {
+  return (
+    <Card className={styles.bagCard}>
+      <div className={styles.cardTop}>
+        <span className={styles.bagId}>{barcode || hsdRackCode(bag.rack)}</span>
+        <Badge label="Occupied" tone="blue" />
       </div>
-
-      <div className={styles.remaining} data-done={bag.total - bag.scanned <= 0}>
-        {bag.total - bag.scanned > 0 ? `${bag.total - bag.scanned} item(s) still to scan` : "All items verified"}
-      </div>
-      <div className={styles.cardMeta}>{bag.rack !== "—" ? `Rack ${bag.rack}` : "Not racked"}</div>
-
-      {canMarkRacked && onMarkRacked ? (
-        <div className={styles.cardActions}>
-          <Button
-            size="sm"
-            isLoading={isPending}
-            onClick={() => {
-              const rack = window.prompt("Rack location");
-              if (rack?.trim()) onMarkRacked(bag.id, rack.trim());
-            }}
-          >
-            Mark racked
-          </Button>
+      <div className={styles.cardMeta}>{bag.store !== "—" ? bag.store : "Occupied rack"}</div>
+      {barcode ? (
+        <div className={styles.barcode}>
+          <BarcodeLabel value={barcode} />
         </div>
       ) : null}
+      <div className={styles.fieldList}>
+        <Field label="Rack ID" value={barcode || hsdRackCode(bag.rack)} />
+        <Field label="Barcode" value={barcode} />
+        <Field label="Order ID" value={bag.order} />
+        <Field label="Picker" value={bag.picker} />
+        <Field label="Picker ID" value={bag.pickerId} />
+      </div>
     </Card>
   );
 }
 
 export function BagsPage() {
   const [date, setDate] = useState(todayIso());
-  const [storeFilter, setStoreFilter] = useState("All");
+  const [storeId, setStoreId] = useState("");
+  const [tab, setTab] = useState<BoardTab>("Rack awaiting");
 
-  const { data: bags, isLoading, isError, refetch } = useBags(date);
-  const markRacked = useMarkRacked();
-  const { can } = usePermission();
-  const pushToast = useUiStore((s) => s.pushToast);
-  const [tab, setTab] = useState(TABS[0] ?? "Bag queue");
-  const [rackingId, setRackingId] = useState<string | undefined>(undefined);
+  const { data: darkStores = [] } = useStoreRecords();
+  const selectedStore = darkStores.find((store) => store._id === storeId);
+  const { data: bags, isLoading: bagsLoading, isError: bagsError, refetch: refetchBags } = useBags(date);
+  const { data: racks, isLoading: racksLoading, isError: racksError, refetch: refetchRacks } = useRacks(
+    storeId ? { darkStoreId: storeId } : undefined,
+  );
 
   const allBags = bags ?? [];
-  const stores = useMemo(
-    () => ["All", ...Array.from(new Set(allBags.map((b) => b.store))).sort()],
-    [allBags],
-  );
-  const filtered = useMemo(
-    () => (storeFilter === "All" ? allBags : allBags.filter((b) => b.store === storeFilter)),
-    [allBags, storeFilter],
+  const allRacks = racks ?? [];
+
+  const emptyRacks = useMemo(
+    () => allRacks.filter((rack) => rack.statusRaw !== "inactive" && !rackIsOccupied(rack)),
+    [allRacks],
   );
 
-  if (isLoading) return <CardSkeleton />;
-  if (isError || !bags) return <ErrorState message="Couldn't load bags." onRetry={() => refetch()} />;
+  const occupiedRacks = useMemo(
+    () => allRacks.filter((rack) => rack.statusRaw !== "inactive" && rackIsOccupied(rack)),
+    [allRacks],
+  );
 
-  const canEdit = can("bags", "edit");
-  const liveKpis = computeKpis(filtered);
-
-  function handleMarkRacked(id: string, rack: string) {
-    setRackingId(id);
-    markRacked.mutate(
-      { id, rack },
-      {
-        onSuccess: () => {
-          pushToast(`${id} racked at ${rack}`, "success");
-          setRackingId(undefined);
-        },
-        onError: () => setRackingId(undefined),
+  const racked = useMemo(() => {
+    const cards: Array<{ key: string; bag: Bag; barcode: string }> = [];
+    for (const rack of occupiedRacks) {
+      const barcode = storeBarcode(rack);
+      const placements = rack.placements ?? [];
+      if (placements.length === 0) {
+        cards.push({ key: rack.id, barcode, bag: rackedBag(rack, null, barcode) });
+        continue;
       }
-    );
-  }
+      for (const placement of placements) {
+        cards.push({
+          key: `${rack.id}-${placement.orderId}-${placement.slotNumber}`,
+          barcode,
+          bag: rackedBag(rack, placement, barcode),
+        });
+      }
+    }
+    return cards;
+  }, [occupiedRacks]);
 
-  const byTab = (t: string) => filtered.filter((b) => b.tab === t);
-  const shown = tab === "Exceptions" ? [] : byTab(tab);
-  const exceptions = byTab("Exceptions");
+  const filteredBags = useMemo(
+    () => (selectedStore ? allBags.filter((bag) => bag.store === selectedStore.name) : allBags),
+    [allBags, selectedStore],
+  );
+
+  if (bagsLoading || racksLoading) return <CardSkeleton />;
+  if (bagsError || !bags) return <ErrorState message="Couldn't load packed orders." onRetry={() => refetchBags()} />;
+
+  const exceptions = filteredBags.filter((bag) => bag.tab === "Exceptions");
+  const counts: Record<BoardTab, number> = {
+    "Rack awaiting": emptyRacks.length,
+    Racked: racked.length,
+    Exceptions: exceptions.length,
+  };
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="bags" flow={CONFIG?.flow} activeIndex={CONFIG?.flowAt} />
-
-      <KpiStrip kpis={liveKpis} moduleId="bags" />
+      <KpiStrip kpis={computeKpis(emptyRacks.length, racked.length, exceptions.length)} moduleId="bags" />
 
       <div className={styles.filterBar}>
+        <select className={styles.filterSelect} value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+          <option value="">All dark stores</option>
+          {darkStores.map((store) => (
+            <option key={store._id} value={store._id}>
+              {store.name} ({store.code})
+            </option>
+          ))}
+        </select>
         <input
           type="date"
           className={styles.dateInput}
@@ -163,47 +213,66 @@ export function BagsPage() {
           max={todayIso()}
           onChange={(e) => setDate(e.target.value)}
         />
-        <select className={styles.filterSelect} value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)}>
-          {stores.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        {(storeFilter !== "All" || date !== todayIso()) && (
+        {(storeId || date !== todayIso()) && (
           <button
             type="button"
             className={styles.clearBtn}
-            onClick={() => { setDate(todayIso()); setStoreFilter("All"); }}
+            onClick={() => {
+              setDate(todayIso());
+              setStoreId("");
+            }}
           >
             Clear
           </button>
         )}
       </div>
 
-      {CONFIG && CONFIG.flow.length > 0 ? (
-        <Card className={styles.flowCard}>
-          <FlowStrip flow={CONFIG.flow} activeIndex={CONFIG.flowAt} />
-        </Card>
-      ) : null}
-
       <div className={styles.tabs}>
-        {TABS.map((t) => (
-          <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
-            {t}
+        {TABS.map((name) => (
+          <button key={name} type="button" className={styles.tabChip} data-active={name === tab} onClick={() => setTab(name)}>
+            {name}
+            <span className={styles.tabCount}>{counts[name]}</span>
           </button>
         ))}
       </div>
 
+      {tab === "Rack awaiting" ? (
+        racksError ? (
+          <ErrorState message="Couldn't load racks." onRetry={() => refetchRacks()} />
+        ) : emptyRacks.length === 0 ? (
+          <EmptyState title="No awaiting racks" description="Every active rack at this dark store currently has an order on it." />
+        ) : (
+          <div className={styles.cardGrid}>
+            {emptyRacks.map((rack) => (
+              <EmptyRackCard key={rack.id} rack={rack} />
+            ))}
+          </div>
+        )
+      ) : null}
+
+      {tab === "Racked" ? (
+        racked.length === 0 ? (
+          <EmptyState title="No occupied racks" description="Orders appear here after a picker scans them onto a rack." />
+        ) : (
+          <div className={styles.cardGrid}>
+            {racked.map((card) => (
+              <RackedCard key={card.key} bag={card.bag} barcode={card.barcode} />
+            ))}
+          </div>
+        )
+      ) : null}
+
       {tab === "Exceptions" ? (
         exceptions.length === 0 ? (
-          <EmptyState title="No exceptions" description="No barcode exceptions right now." />
+          <EmptyState title="No exceptions" description="No scan or rack exceptions right now." />
         ) : (
           <div className={styles.alertList}>
             {exceptions.map((bag) => (
-              <Card key={bag.id} className={styles.alertRow}>
+              <Card key={bag.id || bag.order} className={styles.alertRow}>
                 <div className={styles.alertMain}>
-                  <span className={styles.bagId}>{bag.id}</span>
+                  <span className={styles.bagId}>{dash(bag.order)}</span>
                   <span className={styles.cardMeta}>
-                    {bag.order} · {bag.store}
+                    {hsdRackCode(bag.rack) || "—"} · {dash(bag.picker)}
                   </span>
                 </div>
                 <div className={styles.alertEnd}>
@@ -216,21 +285,7 @@ export function BagsPage() {
             ))}
           </div>
         )
-      ) : shown.length === 0 ? (
-        <EmptyState title={`Nothing in "${tab}"`} />
-      ) : (
-        <div className={styles.cardGrid}>
-          {shown.map((bag) => (
-            <BagCard
-              key={bag.id}
-              bag={bag}
-              canMarkRacked={canEdit && tab === "Awaiting rack"}
-              onMarkRacked={handleMarkRacked}
-              isPending={markRacked.isPending && rackingId === bag.id}
-            />
-          ))}
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

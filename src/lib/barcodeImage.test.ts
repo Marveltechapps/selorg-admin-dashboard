@@ -29,6 +29,15 @@ describe("barcode image", () => {
     expect(svg).toContain("SEL-2214");
   });
 
+  it("renders rack barcodes as Code 128", () => {
+    for (const code of ["RACK-DS01-A1", "Rack-A1-Slot3", "RA1 - S1"]) {
+      expect(barcodeSymbology(code)).toBe("code128");
+      const svg = barcodeSvg(code);
+      expect(svg?.includes("<svg")).toBe(true);
+      expect(svg).toContain(code);
+    }
+  });
+
   it("returns null for a blank value", () => {
     expect(barcodeSvg("   ")).toBeNull();
   });

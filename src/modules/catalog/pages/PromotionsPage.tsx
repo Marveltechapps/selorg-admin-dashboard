@@ -8,9 +8,10 @@ import {
   usePromoStats,
   useSetCampaignStatus,
   useCreateCoupon,
+  useDeleteCoupon,
 } from "@/modules/catalog/hooks/usePromotions";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { COMMERCE_CONFIGS } from "@/services/workspace/data/commerce";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -57,12 +58,14 @@ function CampaignGrid({
   canEdit,
   pendingCode,
   onToggle,
+  onDelete,
 }: {
   kind: PromoKind;
   cards: PromoCard[];
   canEdit: boolean;
   pendingCode: string | undefined;
   onToggle: (card: PromoCard) => void;
+  onDelete?: (card: PromoCard) => void;
 }) {
   if (cards.length === 0) {
     return <EmptyState title={`No ${kind === "coupon" ? "coupons" : "promotions"} yet`} />;
@@ -112,17 +115,24 @@ function CampaignGrid({
 
             <div className={styles.window}>{card.window}</div>
 
-            {canEdit && canToggle ? (
+            {canEdit && (canToggle || (kind === "coupon" && card.id && onDelete)) ? (
               <div className={styles.actionRow}>
-                <Button
-                  size="sm"
-                  variant={isLive ? "secondary" : "primary"}
-                  isLoading={pendingCode === card.code}
-                  onClick={() => onToggle(card)}
-                >
-                  {isLive ? <Pause size={13} /> : <Play size={13} />}
-                  {isLive ? "Pause" : "Activate"}
-                </Button>
+                {canToggle ? (
+                  <Button
+                    size="sm"
+                    variant={isLive ? "secondary" : "primary"}
+                    isLoading={pendingCode === card.code}
+                    onClick={() => onToggle(card)}
+                  >
+                    {isLive ? <Pause size={13} /> : <Play size={13} />}
+                    {isLive ? "Pause" : "Activate"}
+                  </Button>
+                ) : null}
+                {kind === "coupon" && card.id && onDelete ? (
+                  <Button size="sm" variant="danger" onClick={() => onDelete(card)}>
+                    Delete
+                  </Button>
+                ) : null}
               </div>
             ) : null}
           </Card>
@@ -214,6 +224,8 @@ export function PromotionsPage() {
   const [pendingCode, setPendingCode] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ViewMode>("workspace");
   const [showCreate, setShowCreate] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<PromoCard | null>(null);
+  const deleteCoupon = useDeleteCoupon();
 
   const { data: stats } = usePromoStats();
   const { data: coupons, isLoading: couponsLoading, isError: couponsError, refetch: refetchCoupons } = useCoupons();
@@ -252,8 +264,6 @@ export function PromotionsPage() {
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="promotions" />
-
       <KpiStrip moduleId="promotions" kpis={[
         { label: "Active coupons",   value: stats ? String(stats.active)  : String((coupons ?? []).filter(c => c.status?.label === "Live").length) },
         { label: "Scheduled",        value: stats ? String(stats.inactive) : String((coupons ?? []).filter(c => c.status?.label === "Scheduled").length) },
@@ -286,7 +296,14 @@ export function PromotionsPage() {
         ) : view === "list" ? (
           <RecordsListTable columns={CONFIG?.columns ?? []} rows={coupons.map(promoToRow)} />
         ) : (
-          <CampaignGrid kind="coupon" cards={coupons} canEdit={canEdit} pendingCode={pendingCode} onToggle={toggle} />
+          <CampaignGrid
+            kind="coupon"
+            cards={coupons}
+            canEdit={canEdit}
+            pendingCode={pendingCode}
+            onToggle={toggle}
+            onDelete={setPendingDelete}
+          />
         )
       ) : null}
 
@@ -386,6 +403,27 @@ export function PromotionsPage() {
           </Card>
         )
       ) : null}
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title={`Delete coupon ${pendingDelete?.code ?? ""}?`}
+        description="This removes the coupon. Existing orders are not changed."
+        confirmLabel="Delete coupon"
+        tone="danger"
+        isLoading={deleteCoupon.isPending}
+        onConfirm={() => {
+          if (!pendingDelete?.id) return;
+          deleteCoupon.mutate(pendingDelete.id, {
+            onSuccess: () => {
+              pushToast(`${pendingDelete.code} deleted`, "success");
+              setPendingDelete(null);
+            },
+            onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't delete this coupon", "error"),
+          });
+        }}
+      />
     </div>
   );
 }

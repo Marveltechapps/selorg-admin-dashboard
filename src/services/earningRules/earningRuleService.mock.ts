@@ -31,6 +31,11 @@ export const mockEarningRuleService: EarningRuleService = {
     return newRule;
   },
 
+  async remove(id) {
+    await mockDelay(180);
+    table.update((rows) => rows.filter((rule) => rule.id !== id));
+  },
+
   async applyAction(id, action) {
     await mockDelay(280);
     let updated: EarningRule | undefined;

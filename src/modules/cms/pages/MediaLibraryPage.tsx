@@ -12,15 +12,11 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import styles from "./MediaLibraryPage.module.css";
 
 const TABS = ["All assets", "Banners", "Product & recipe", "App help", "Unused", "Archived"];
-
-const FLOW = ["Uploaded", "Tagged", "Approved", "In use", "Archived"].map((label) => ({ label, actor: "" }));
-const FLOW_AT = 3;
 
 function formatIcon(format: string) {
   if (format === "SVG") return Shapes;
@@ -134,10 +130,6 @@ export function MediaLibraryPage() {
           { value: String(awaiting), label: "Awaiting approval", color: awaiting ? "var(--amber-tx)" : undefined },
         ]}
       />
-
-      <Card className={styles.flowCard}>
-        <FlowStrip flow={FLOW} activeIndex={FLOW_AT} />
-      </Card>
 
       <input
         ref={fileRef}

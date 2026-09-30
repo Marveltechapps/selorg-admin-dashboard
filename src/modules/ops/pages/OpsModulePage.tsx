@@ -9,8 +9,6 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { DataTable } from "@/components/tables/DataTable";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
@@ -347,8 +345,6 @@ function OpsScreen({ route, screen }: { route: ModuleId; screen: OpsScreenDef })
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId={route} purpose={screen.purpose} />
-
       <Card className={styles.hintCard}>
         <p className={styles.hint}>{screen.hint}</p>
         <div className={styles.hintActions}>
@@ -365,13 +361,6 @@ function OpsScreen({ route, screen }: { route: ModuleId; screen: OpsScreenDef })
       </Card>
 
       <KpiStrip kpis={displayKpis} moduleId={route} />
-
-      {screen.flow.length ? (
-        <Card className={styles.flowCard}>
-          <span className={styles.flowLabel}>Flow</span>
-          <FlowStrip flow={screen.flow} activeIndex={screen.flowAt} />
-        </Card>
-      ) : null}
 
       <div className={styles.toolbar}>
         {screen.tabs.map((t) => (

@@ -56,6 +56,7 @@ function normaliseCoupon(raw: RawCoupon, kind: PromoKind = "coupon"): PromoCard 
 
   return {
     kind,
+    id: raw._id,
     code: raw.code,
     type: typeLabel,
     scope: "All orders",
@@ -112,6 +113,10 @@ export const realPromotionsService: PromotionsService = {
     void kind;
     const raw = await api.put<RawCoupon>(`/api/v1/customer/admin/coupons/${code}`, { status: action === "activate" ? "active" : "paused", isActive: action === "activate" });
     return normaliseCoupon(raw, kind);
+  },
+
+  async deleteCoupon(id: string): Promise<void> {
+    await api.delete(`/api/v1/customer/admin/coupons/${id}`);
   },
 
   async createCoupon(input: CreateCouponInput): Promise<PromoCard> {

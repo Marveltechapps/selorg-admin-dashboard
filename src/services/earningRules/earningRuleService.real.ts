@@ -32,6 +32,10 @@ export const realEarningRuleService: EarningRuleService = {
     return r as EarningRule;
   },
 
+  async remove(id: string): Promise<void> {
+    await api.delete(`/api/v1/admin/config/earning-rules/${id}`);
+  },
+
   async applyAction(id: string, action: EarningRuleAction): Promise<EarningRule> {
     const res = await api.put<unknown>(`/api/v1/admin/config/earning-rules/${id}`, { action });
     const r = (res as Record<string, unknown>)["data"] ?? res;

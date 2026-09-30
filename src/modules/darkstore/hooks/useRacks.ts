@@ -18,6 +18,13 @@ export interface StagingRackRecord {
   status: "active" | "inactive";
   barcode: string;
   labelPrinted: boolean;
+  placements?: Array<{
+    rackCode: string;
+    slotNumber: number;
+    orderId: string;
+    pickerId: string;
+    picker: string;
+  }>;
   createdAt: string;
   updatedAt: string;
 }
@@ -70,6 +77,7 @@ function toRack(r: StagingRackRecord): DsRack {
     available: r.availableSlots,
     statusRaw: r.status,
     labelPrinted: r.labelPrinted,
+    placements: r.placements ?? [],
     status: { label: r.status === "active" ? "Active" : "Inactive", tone: tone(r.status) },
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
@@ -88,7 +96,7 @@ export function useRacks(params?: { darkStoreId?: string; status?: string; zone?
   if (params?.darkStoreId) search.set("darkStoreId", params.darkStoreId);
   if (params?.status) search.set("status", params.status);
   if (params?.zone) search.set("zone", params.zone);
-  search.set("limit", "100");
+  search.set("limit", "2000");
   const qs = search.toString();
 
   return useQuery({

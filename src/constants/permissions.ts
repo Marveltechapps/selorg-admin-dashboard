@@ -1,6 +1,8 @@
 import type { AdminScope, LocationType, PermissionAction, Role } from "@/types/auth";
-import type { ModuleId } from "@/constants/nav";
+import type { ModuleId, NavGroup } from "@/constants/nav";
 import { NAV_GROUPS } from "@/constants/nav";
+import { matrixGrant, type AccessMatrices } from "@/constants/accessMatrix";
+import { useAccessMatrixStore } from "@/store/accessMatrixStore";
 
 /**
  * Reconstructed from the Roles & Permissions screen in the approved design (8 roles, per-module
@@ -39,9 +41,11 @@ const OWNED_MODULES: Partial<Record<Role, ModuleId[]>> = {
     "racks",
     "scanner",
     "scan-history",
+    "orders",
     "picker-approvals",
     "picker-dir",
     "picker-support",
+    "rider-dir",
   ],
   "Rider Manager": [
     "riders",
@@ -124,8 +128,13 @@ function moduleLocationType(moduleId: ModuleId): LocationType | undefined {
  * Role alone was not enough: the Dark Stores nav group lists Warehouse Manager among its roles,
  * so a warehouse manager saw dark-store modules. The scope's location types settle it.
  */
-export function moduleVisible(role: Role, scope: AdminScope | null | undefined, moduleId: ModuleId): boolean {
-  if (!moduleVisibleToRole(moduleId, role)) return false;
+export function moduleVisible(
+  role: Role,
+  scope: AdminScope | null | undefined,
+  moduleId: ModuleId,
+  matrices?: AccessMatrices,
+): boolean {
+  if (!moduleVisibleToRole(moduleId, role, matrices)) return false;
   const needed = moduleLocationType(moduleId);
   if (!needed) return true;
   // Super Admin keeps sight of everything even before /me has populated a scope.
@@ -137,24 +146,82 @@ export function moduleVisible(role: Role, scope: AdminScope | null | undefined, 
 
 const STALL_MANAGER_MODULES: ModuleId[] = ["stall-home", "stall-my-records", "account"];
 
-function moduleVisibleToRole(moduleId: ModuleId, role: Role): boolean {
-  if (role === "Stall Manager") return STALL_MANAGER_MODULES.includes(moduleId);
-  if (ALWAYS_VISIBLE_MODULES.includes(moduleId)) return true;
-  const group = NAV_GROUPS.find((g) => g.items.some((i) => i.id === moduleId));
-  if (!group) {
-    const parent = SUB_MODULE_PARENT[moduleId];
-    return parent ? moduleVisibleToRole(parent, role) : false;
-  }
-  return group.roles === null || group.roles.includes(role);
+function publishedMatrices(matrices?: AccessMatrices): AccessMatrices {
+  return matrices ?? useAccessMatrixStore.getState().byRole;
 }
 
-export function hasPermission(role: Role, moduleId: ModuleId, action: PermissionAction): boolean {
+/**
+ * Sidebar placement. "My store" — that store's pickers and riders — is only for a Dark Store
+ * Manager. Workforce keeps the same screens for the roles listed on that group.
+ */
+export function showNavItem(
+  role: Role,
+  scope: AdminScope | null | undefined,
+  group: NavGroup,
+  moduleId: ModuleId,
+  matrices?: AccessMatrices,
+): boolean {
+  if (group.label === "My store") {
+    return role === "Dark Store Manager" && moduleVisible(role, scope, moduleId, matrices);
+  }
+  const listed = group.roles === null || group.roles.includes(role);
+  const grid = publishedMatrices(matrices)[role];
+  const grantedByMatrix = grid ? matrixGrant(grid, moduleId, "view") === true : false;
+  if (!listed && !grantedByMatrix) return false;
+  return moduleVisible(role, scope, moduleId, matrices);
+}
+
+/** A saved grid wins for modules it covers. Null means "use the static role rules". */
+function grantFromMatrix(
+  role: Role,
+  moduleId: ModuleId,
+  action: PermissionAction,
+  matrices?: AccessMatrices,
+): boolean | null {
+  const grid = publishedMatrices(matrices)[role];
+  if (!grid) return null;
+  const direct = matrixGrant(grid, moduleId, action);
+  if (direct !== null) return direct;
+  const parent = SUB_MODULE_PARENT[moduleId];
+  return parent ? matrixGrant(grid, parent, action) : null;
+}
+
+function moduleVisibleToRole(moduleId: ModuleId, role: Role, matrices?: AccessMatrices): boolean {
+  const saved = grantFromMatrix(role, moduleId, "view", matrices);
+  if (saved !== null) {
+    // Super Admin always keeps the screen that publishes access, so a saved grid cannot lock them out.
+    if (role === "Super Admin" && (moduleId === "roles" || moduleId === "account")) return true;
+    return saved;
+  }
+  if (role === "Stall Manager") return STALL_MANAGER_MODULES.includes(moduleId);
+  if (ALWAYS_VISIBLE_MODULES.includes(moduleId)) return true;
+  const groups = NAV_GROUPS.filter((g) => g.items.some((i) => i.id === moduleId));
+  if (groups.length === 0) {
+    const parent = SUB_MODULE_PARENT[moduleId];
+    return parent ? moduleVisibleToRole(parent, role, matrices) : false;
+  }
+  return groups.some((group) => group.roles === null || group.roles.includes(role));
+}
+
+export function hasPermission(
+  role: Role,
+  moduleId: ModuleId,
+  action: PermissionAction,
+  matrices?: AccessMatrices,
+): boolean {
+  const savedView = grantFromMatrix(role, moduleId, "view", matrices);
+  if (savedView !== null) {
+    if (role === "Super Admin" && moduleId === "roles") return true;
+    if (!savedView) return false;
+    if (action === "view") return true;
+    return grantFromMatrix(role, moduleId, action, matrices) === true;
+  }
   if (role === "Super Admin") return true;
-  if (!moduleVisibleToRole(moduleId, role)) return false;
+  if (!moduleVisibleToRole(moduleId, role, matrices)) return false;
 
   switch (action) {
     case "view":
-      return moduleVisibleToRole(moduleId, role);
+      return moduleVisibleToRole(moduleId, role, matrices);
     case "export":
       return role === "Operations Admin" || EXPORT_ROLES.includes(role);
     case "delete":

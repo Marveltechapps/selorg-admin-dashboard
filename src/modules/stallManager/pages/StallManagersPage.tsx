@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FieldLabel, Input } from "@/components/ui/Input";
 import { stallAdminApi, type IssuedCredentials } from "@/modules/stallManager/api";
 import styles from "@/modules/stallManager/stall.module.css";
@@ -22,6 +23,7 @@ export function StallManagersPage() {
   const [issued, setIssued] = useState<IssuedCredentials | null>(null);
   const [resetFor, setResetFor] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<{ kind: "manager" | "stall"; id: string; label: string } | null>(null);
 
   const refresh = async () => {
     await Promise.all([
@@ -63,6 +65,22 @@ export function StallManagersPage() {
     onError: (err: Error) => setManagerError(err.message),
   });
 
+  const removeManager = useMutation({
+    mutationFn: stallAdminApi.deleteManager,
+    onSuccess: async () => {
+      setPendingDelete(null);
+      await refresh();
+    },
+    onError: (err: Error) => setManagerError(err.message),
+  });
+  const removeStall = useMutation({
+    mutationFn: stallAdminApi.deleteStall,
+    onSuccess: async () => {
+      setPendingDelete(null);
+      await refresh();
+    },
+    onError: (err: Error) => setStallError(err.message),
+  });
   const setStallStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "active" | "inactive" }) =>
       stallAdminApi.setStallStatus(id, status),
@@ -287,6 +305,13 @@ export function StallManagersPage() {
                       <Button size="sm" variant="ghost" onClick={() => setResetFor(manager.id)}>
                         Reset password
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => setPendingDelete({ kind: "manager", id: manager.id, label: manager.name })}
+                      >
+                        Delete
+                      </Button>
                     </div>
                     {resetFor === manager.id ? (
                       <form
@@ -351,19 +376,28 @@ export function StallManagersPage() {
                     <Badge label={stall.status === "active" ? "Active" : "Inactive"} tone={stall.status === "active" ? "green" : "grey"} />
                   </td>
                   <td>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      isLoading={setStallStatus.isPending}
-                      onClick={() =>
-                        setStallStatus.mutate({
-                          id: stall.id,
-                          status: stall.status === "active" ? "inactive" : "active",
-                        })
-                      }
-                    >
-                      {stall.status === "active" ? "Deactivate stall" : "Activate stall"}
-                    </Button>
+                    <div className={styles.rowActions}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        isLoading={setStallStatus.isPending}
+                        onClick={() =>
+                          setStallStatus.mutate({
+                            id: stall.id,
+                            status: stall.status === "active" ? "inactive" : "active",
+                          })
+                        }
+                      >
+                        {stall.status === "active" ? "Deactivate stall" : "Activate stall"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => setPendingDelete({ kind: "stall", id: stall.id, label: stall.name })}
+                      >
+                        Delete
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -371,6 +405,26 @@ export function StallManagersPage() {
           </tbody>
         </table>
       </div>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title={pendingDelete?.kind === "stall" ? `Delete ${pendingDelete.label}?` : `Delete ${pendingDelete?.label ?? "this manager"}?`}
+        description={
+          pendingDelete?.kind === "stall"
+            ? "This removes the stall and the customer records stored on it. The manager account stays, without this stall."
+            : "This removes the stall manager login and releases the stall."
+        }
+        confirmLabel="Delete"
+        tone="danger"
+        isLoading={removeManager.isPending || removeStall.isPending}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          if (pendingDelete.kind === "stall") removeStall.mutate(pendingDelete.id);
+          else removeManager.mutate(pendingDelete.id);
+        }}
+      />
     </div>
   );
 }

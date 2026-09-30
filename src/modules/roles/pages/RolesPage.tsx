@@ -1,44 +1,106 @@
-import { useState } from "react";
+import { useState, type FormEvent, type MouseEvent } from "react";
 import { ROLES } from "@/types/auth";
 import type { Role } from "@/types/auth";
-import { PERM_MODULES, PERM_COLS, PERM_GRID, ROLE_SCOPE, PERM_TOTAL, grantedCount } from "@/constants/permissionMatrix";
+import { isAccessMatrix } from "@/constants/accessMatrix";
+import { PERM_MODULES, PERM_COLS, PERM_GRID, ROLE_SCOPE, PERM_TOTAL } from "@/constants/permissionMatrix";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
-import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
-import { RecordsListTable } from "@/components/workspace/RecordsListTable";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
+import { Input, FieldLabel } from "@/components/ui/Input";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import { useRolesList, useRolesKpis } from "@/modules/roles/hooks/useRoles";
-import { roleToRow } from "@/services/roles/rolesService";
-import type { WorkspaceRow } from "@/types/common";
+import { useAccessMatrixStore } from "@/store/accessMatrixStore";
+import { useCreateRole, useRolesKpis, useRolesList, useSaveRoleMatrix } from "@/modules/roles/hooks/useRoles";
+import type { ApiRole } from "@/services/roles";
 import styles from "./RolesPage.module.css";
 
-const FLOW = ["Role defined", "Modules selected", "Permissions set", "Reviewed", "Published", "Audited"].map(
-  (label) => ({ label, actor: "" })
-);
+const BLANK_MATRIX = PERM_MODULES.map(() => "0".repeat(PERM_COLS.length));
 
-const ROLE_LIST_COLUMNS = ["Role", "Scope", "Users", "Modules", "Sensitive rights", "2FA", "Updated", "Status"];
+const SCOPE_LABEL: Record<string, string> = {
+  global: "Global — all locations",
+  zone: "Zone scope",
+  store: "Store scope",
+};
+
+function isBuiltInRole(name: string): name is Role {
+  return (ROLES as readonly string[]).includes(name);
+}
+
+function countGranted(rows: string[]): number {
+  return rows.join("").split("1").length - 1;
+}
+
+function toggleCell(rows: string[], moduleIndex: number, actionIndex: number): string[] {
+  return rows.map((row, index) => {
+    if (index !== moduleIndex) return row;
+    const cells = row.split("");
+    cells[actionIndex] = cells[actionIndex] === "1" ? "0" : "1";
+    return cells.join("");
+  });
+}
 
 export function RolesPage() {
-  const [role, setRole] = useState<Role>(ROLES[0]);
-  const [view, setView] = useState<ViewMode>("workspace");
+  const [role, setRole] = useState<string>(ROLES[0]);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createdRoles, setCreatedRoles] = useState<ApiRole[]>([]);
+  const [localMatrices, setLocalMatrices] = useState<Record<string, string[]>>({});
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
-
+  const storedMatrix = useAccessMatrixStore((s) => (isBuiltInRole(role) ? s.byRole[role] : undefined));
+  const storedByRole = useAccessMatrixStore((s) => s.byRole);
+  const saveMatrix = useSaveRoleMatrix();
   const { data: apiRoles } = useRolesList();
+
   const { data: kpis } = useRolesKpis();
 
-  const grid = PERM_GRID[role];
-  const granted = grantedCount(role);
+  const rolesByName = new Map<string, ApiRole>();
+  for (const item of apiRoles ?? []) rolesByName.set(item.name, item);
+  for (const item of createdRoles) {
+    if (!rolesByName.has(item.name)) rolesByName.set(item.name, item);
+  }
+  const roleNames = [...ROLES, ...[...rolesByName.keys()].filter((name) => !isBuiltInRole(name))];
+  const apiMatrix = rolesByName.get(role)?.accessMatrix;
+  const published = isBuiltInRole(role)
+    ? (storedMatrix ?? PERM_GRID[role])
+    : (localMatrices[role] ?? (isAccessMatrix(apiMatrix) ? apiMatrix : BLANK_MATRIX));
+  const scopeLabel = isBuiltInRole(role)
+    ? ROLE_SCOPE[role]
+    : SCOPE_LABEL[rolesByName.get(role)?.accessScope ?? ""] ?? rolesByName.get(role)?.description ?? "Custom role";
+
+  const grid = draft ?? published;
+  const granted = countGranted(grid);
+  const dirty = draft !== null && draft.join() !== published.join();
   const canEdit = can("roles", "edit");
 
-  const listRows: WorkspaceRow[] = (apiRoles ?? []).map(roleToRow);
+  function selectRole(next: string) {
+    setRole(next);
+    setDraft(null);
+  }
+
+  function matrixFor(name: string): string[] {
+    if (name === role) return grid;
+    if (isBuiltInRole(name)) return storedByRole[name] ?? PERM_GRID[name];
+    const matrix = rolesByName.get(name)?.accessMatrix;
+    return isAccessMatrix(matrix) ? matrix : BLANK_MATRIX;
+  }
+
+  async function save() {
+    if (!draft) return;
+    try {
+      await saveMatrix.mutateAsync({ name: role, accessMatrix: draft });
+      if (!isBuiltInRole(role)) setLocalMatrices((current) => ({ ...current, [role]: draft }));
+      setDraft(null);
+      pushToast(`${role} access saved. Navigation and actions now follow this grid.`, "success");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not save this role";
+      pushToast(message, "error");
+    }
+  }
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="roles" flow={FLOW} />
-
       <KpiStrip
         moduleId="roles"
         kpis={[
@@ -50,33 +112,24 @@ export function RolesPage() {
         ]}
       />
 
-      <div className={styles.headerRow}>
-        <ViewToggle view={view} onChange={setView} />
-      </div>
-
-      {view === "list" ? (
-        <RecordsListTable
-          columns={ROLE_LIST_COLUMNS}
-          rows={listRows}
-          onRowClick={(i) => {
-            const rowName = listRows[i]?.[0];
-            const r = ROLES.find((x) => x === rowName);
-            if (r) setRole(r);
-            setView("workspace");
-          }}
-        />
-      ) : (
       <div className={styles.board}>
         <Card className={styles.rolesCard}>
-          <div className={styles.rolesTitle}>Roles</div>
+          <div className={styles.rolesHead}>
+            <div className={styles.rolesTitle}>Roles</div>
+            {canEdit ? (
+              <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+                Create role
+              </Button>
+            ) : null}
+          </div>
           <div className={styles.rolesList}>
-            {ROLES.map((r) => (
+            {roleNames.map((r) => (
               <button
                 key={r}
                 type="button"
                 className={styles.roleItem}
                 data-active={r === role}
-                onClick={() => setRole(r)}
+                onClick={() => selectRole(r)}
               >
                 {r}
               </button>
@@ -88,16 +141,22 @@ export function RolesPage() {
           <div className={styles.matrixHeader}>
             <div>
               <div className={styles.matrixRole}>{role}</div>
-              <div className={styles.matrixScope}>{ROLE_SCOPE[role]}</div>
+              <div className={styles.matrixScope}>{scopeLabel}</div>
             </div>
             <div className={styles.matrixHeaderRight}>
               <div className={styles.matrixGranted}>
                 {granted} / {PERM_TOTAL} granted
               </div>
-              {canEdit ? (
-                <button type="button" className={styles.editBtn} onClick={() => pushToast(`Edit role — ${role}`, "info")}>
-                  Edit role
-                </button>
+              {canEdit && dirty ? (
+                <>
+                  <span className={styles.unsaved}>Unsaved</span>
+                  <Button size="sm" onClick={() => setDraft(null)} disabled={saveMatrix.isPending}>
+                    Discard
+                  </Button>
+                  <Button variant="primary" size="sm" isLoading={saveMatrix.isPending} onClick={() => void save()}>
+                    Save
+                  </Button>
+                </>
               ) : null}
             </div>
           </div>
@@ -124,8 +183,12 @@ export function RolesPage() {
                             type="button"
                             className={styles.permMark}
                             data-on={on}
-                            disabled={!canEdit}
-                            onClick={() => pushToast(`Edit permissions — ${role} · ${m} · ${c}`, "info")}
+                            aria-pressed={on}
+                            disabled={!canEdit || saveMatrix.isPending}
+                            onClick={() => {
+                              if (!canEdit) return;
+                              setDraft(toggleCell(grid, i, j));
+                            }}
                           >
                             {on ? "✓" : "–"}
                           </button>
@@ -139,7 +202,135 @@ export function RolesPage() {
           </div>
         </Card>
       </div>
-      )}
+
+      <CreateRoleDialog
+        open={createOpen}
+        existingNames={roleNames}
+        sourceNames={roleNames}
+        matrixFor={matrixFor}
+        onOpenChange={setCreateOpen}
+        onCreated={(created) => {
+          setCreatedRoles((current) => [...current.filter((item) => item.name !== created.name), created]);
+          if (isAccessMatrix(created.accessMatrix)) {
+            setLocalMatrices((current) => ({ ...current, [created.name]: created.accessMatrix as string[] }));
+          }
+          selectRole(created.name);
+          pushToast(`${created.name} created. Set its permissions on the grid, then save.`, "success");
+        }}
+      />
     </div>
+  );
+}
+
+function CreateRoleDialog({
+  open,
+  existingNames,
+  sourceNames,
+  matrixFor,
+  onOpenChange,
+  onCreated,
+}: {
+  open: boolean;
+  existingNames: string[];
+  sourceNames: string[];
+  matrixFor: (name: string) => string[];
+  onOpenChange: (open: boolean) => void;
+  onCreated: (role: ApiRole) => void;
+}) {
+  const createRole = useCreateRole();
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [accessScope, setAccessScope] = useState<"global" | "zone" | "store">("global");
+  const [copyFrom, setCopyFrom] = useState("");
+  const [error, setError] = useState("");
+
+  function reset() {
+    setName("");
+    setDescription("");
+    setAccessScope("global");
+    setCopyFrom("");
+    setError("");
+  }
+
+  async function submit(event?: FormEvent | MouseEvent) {
+    event?.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError("Role name is required");
+      return;
+    }
+    if (existingNames.some((existing) => existing.toLowerCase() === trimmed.toLowerCase())) {
+      setError("A role with this name already exists");
+      return;
+    }
+    setError("");
+    try {
+      const created = await createRole.mutateAsync({
+        name: trimmed,
+        description: description.trim() || undefined,
+        roleType: "custom",
+        permissions: ["console.access"],
+        accessScope,
+        accessMatrix: copyFrom ? matrixFor(copyFrom) : BLANK_MATRIX,
+      });
+      reset();
+      onOpenChange(false);
+      onCreated({ ...created, name: created.name || trimmed, accessScope: created.accessScope ?? accessScope, accessMatrix: created.accessMatrix ?? (copyFrom ? matrixFor(copyFrom) : BLANK_MATRIX) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create this role");
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) reset();
+        onOpenChange(next);
+      }}
+      title="Create role"
+      description="Adds a custom role to Roles & Permissions. Permissions start blank unless you copy another role."
+      footer={
+        <div className={styles.dialogActions}>
+          <Button size="sm" onClick={() => onOpenChange(false)} disabled={createRole.isPending}>
+            Cancel
+          </Button>
+          <Button variant="primary" size="sm" isLoading={createRole.isPending} onClick={(event) => void submit(event)}>
+            Create role
+          </Button>
+        </div>
+      }
+    >
+      <form className={styles.form} onSubmit={(event) => void submit(event)}>
+        {error ? <div className={styles.formError}>{error}</div> : null}
+        <div>
+          <FieldLabel>Role name *</FieldLabel>
+          <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Shift Lead" autoFocus />
+        </div>
+        <div>
+          <FieldLabel>Description</FieldLabel>
+          <Input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What this role is for" />
+        </div>
+        <label className={styles.field}>
+          <FieldLabel>Access scope</FieldLabel>
+          <select className={styles.select} value={accessScope} onChange={(event) => setAccessScope(event.target.value as "global" | "zone" | "store")}>
+            <option value="global">Global</option>
+            <option value="zone">Zone</option>
+            <option value="store">Store</option>
+          </select>
+        </label>
+        <label className={styles.field}>
+          <FieldLabel>Copy permissions from</FieldLabel>
+          <select className={styles.select} value={copyFrom} onChange={(event) => setCopyFrom(event.target.value)}>
+            <option value="">Blank grid</option>
+            {sourceNames.map((source) => (
+              <option key={source} value={source}>
+                {source}
+              </option>
+            ))}
+          </select>
+        </label>
+      </form>
+    </Dialog>
   );
 }

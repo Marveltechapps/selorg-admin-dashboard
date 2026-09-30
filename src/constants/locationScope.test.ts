@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { moduleVisible } from "@/constants/permissions";
+import { NAV_GROUPS } from "@/constants/nav";
+import { moduleVisible, showNavItem } from "@/constants/permissions";
 import { mapRole, scopeLabel } from "@/services/auth/authService.real";
 import type { AdminScope } from "@/types/auth";
 
@@ -54,6 +55,18 @@ describe("moduleVisible — location class gating", () => {
   it("leaves non-location modules governed by role alone", () => {
     expect(moduleVisible("Dark Store Manager", storeScope, "orders")).toBe(true);
     expect(moduleVisible("Dark Store Manager", storeScope, "catalog")).toBe(false);
+  });
+
+  it("shows a Dark Store Manager the pickers and riders for their store", () => {
+    const myStore = NAV_GROUPS.find((group) => group.label === "My store")!;
+    const workforce = NAV_GROUPS.find((group) => group.label === "Workforce")!;
+    expect(moduleVisible("Dark Store Manager", storeScope, "picker-dir")).toBe(true);
+    expect(moduleVisible("Dark Store Manager", storeScope, "rider-dir")).toBe(true);
+    expect(moduleVisible("Warehouse Manager", warehouseScope, "picker-dir")).toBe(false);
+    expect(showNavItem("Dark Store Manager", storeScope, myStore, "picker-dir")).toBe(true);
+    expect(showNavItem("Dark Store Manager", storeScope, workforce, "picker-dir")).toBe(false);
+    expect(showNavItem("Super Admin", null, myStore, "picker-dir")).toBe(false);
+    expect(showNavItem("Super Admin", null, workforce, "picker-dir")).toBe(true);
   });
 
   it("shows both classes to a global scope", () => {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { FieldLabel, Input } from "@/components/ui/Input";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatRecordedAt, stallSelfApi, type RecordInput } from "@/modules/stallManager/api";
@@ -14,11 +15,14 @@ const EMPTY: RecordInput = {
   appDownloaded: false,
   orderPlaced: false,
   notes: "",
+  stallId: "",
 };
 
 export function MyRecordsPage() {
   const queryClient = useQueryClient();
+  const dashboard = useQuery({ queryKey: ["stall-me"], queryFn: stallSelfApi.me });
   const records = useQuery({ queryKey: ["my-stall-records"], queryFn: stallSelfApi.records });
+  const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<RecordInput>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,9 +39,7 @@ export function MyRecordsPage() {
     mutationFn: (body: RecordInput) =>
       editingId ? stallSelfApi.updateRecord(editingId, body) : stallSelfApi.createRecord(body),
     onSuccess: async () => {
-      setForm(EMPTY);
-      setEditingId(null);
-      setError(null);
+      closeForm();
       await refresh();
     },
     onError: (err: Error) => setError(err.message),
@@ -50,6 +52,20 @@ export function MyRecordsPage() {
       await refresh();
     },
   });
+
+  function closeForm() {
+    setFormOpen(false);
+    setForm(EMPTY);
+    setEditingId(null);
+    setError(null);
+  }
+
+  function openAdd() {
+    setEditingId(null);
+    setForm(EMPTY);
+    setError(null);
+    setFormOpen(true);
+  }
 
   function setFlag(key: "appDownloaded" | "orderPlaced", value: boolean) {
     setForm((current) => {
@@ -68,18 +84,62 @@ export function MyRecordsPage() {
             Log the customer, whether they downloaded the Selorg app, and whether they placed an order.
           </div>
         </div>
+        <Button variant="primary" onClick={openAdd}>
+          Add record
+        </Button>
       </div>
 
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          if (!open) closeForm();
+        }}
+        title={editingId ? "Update record" : "Add record"}
+        description="Customer name, mobile, locality, and whether they downloaded the app or placed an order."
+        footer={
+          <div className={styles.actions}>
+            <Button type="button" variant="ghost" onClick={closeForm} disabled={save.isPending}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="stall-record-form"
+              variant="primary"
+              isLoading={save.isPending}
+            >
+              Save record
+            </Button>
+          </div>
+        }
+      >
       <form
-        className={styles.card}
+        id="stall-record-form"
         onSubmit={(event) => {
           event.preventDefault();
           setError(null);
-          save.mutate({ ...form, notes: form.notes?.trim() || undefined });
+          save.mutate({ ...form, notes: form.notes?.trim() || undefined, stallId: form.stallId || undefined });
         }}
       >
-        <div className={styles.cardTitle}>{editingId ? "Update record" : "Add customer record"}</div>
         <div className={styles.grid}>
+          {(dashboard.data?.stalls ?? []).length > 0 ? (
+            <div>
+              <FieldLabel>Stall</FieldLabel>
+              <select
+                className={styles.select}
+                value={form.stallId ?? ""}
+                onChange={(event) => setForm((s) => ({ ...s, stallId: event.target.value }))}
+                required={!editingId}
+                disabled={Boolean(editingId)}
+              >
+                <option value="">Choose a stall</option>
+                {(dashboard.data?.stalls ?? []).map((stall) => (
+                  <option key={stall.id} value={stall.id}>
+                    {stall.name} · {stall.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <div>
             <FieldLabel>Customer name</FieldLabel>
             <Input
@@ -140,32 +200,16 @@ export function MyRecordsPage() {
             </div>
           </div>
           {error ? <div className={styles.fieldError}>{error}</div> : null}
-          <div className={styles.actions}>
-            <Button type="submit" variant="primary" isLoading={save.isPending}>
-              {editingId ? "Save changes" : "Add record"}
-            </Button>
-            {editingId ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setEditingId(null);
-                  setForm(EMPTY);
-                  setError(null);
-                }}
-              >
-                Cancel
-              </Button>
-            ) : null}
-          </div>
         </div>
       </form>
+      </Dialog>
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead>
             <tr>
               <th>Customer</th>
+              <th>Stall</th>
               <th>Locality</th>
               <th>App</th>
               <th>Order</th>
@@ -176,8 +220,8 @@ export function MyRecordsPage() {
           <tbody>
             {(records.data ?? []).length === 0 ? (
               <tr>
-                <td colSpan={6}>
-                  <div className={styles.empty}>No records yet. Add the first customer above.</div>
+                <td colSpan={7}>
+                  <div className={styles.empty}>No records yet. Add the first customer.</div>
                 </td>
               </tr>
             ) : (
@@ -187,6 +231,11 @@ export function MyRecordsPage() {
                     {record.customerName}
                     <div className={styles.muted}>{record.phone}</div>
                     {record.notes ? <div className={styles.muted}>{record.notes}</div> : null}
+                    {record.managerName ? <div className={styles.muted}>Recorded by {record.managerName}</div> : null}
+                  </td>
+                  <td>
+                    {record.stallName}
+                    <div className={styles.muted}>{record.stallCode}</div>
                   </td>
                   <td>{record.locality}</td>
                   <td>
@@ -197,6 +246,7 @@ export function MyRecordsPage() {
                   </td>
                   <td>{formatRecordedAt(record.recordedAt)}</td>
                   <td>
+                    {record.managerEmail.toLowerCase() === (dashboard.data?.manager.email || "").toLowerCase() ? (
                     <div className={styles.rowActions}>
                       <Button
                         size="sm"
@@ -210,8 +260,10 @@ export function MyRecordsPage() {
                             appDownloaded: record.appDownloaded,
                             orderPlaced: record.orderPlaced,
                             notes: record.notes,
+                            stallId: record.stallId,
                           });
                           setError(null);
+                          setFormOpen(true);
                         }}
                       >
                         Edit
@@ -220,6 +272,9 @@ export function MyRecordsPage() {
                         Delete
                       </Button>
                     </div>
+                    ) : (
+                      <span className={styles.muted}>Area record</span>
+                    )}
                   </td>
                 </tr>
               ))

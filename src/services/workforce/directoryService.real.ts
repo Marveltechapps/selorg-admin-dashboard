@@ -1,7 +1,7 @@
 import { api } from "@/lib/apiClient";
 import type { WorkforcePerson, WorkerKind } from "@/types/workforce";
 import type { DocItem } from "@/types/approval";
-import type { DirectoryService, PickerDetail } from "./directoryService";
+import type { DirectoryService, PickerDetail, RiderOrderRecord, RiderSessionRecord, RiderTrackPoint } from "./directoryService";
 
 function pathForKind(kind: WorkerKind): string {
   return kind === "rider" ? "/api/v1/admin/riders" : "/api/v1/admin/picker/pickers";
@@ -32,6 +32,10 @@ function mapPerson(p: any, kind: WorkerKind): WorkforcePerson {
       stats: Array.isArray(p.stats) ? p.stats : [],
       status: { label: String(p.status.label || "—"), tone: p.status.tone || "grey" },
       tab: typeof p.tab === "string" ? p.tab : "Available",
+      isOnline: Boolean(p.isOnline),
+      onlineSince: typeof p.onlineSince === "string" ? p.onlineSince : null,
+      shiftName: typeof p.shiftName === "string" ? p.shiftName : "",
+      shiftTime: typeof p.shiftTime === "string" ? p.shiftTime : "",
     };
   }
 
@@ -84,6 +88,10 @@ function mapPerson(p: any, kind: WorkerKind): WorkforcePerson {
         ],
     status: { label: statusStr, tone },
     tab,
+    isOnline,
+    onlineSince: isOnline && p.onlineSince ? new Date(p.onlineSince).toISOString() : null,
+    shiftName: typeof p.shiftName === "string" ? p.shiftName : "",
+    shiftTime: typeof p.shiftTime === "string" ? p.shiftTime : "",
   };
 }
 
@@ -97,7 +105,9 @@ function extract(res: unknown): any[] {
 export const realDirectoryService: DirectoryService = {
   async list(kind: WorkerKind): Promise<WorkforcePerson[]> {
     const res = await api.get<unknown>(pathForKind(kind));
-    return extract(res).map((p) => mapPerson(p, kind));
+    return extract(res)
+      .map((p) => mapPerson(p, kind))
+      .filter((person) => person.kind === kind);
   },
 
   async getById(kind: WorkerKind, id: string): Promise<PickerDetail> {
@@ -111,6 +121,9 @@ export const realDirectoryService: DirectoryService = {
       faceImageUrl: (data["faceImageUrl"] as string | null) ?? null,
       faceVerificationStatus: (data["faceVerificationStatus"] as string) ?? "pending",
       documents: (data["documents"] as DocItem[]) ?? [],
+      tracking: Array.isArray(data["tracking"]) ? (data["tracking"] as RiderTrackPoint[]) : [],
+      orders: Array.isArray(data["orders"]) ? (data["orders"] as RiderOrderRecord[]) : [],
+      sessions: Array.isArray(data["sessions"]) ? (data["sessions"] as RiderSessionRecord[]) : [],
     };
   },
 

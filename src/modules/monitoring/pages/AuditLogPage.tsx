@@ -34,7 +34,6 @@ export function AuditLogPage() {
       {CONFIG ? (
         <Card className={styles.hintCard}>
           <p className={styles.hint}>{CONFIG.hint}</p>
-          {CONFIG.flow.length > 0 ? <FlowStrip flow={CONFIG.flow} activeIndex={CONFIG.flowAt} /> : null}
         </Card>
       ) : null}
 

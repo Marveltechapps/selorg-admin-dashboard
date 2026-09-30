@@ -28,24 +28,32 @@ export interface PickerPerformance {
   status: Badge;
 }
 
-/** A bag moving through the `bags` progress layout — "Bag queue", "Awaiting rack", "Racked" and
- * "Exceptions" tabs (columns: Bag, Barcode, Order, Dark store, Picker, Products scanned, Rack,
- * Status). */
+/** An order on the Packed & Racked board — "Racked", "Rider picked", and "Exceptions". */
 export interface Bag {
-  id: string; // bag id, e.g. BAG-000982
+  id: string;
   barcode: string;
   order: string;
   store: string;
   picker: string;
+  pickerId: string;
+  riderId: string;
+  riderName: string;
   scanned: number;
   total: number;
   rack: string;
   status: Badge;
-  tab: "Bag queue" | "Awaiting rack" | "Racked" | "Exceptions";
-  createdAt?: string; // ISO date-time from API, used for day-based client-side filtering
+  tab: "Racked" | "Rider picked" | "Exceptions";
+  createdAt?: string;
 }
 
-/** A single staging rack — admin-managed record from /api/v1/admin/staging-racks */
+/** An order sitting on a staging rack after the picker scans the rack barcode. */
+export interface RackPlacement {
+  rackCode: string;
+  slotNumber: number;
+  orderId: string;
+  pickerId: string;
+  picker: string;
+}
 export interface DsRack {
   id: string;
   rackId: string;
@@ -61,6 +69,7 @@ export interface DsRack {
   available: number;
   statusRaw: string;
   labelPrinted: boolean;
+  placements?: RackPlacement[];
   status: Badge;
   createdAt?: string;
   updatedAt?: string;

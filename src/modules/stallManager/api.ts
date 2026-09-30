@@ -84,8 +84,23 @@ export interface StallRecordsResponse {
   records: StallRecord[];
 }
 
+export interface AreaStallStat {
+  id: string;
+  code: string;
+  name: string;
+  status: "active" | "inactive";
+  total: number;
+  appDownloaded: number;
+  orderPlaced: number;
+}
+
 export interface MyStallDashboard {
   manager: { name: string; email: string; phone: string };
+  area?: {
+    darkStoreCode: string;
+    darkStoreName: string;
+    areaName: string;
+  };
   stall: {
     id: string;
     code: string;
@@ -95,8 +110,16 @@ export interface MyStallDashboard {
     areaName: string;
     darkStoreName: string;
     darkStoreCode: string;
-  };
+  } | null;
+  stalls?: AreaStallStat[];
   stats: {
+    total: number;
+    appDownloaded: number;
+    orderPlaced: number;
+    notOrdered: number;
+    today: number;
+  };
+  myStats?: {
     total: number;
     appDownloaded: number;
     orderPlaced: number;
@@ -112,6 +135,7 @@ export interface RecordInput {
   appDownloaded: boolean;
   orderPlaced: boolean;
   notes?: string;
+  stallId?: string;
 }
 
 export const stallAdminApi = {
@@ -121,6 +145,9 @@ export const stallAdminApi = {
     api.post<ContainerStallRow>("/api/v1/admin/container-stalls", body),
   setStallStatus: (stallId: string, status: "active" | "inactive") =>
     api.patch<{ id: string; status: string }>(`/api/v1/admin/container-stalls/${stallId}`, { status }),
+  deleteStall: (stallId: string) => api.delete<{ id: string }>(`/api/v1/admin/container-stalls/${stallId}`),
+  deleteManager: (managerId: string) =>
+    api.delete<{ id: string }>(`/api/v1/admin/container-stalls/managers/${managerId}`),
   managers: () => api.get<StallManagerRow[]>("/api/v1/admin/container-stalls/managers"),
   createManager: (body: { name: string; email: string; password: string; phone: string; stallId: string }) =>
     api.post<{ manager: StallManagerRow; credentials: IssuedCredentials }>("/api/v1/admin/container-stalls/managers", body),

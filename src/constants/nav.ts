@@ -135,11 +135,19 @@ export const NAV_GROUPS: NavGroup[] = [
     roles: null,
   },
   {
+    label: "My store",
+    items: [
+      { id: "picker-dir", label: "Pickers" },
+      { id: "rider-dir", label: "Riders" },
+    ],
+    roles: ["Dark Store Manager"],
+  },
+  {
     label: "Order Management",
     items: [
       { id: "orders", label: "Orders" },
       { id: "picking", label: "Picking" },
-      { id: "bags", label: "Bags & Packing" },
+      { id: "bags", label: "Packed & Racked" },
     ],
     roles: [
       "Super Admin",
@@ -356,7 +364,7 @@ export const MODULE_BREADCRUMBS: Record<ModuleId, [string, string]> = {
   "ds-audit": ["Dark Stores", "Store Stock Audit"],
   "ds-orders": ["Dark Stores", "Store Orders"],
   picking: ["Order Management", "Picking"],
-  bags: ["Order Management", "Bags & Packing"],
+  bags: ["Order Management", "Packed & Racked"],
   racks: ["Dark Stores", "Staging Racks"],
   "scan-history": ["Dark Stores", "Barcode Scan Activity"],
   scanner: ["Monitoring", "Scanner Operations"],

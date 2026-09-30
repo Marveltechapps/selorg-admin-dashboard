@@ -11,32 +11,11 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { SupportWorkerKind } from "@/types/supportTicket";
 import type { ModuleId } from "@/constants/nav";
 import styles from "./TicketConsolePage.module.css";
-
-const FLOW_BY_KIND: Record<SupportWorkerKind, { label: string; actor: string }[]> = {
-  rider: [
-    { label: "Raised", actor: "Rider app" },
-    { label: "Assigned", actor: "Support lead" },
-    { label: "Investigating", actor: "Agent" },
-    { label: "Waiting on rider", actor: "Agent" },
-    { label: "Resolved", actor: "Agent" },
-    { label: "Closed", actor: "System" },
-  ],
-  picker: [
-    { label: "Raised", actor: "Picker app" },
-    { label: "Assigned", actor: "Store Ops" },
-    { label: "Investigating", actor: "Agent" },
-    { label: "Waiting on picker", actor: "Agent" },
-    { label: "Resolved", actor: "Agent" },
-    { label: "Closed", actor: "System" },
-  ],
-};
-const FLOW_AT = 2;
 
 const MODULE_BY_KIND: Record<SupportWorkerKind, ModuleId> = {
   rider: "rider-support",
@@ -119,10 +98,6 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
           { value: String(escalated), label: "Escalated", color: escalated ? "var(--red-tx)" : undefined },
         ]}
       />
-
-      <Card className={styles.flowCard}>
-        <FlowStrip flow={FLOW_BY_KIND[kind]} activeIndex={FLOW_AT} />
-      </Card>
 
       <div className={styles.tabs}>
         {TABS.map((t) => (

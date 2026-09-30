@@ -13,6 +13,27 @@
   flex: 1;
 }
 
+.filterBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filterSelect {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--tx);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
 .tabs {
   display: flex;
   align-items: center;
@@ -75,6 +96,43 @@
   font-size: 11px;
   color: var(--mu);
   font-weight: 600;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cardBarcode,
+.printBarcodeSvg,
+.slotBarcode {
+  display: flex;
+  justify-content: center;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.cardBarcode svg,
+.slotBarcode svg {
+  width: 100%;
+  height: 64px;
+}
+
+.printBarcodeSvg svg {
+  width: 100%;
+  max-width: 320px;
+  height: 80px;
+}
+
+.slotBarcodes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
 }
 
 .barcodeRow {

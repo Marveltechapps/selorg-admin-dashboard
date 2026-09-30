@@ -19,10 +19,11 @@ function mapUser(raw: Record<string, unknown>): SystemUser {
     accountStatus === "deactivated"
       ? { label: directoryStatus === "suspended" ? "Suspended" : "Deactivated", tone: "grey" }
       : { label: "Active", tone: "green" };
-  const role =
+  const roleKey =
     (typeof raw.roleName === "string" && raw.roleName) ||
     (typeof raw.role === "string" && raw.role) ||
     "—";
+  const role = roleKey === "stall_manager" ? "Stall Manager" : roleKey;
   const uniqueId = typeof raw.uniqueId === "string" && raw.uniqueId ? raw.uniqueId : undefined;
   return {
     id: String(raw.id || raw._id || ""),
@@ -56,6 +57,10 @@ export const realUsersService: UsersService = {
     return unwrapUsers(res);
   },
 
+  async remove(id: string): Promise<void> {
+    await api.delete(`/api/v1/admin/users/${id}`);
+  },
+
   async setActive(id: string, active: boolean): Promise<SystemUser> {
     const res = await api.put<unknown>(`/api/v1/admin/users/${id}`, { status: active ? "active" : "inactive" });
     return mapUser((res ?? {}) as Record<string, unknown>);
@@ -66,8 +71,8 @@ export const realUsersService: UsersService = {
     return mapUser((res ?? {}) as Record<string, unknown>);
   },
 
-  async sendOtp(email: string): Promise<OtpSentResult> {
-    return api.post<OtpSentResult>("/api/v1/admin/users/verification/send-otp", { email });
+  async sendOtp(email: string, name?: string): Promise<OtpSentResult> {
+    return api.post<OtpSentResult>("/api/v1/admin/users/verification/send-otp", { email, name });
   },
 
   async verifyOtp(email: string, otp: string, verificationRequestId: string): Promise<OtpVerifiedResult> {

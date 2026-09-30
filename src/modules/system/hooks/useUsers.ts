@@ -16,6 +16,14 @@ export function useSetUserActive() {
   });
 }
 
+export function useDeleteUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => usersService.remove(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 export function useCreateAdminUser() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -26,7 +34,7 @@ export function useCreateAdminUser() {
 
 export function useSendUserOtp() {
   return useMutation({
-    mutationFn: (email: string) => usersService.sendOtp(email),
+    mutationFn: (input: { email: string; name: string }) => usersService.sendOtp(input.email, input.name),
   });
 }
 

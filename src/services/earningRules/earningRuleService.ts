@@ -20,4 +20,5 @@ export interface EarningRuleService {
   list(): Promise<EarningRule[]>;
   create(input: CreateEarningRuleInput): Promise<EarningRule>;
   applyAction(id: string, action: EarningRuleAction): Promise<EarningRule>;
+  remove(id: string): Promise<void>;
 }

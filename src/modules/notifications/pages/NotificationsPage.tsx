@@ -6,7 +6,6 @@ import {
   useSetNotificationActive,
   useSendTest,
 } from "@/modules/notifications/hooks/useNotifications";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { Card } from "@/components/ui/Card";
@@ -21,11 +20,6 @@ import type { Badge as BadgeT, WorkspaceRow } from "@/types/common";
 import styles from "./NotificationsPage.module.css";
 
 const TABS = ["Templates", "Rules", "Channels", "Delivery log"];
-
-const FLOW = ["Event", "Rule matched", "Template rendered", "Queued", "Sent", "Delivered", "Escalated"].map(
-  (label) => ({ label, actor: "" })
-);
-const FLOW_AT = 4;
 
 const COLS = ["Name", "Trigger", "Audience", "Channel", "Timing", "Sent 24h", "Delivery", "Status"];
 const LIST_COLS = ["Name", "Trigger", "Audience", "Channel", "Timing", "Delivery", "Status"];
@@ -126,8 +120,6 @@ export function NotificationsPage() {
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="notifications" flow={FLOW} activeIndex={FLOW_AT} />
-
       <div className={styles.tiles}>
         {tiles.map((t) => (
           <div key={t.sev} className={styles.tile} style={{ background: TILE_COLOR[t.sev].bg }}>

@@ -6,15 +6,15 @@ describe("mockBagsService", () => {
     localStorage.clear();
   });
 
-  it("marks an awaiting-rack bag as racked", async () => {
+  it("marks a bag as racked", async () => {
     const bags = await mockBagsService.list();
-    const target = bags.find((b) => b.tab === "Awaiting rack")!;
+    const target = bags.find((b) => b.tab === "Racked")!;
     expect(target).toBeDefined();
 
-    const updated = await mockBagsService.markRacked(target.id, "DS01-R05");
+    const updated = await mockBagsService.markRacked(target.id, "DS01-R09");
     expect(updated.tab).toBe("Racked");
-    expect(updated.rack).toBe("DS01-R05");
-    expect(updated.status.label).toBe("Ready");
+    expect(updated.rack).toBe("DS01-R09");
+    expect(updated.status.label).toBe("Occupied");
   });
 
   it("throws for an unknown bag id", async () => {

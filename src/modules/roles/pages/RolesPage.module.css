@@ -4,12 +4,6 @@
   gap: 14px;
 }
 
-.headerRow {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
 .board {
   display: flex;
   gap: 16px;
@@ -23,13 +17,57 @@
   padding: 12px;
 }
 
+.rolesHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 10px;
+}
+
 .rolesTitle {
-  padding: 4px 8px 10px;
   font-size: 10px;
   font-weight: 700;
   color: var(--mu);
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--tx);
+  font-size: 0.875rem;
+  font-family: inherit;
+}
+
+.formError {
+  color: var(--red-tx, #dc2626);
+  font-size: 0.82rem;
+  padding: 8px 12px;
+  background: var(--red-bg, #fef2f2);
+  border-radius: 6px;
+}
+
+.dialogActions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }
 
 .rolesList {
@@ -99,20 +137,10 @@
   font-family: var(--font-mono);
 }
 
-.editBtn {
-  padding: 7px 13px;
-  border: 1px solid var(--bd);
-  border-radius: 9px;
-  background: var(--soft);
-  color: var(--tx);
-  font-size: 12px;
+.unsaved {
+  font-size: 11.5px;
   font-weight: 700;
-  cursor: pointer;
-  font-family: inherit;
-  transition: border-color 0.14s ease;
-}
-.editBtn:hover {
-  border-color: var(--brand);
+  color: var(--amber-tx);
 }
 
 .tableScroll {

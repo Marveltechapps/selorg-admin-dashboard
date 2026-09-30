@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import styles from "./PayoutsPage.module.css";
@@ -57,12 +56,6 @@ export function PayoutsPage() {
           { value: String(filtered.length), label: "In this view" },
         ]}
       />
-
-      {CONFIG && CONFIG.flow.length > 0 ? (
-        <Card className={styles.flowCard}>
-          <FlowStrip flow={CONFIG.flow} activeIndex={CONFIG.flowAt} />
-        </Card>
-      ) : null}
 
       {canApprove && pendingCurrent.length > 0 ? (
         <Card className={styles.releaseCard}>

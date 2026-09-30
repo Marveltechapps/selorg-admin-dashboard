@@ -38,6 +38,14 @@ export function useSetCampaignStatus() {
   });
 }
 
+export function useDeleteCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => promotionsService.deleteCoupon(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: COUPONS_KEY }),
+  });
+}
+
 export function useCreateCoupon() {
   const queryClient = useQueryClient();
   return useMutation({

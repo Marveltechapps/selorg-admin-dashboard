@@ -17,7 +17,7 @@ export const mockBagsService: BagsService = {
     table.update((rows) =>
       rows.map((bag) => {
         if (bag.id !== id) return bag;
-        updated = { ...bag, rack, tab: "Racked", status: { label: "Ready", tone: "green" } };
+        updated = { ...bag, rack, tab: "Racked", status: { label: "Occupied", tone: "blue" } };
         return updated;
       })
     );

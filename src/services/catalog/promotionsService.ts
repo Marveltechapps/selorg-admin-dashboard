@@ -27,4 +27,5 @@ export interface PromotionsService {
   listStats(): Promise<CouponStats | null>;
   setCampaignStatus(kind: PromoKind, code: string, action: "pause" | "activate"): Promise<PromoCard>;
   createCoupon(input: CreateCouponInput): Promise<PromoCard>;
+  deleteCoupon(id: string): Promise<void>;
 }

@@ -1,5 +1,5 @@
-import { useMemo, useState, useRef } from "react";
-import { PlayCircle, Plus, CalendarDays } from "lucide-react";
+import { useMemo, useState } from "react";
+import { PlayCircle, Plus } from "lucide-react";
 import {
   useShiftTemplates,
   useCreateShift,
@@ -11,7 +11,6 @@ import {
 
 const EMPTY_TEMPLATE = { name: "", appliesTo: "Picker" as const, hours: "", days: "Mon–Sun", breakTime: "30 min", headcountTarget: "", scope: "All dark stores" };
 const TABS = ["All templates", "Active", "Draft & retired"];
-import { WORKFORCE_CONFIGS } from "@/services/workspace/data/workforce";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -20,14 +19,10 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { ShiftTemplate } from "@/types/workforce";
-import { DailySlotsPanel } from "../components/DailySlotsPanel";
 import styles from "./ShiftsPage.module.css";
-
-const CONFIG = WORKFORCE_CONFIGS.shifts;
 
 function matchesTab(template: ShiftTemplate, tab: string): boolean {
   if (template.appliesTo !== "Picker") return false;
@@ -46,9 +41,6 @@ export function ShiftsPage() {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const [tab, setTab] = useState(TABS[0]);
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const [slotDate, setSlotDate] = useState(todayStr);
-  const dateRef = useRef<HTMLInputElement>(null);
   const [activatingId, setActivatingId] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const [newTemplate, setNewTemplate] = useState({ ...EMPTY_TEMPLATE });
@@ -137,31 +129,10 @@ export function ShiftsPage() {
         ]}
       />
 
-      {CONFIG && CONFIG.flow.length > 0 ? (
-        <Card className={styles.flowCard}>
-          <FlowStrip flow={CONFIG.flow} activeIndex={CONFIG.flowAt} />
-        </Card>
-      ) : null}
-
       <Card className={styles.flowCard}>
         <p className={styles.note}>
-          Shift templates are for pickers. Riders do not have a shift — they can work for as long as the store is open.
+          Shift templates are for pickers. Riders do not have a shift — they can come online and work anytime.
         </p>
-      </Card>
-
-      <Card style={{ padding: "16px 18px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-          <CalendarDays size={15} style={{ color: "var(--brand)" }} />
-          <span style={{ fontWeight: 800, fontSize: 13 }}>Publish daily slots for pickers</span>
-          <input
-            ref={dateRef}
-            type="date"
-            value={slotDate}
-            onChange={(e) => setSlotDate(e.target.value)}
-            style={{ marginLeft: "auto", padding: "5px 9px", border: "1px solid var(--bd)", borderRadius: 8, background: "var(--card)", color: "inherit", fontFamily: "inherit", fontSize: 12, fontWeight: 700 }}
-          />
-        </div>
-        <DailySlotsPanel date={slotDate} />
       </Card>
 
       <div className={styles.tabs}>

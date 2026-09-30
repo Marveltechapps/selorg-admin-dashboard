@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
@@ -286,8 +285,6 @@ export function ExceptionsTriagePage() {
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="exceptions" flow={FLOW} activeIndex={FLOW_AT} />
-
       <KpiStrip
         moduleId="exceptions"
         kpis={[

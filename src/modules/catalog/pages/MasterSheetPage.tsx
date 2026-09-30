@@ -3,7 +3,6 @@ import {
   Upload, Download, FileSpreadsheet, Loader,
   CheckCircle, AlertCircle, Clock, ChevronDown, ChevronRight, X, History,
 } from "lucide-react";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import {
   prepareUpload, processSheet, downloadMastersheetTemplate,
   saveUploadHistory, fetchUploadHistory,
@@ -300,8 +299,6 @@ export function MasterSheetPage() {
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="mastersheet" />
-
       <div className={styles.singleUploadLayout}>
         {/* ── Left: how it works ────────────────────────────────── */}
         <div className={styles.infoCol}>

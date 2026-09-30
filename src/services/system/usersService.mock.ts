@@ -11,6 +11,13 @@ export const mockUsersService: UsersService = {
     return table.all();
   },
 
+  async remove(id) {
+    await mockDelay(180);
+    const before = table.all().length;
+    table.update((rows) => rows.filter((u) => u.id !== id));
+    if (table.all().length === before) throw new MockApiError(`User ${id} not found`);
+  },
+
   async setActive(id, active) {
     await mockDelay(220);
     let updated: SystemUser | undefined;
@@ -52,7 +59,12 @@ export const mockUsersService: UsersService = {
 
   async sendOtp(email: string): Promise<OtpSentResult> {
     await mockDelay(200);
-    return { verificationRequestId: `mock-vr-${Date.now()}`, expiresAt: new Date(Date.now() + 600_000).toISOString(), devOtp: "123456" };
+    return {
+      verificationRequestId: `mock-vr-${Date.now()}`,
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      sentTo: email,
+      devOtp: "123456",
+    };
   },
 
   async verifyOtp(email: string, otp: string, verificationRequestId: string): Promise<OtpVerifiedResult> {

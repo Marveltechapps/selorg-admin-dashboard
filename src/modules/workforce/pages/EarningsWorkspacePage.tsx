@@ -10,7 +10,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { KpiStat } from "@/types/common";
@@ -20,13 +19,6 @@ import styles from "./EarningsWorkspacePage.module.css";
 
 const MODULE_BY_KIND: Record<WorkerKind, ModuleId> = { rider: "rider-earn", picker: "picker-earn" };
 const PICKER_TABS = ["This month", "Payout run", "Pending approval", "Paid"];
-const PICKER_FLOW = [
-  { label: "Fixed salary", actor: "Payroll" },
-  { label: "OT recorded", actor: "Attendance" },
-  { label: "OT priced", actor: "OT rules" },
-  { label: "Net = salary + OT", actor: "Finance" },
-  { label: "Paid", actor: "Payroll" },
-];
 
 function metricValue(earning: WorkforceEarning, label: string): string {
   return earning.metrics.find((m) => m.label === label)?.value ?? "";
@@ -93,8 +85,6 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
   const liveKpis = computeKpis(earnings, kind);
   const salaryRule = rules?.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active");
   const otRule = rules?.find((r) => r.appliesTo === "Picker" && r.component === "Overtime" && r.status.label === "Active");
-  const flow = kind === "picker" ? PICKER_FLOW : config?.flow ?? [];
-  const flowAt = kind === "picker" ? 2 : config?.flowAt ?? 0;
 
   function handleApprove(id: string) {
     setApprovingId(id);
@@ -110,12 +100,6 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId={moduleId} />
-
-      {flow.length > 0 ? (
-        <Card className={styles.flowCard}>
-          <FlowStrip flow={flow} activeIndex={flowAt} />
-        </Card>
-      ) : null}
 
       {kind === "picker" ? (
         <Card className={styles.policy}>

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { useEarningRules, useEarningRuleAction, useCreateEarningRule } from "@/modules/earningRules/hooks/useEarningRules";
+import { useEarningRules, useEarningRuleAction, useCreateEarningRule, useDeleteEarningRule } from "@/modules/earningRules/hooks/useEarningRules";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { parseRuleAmount } from "@/modules/earningRules/calculatePreview";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -11,7 +12,6 @@ import { Input, FieldLabel } from "@/components/ui/Input";
 import { Dialog } from "@/components/ui/Dialog";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { EarningRuleAction } from "@/services/earningRules/earningRuleService";
@@ -47,12 +47,6 @@ function withPickerComponent(
   return { ...draft, component };
 }
 
-const FLOW = ["Draft", "Conditions set", "Previewed", "Approved", "Active", "Expired"].map((label) => ({
-  label,
-  actor: "",
-}));
-const FLOW_AT = 4;
-
 export function EarningRulesPage() {
   const location = useLocation();
   const requestedTab = (location.state as { tab?: string } | null)?.tab;
@@ -63,6 +57,8 @@ export function EarningRulesPage() {
   const [creating, setCreating] = useState(false);
   const [newRule, setNewRule] = useState({ ...EMPTY_RULE });
   const action = useEarningRuleAction();
+  const removeRule = useDeleteEarningRule();
+  const [pendingDelete, setPendingDelete] = useState(false);
   const createRule = useCreateEarningRule();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
@@ -143,10 +139,6 @@ export function EarningRulesPage() {
           { value: rules.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active")?.amount ?? "₹13,000", label: "Picker salary" },
         ]}
       />
-
-      <Card className={styles.flowCard}>
-        <FlowStrip flow={FLOW} activeIndex={FLOW_AT} />
-      </Card>
 
       <div className={styles.tabs}>
         {TABS.map((t) => (
@@ -270,6 +262,11 @@ export function EarningRulesPage() {
                     Expire rule
                   </Button>
                 ) : null}
+                {canEdit ? (
+                  <Button size="sm" variant="danger" onClick={() => setPendingDelete(true)}>
+                    Delete rule
+                  </Button>
+                ) : null}
               </div>
             </Card>
           ) : null}
@@ -336,6 +333,25 @@ export function EarningRulesPage() {
           </div>
         </div>
       </Dialog>
+      <ConfirmDialog
+        open={pendingDelete}
+        onOpenChange={setPendingDelete}
+        title={`Delete ${selected?.name ?? "this rule"}?`}
+        description="This removes the earning rule. Payroll will stop using it."
+        confirmLabel="Delete rule"
+        tone="danger"
+        isLoading={removeRule.isPending}
+        onConfirm={() => {
+          if (!selected) return;
+          removeRule.mutate(selected.id, {
+            onSuccess: () => {
+              pushToast(`${selected.name} deleted`, "success");
+              setPendingDelete(false);
+            },
+            onError: () => pushToast("Couldn't delete this rule", "error"),
+          });
+        }}
+      />
     </div>
   );
 }

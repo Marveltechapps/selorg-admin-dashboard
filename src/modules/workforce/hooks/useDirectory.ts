@@ -7,7 +7,11 @@ const key = (kind: WorkerKind) => ["workforce-directory", kind];
 const detailKey = (kind: WorkerKind, id: string) => ["workforce-directory-detail", kind, id];
 
 export function useDirectory(kind: WorkerKind) {
-  return useQuery({ queryKey: key(kind), queryFn: () => directoryService.list(kind) });
+  return useQuery({
+    queryKey: key(kind),
+    queryFn: () => directoryService.list(kind),
+    refetchInterval: kind === "picker" ? 20_000 : false,
+  });
 }
 
 export function usePickerDetail(kind: WorkerKind, id: string | undefined) {

@@ -10,52 +10,60 @@ export function StallHomePage() {
   const dashboard = useQuery({ queryKey: ["stall-me"], queryFn: stallSelfApi.me });
 
   if (dashboard.isLoading) {
-    return <div className={styles.empty}>Loading your stall…</div>;
+    return <div className={styles.empty}>Loading your area…</div>;
   }
 
   if (dashboard.isError || !dashboard.data) {
     return (
       <div className={styles.bannerError}>
-        {dashboard.error instanceof Error ? dashboard.error.message : "Could not load your stall."}
+        {dashboard.error instanceof Error ? dashboard.error.message : "Could not load your area."}
       </div>
     );
   }
 
-  const { stall, manager, stats } = dashboard.data;
+  const { area, manager, stats, myStats, stalls, stall } = dashboard.data;
+  const mine = myStats ?? stats;
+  const areaLabel = area?.areaName || stall?.areaName || "Your dark store";
 
   return (
     <div className={styles.page}>
       <div className={styles.intro}>
         <div>
-          <div className={styles.title}>{stall.name}</div>
+          <div className={styles.title}>{areaLabel}</div>
           <div className={styles.sub}>
-            {manager.name}, this is your container stall. Customer records you add stay on this stall.
+            {manager.name}, these are the container stalls in {area?.darkStoreName || stall?.darkStoreName || "your dark store"} and the customers recorded there.
           </div>
         </div>
         <Button variant="primary" onClick={() => navigate("/stall-my-records")}>
-          Add a record
+          My records
         </Button>
       </div>
 
-      <div className={styles.card}>
-        <div className={styles.stallMeta}>
-          <span>
-            Code <b>{stall.code}</b>
-          </span>
-          <span>
-            Dark store area <b>{stall.areaName}</b>
-          </span>
-          <span>
-            Address <b>{stall.address}</b>
-          </span>
-          <Badge label={stall.status === "active" ? "Active" : "Inactive"} tone={stall.status === "active" ? "green" : "grey"} />
+      <div className={styles.cardTitle}>Your stats</div>
+      <div className={styles.kpis}>
+        <div className={styles.kpi}>
+          <div className={styles.kpiValue}>{mine.total}</div>
+          <div className={styles.kpiLabel}>Your customers</div>
+        </div>
+        <div className={styles.kpi}>
+          <div className={styles.kpiValue}>{mine.appDownloaded}</div>
+          <div className={styles.kpiLabel}>You recorded an app download</div>
+        </div>
+        <div className={styles.kpi}>
+          <div className={styles.kpiValue}>{mine.orderPlaced}</div>
+          <div className={styles.kpiLabel}>You recorded an order</div>
+        </div>
+        <div className={styles.kpi}>
+          <div className={styles.kpiValue}>{mine.today}</div>
+          <div className={styles.kpiLabel}>You added today</div>
         </div>
       </div>
 
+      <div className={styles.cardTitle}>Stalls in this area</div>
       <div className={styles.kpis}>
         <div className={styles.kpi}>
           <div className={styles.kpiValue}>{stats.total}</div>
-          <div className={styles.kpiLabel}>Customers recorded</div>
+          <div className={styles.kpiLabel}>Customers in the area</div>
         </div>
         <div className={styles.kpi}>
           <div className={styles.kpiValue}>{stats.appDownloaded}</div>
@@ -69,6 +77,44 @@ export function StallHomePage() {
           <div className={styles.kpiValue}>{stats.today}</div>
           <div className={styles.kpiLabel}>Added today</div>
         </div>
+      </div>
+
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>Stall</th>
+              <th>Customers</th>
+              <th>App downloads</th>
+              <th>Orders</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(stalls ?? []).length === 0 ? (
+              <tr>
+                <td colSpan={5}>
+                  <div className={styles.empty}>No container stalls are mapped to this dark store yet.</div>
+                </td>
+              </tr>
+            ) : (
+              (stalls ?? []).map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    {row.name}
+                    <div className={styles.muted}>{row.code}</div>
+                  </td>
+                  <td>{row.total}</td>
+                  <td>{row.appDownloaded}</td>
+                  <td>{row.orderPlaced}</td>
+                  <td>
+                    <Badge label={row.status === "active" ? "Active" : "Inactive"} tone={row.status === "active" ? "green" : "grey"} />
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

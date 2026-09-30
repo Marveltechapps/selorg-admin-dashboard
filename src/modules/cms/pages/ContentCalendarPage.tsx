@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
@@ -19,13 +18,6 @@ import styles from "./ContentCalendarPage.module.css";
 
 const TABS = ["Next 14 days", "Going live", "Expiring", "Conflicts"];
 
-const FLOW = [
-  { label: "Approved", actor: "Catalog Mgr" },
-  { label: "Scheduled", actor: "Content author" },
-  { label: "Goes live", actor: "System" },
-  { label: "Expires", actor: "System" },
-  { label: "Archived", actor: "System" },
-];
 const FLOW_AT = 2;
 
 const LADDER = ["Draft", "In review", "Approved", "Scheduled", "Published", "Archived"];
@@ -331,10 +323,6 @@ export function ContentCalendarPage() {
           { value: String(surfacesAffected), label: "Surfaces affected" },
         ]}
       />
-
-      <Card className={styles.flowCard}>
-        <FlowStrip flow={FLOW} activeIndex={FLOW_AT} />
-      </Card>
 
       <div className={styles.tabs}>
         {TABS.map((t) => (

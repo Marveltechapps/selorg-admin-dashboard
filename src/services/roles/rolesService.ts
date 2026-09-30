@@ -1,15 +1,20 @@
 import type { WorkspaceRow } from "@/types/common";
 
 export interface ApiRole {
-  _id: string;
+  id?: string;
+  _id?: string;
   name: string;
+  description?: string;
   scope?: string;
+  accessScope?: string;
   userCount?: number;
   moduleCount?: number;
   sensitiveRights?: string;
   twoFactorRequired?: boolean;
   updatedAt?: string;
   status?: string;
+  /** Published 14×8 access grid. Absent until a super admin saves the role. */
+  accessMatrix?: string[];
 }
 
 export interface RolesKpis {
@@ -20,9 +25,20 @@ export interface RolesKpis {
   underReview: number;
 }
 
+export interface CreateRoleInput {
+  name: string;
+  description?: string;
+  roleType?: "system" | "custom";
+  permissions: string[];
+  accessScope?: "global" | "zone" | "store";
+  accessMatrix?: string[];
+}
+
 export interface RolesService {
   listRoles(): Promise<ApiRole[]>;
   getKpis(): Promise<RolesKpis>;
+  saveAccessMatrix(name: string, accessMatrix: string[]): Promise<ApiRole>;
+  createRole(input: CreateRoleInput): Promise<ApiRole>;
 }
 
 export function roleToRow(r: ApiRole): WorkspaceRow {

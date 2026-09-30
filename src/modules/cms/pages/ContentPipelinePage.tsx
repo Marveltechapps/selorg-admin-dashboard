@@ -11,18 +11,12 @@ import { Input, FieldLabel } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { Tone, WorkspaceRow } from "@/types/common";
 import styles from "./ContentPipelinePage.module.css";
-
-const FLOW = ["Draft", "In review", "Approved", "Scheduled", "Published", "Live monitored", "Archived"].map(
-  (label) => ({ label, actor: "" })
-);
-const FLOW_AT = 4;
 
 const SURFACE_INI: Record<ContentSurface, string> = {
   "Customer app": "CA",
@@ -151,10 +145,6 @@ export function ContentPipelinePage() {
           { value: String(CONTENT_SURFACES.length), label: "Surfaces" },
         ]}
       />
-
-      <Card className={styles.flowCard}>
-        <FlowStrip flow={FLOW} activeIndex={FLOW_AT} />
-      </Card>
 
       <div className={styles.board}>
         <Card className={styles.surfacesCard}>

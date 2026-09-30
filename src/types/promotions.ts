@@ -9,6 +9,7 @@ export type PromoKind = "coupon" | "promotion";
  * states (Live/Scheduled/Expired/Draft), not enough states to justify a kanban board. */
 export interface PromoCard {
   kind: PromoKind;
+  id?: string;
   code: string;
   type: string;
   scope: string;

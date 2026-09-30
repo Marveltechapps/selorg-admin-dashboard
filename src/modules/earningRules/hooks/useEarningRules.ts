@@ -19,6 +19,17 @@ export function useCreateEarningRule() {
   });
 }
 
+export function useDeleteEarningRule() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => earningRuleService.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      queryClient.invalidateQueries({ queryKey: ["workforce-earnings", "picker"] });
+    },
+  });
+}
+
 export function useEarningRuleAction() {
   const queryClient = useQueryClient();
   return useMutation({

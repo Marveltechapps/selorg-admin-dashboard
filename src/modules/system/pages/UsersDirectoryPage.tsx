@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { useSystemUsers, useSetUserActive, useCreateAdminUser } from "@/modules/system/hooks/useUsers";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSystemUsers, useSetUserActive, useCreateAdminUser, useDeleteUser } from "@/modules/system/hooks/useUsers";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AdminUserFormModal } from "@/modules/system/components/AdminUserFormModal";
 import type { AdminUserInput } from "@/services/system/usersService";
 import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -20,11 +21,6 @@ import styles from "./UsersDirectoryPage.module.css";
 
 const CONFIG = SYSTEM_CONFIGS.users;
 const TABS = CONFIG?.tabs ?? [];
-
-const FLOW = ["Invited", "Accepted", "Role assigned", "Scope set", "Active", "Reviewed", "Deactivated"].map(
-  (label) => ({ label, actor: "" })
-);
-const FLOW_AT = 4;
 
 function matchesTab(user: SystemUser, tab: string): boolean {
   if (tab === "Admin users") return user.accountStatus === "active";
@@ -46,13 +42,16 @@ function initials(name: string): string {
 export function UsersDirectoryPage() {
   const { data: users, isLoading, isError, refetch } = useSystemUsers();
   const setActive = useSetUserActive();
+  const deleteUser = useDeleteUser();
   const createUser = useCreateAdminUser();
+  const queryClient = useQueryClient();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const [tab, setTab] = useState(TABS[0] ?? "Admin users");
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ViewMode>("workspace");
   const [newUserOpen, setNewUserOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<SystemUser | null>(null);
 
   const filtered = useMemo(() => (users ?? []).filter((u) => matchesTab(u, tab)), [users, tab]);
 
@@ -85,8 +84,6 @@ export function UsersDirectoryPage() {
 
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="users" flow={FLOW} activeIndex={FLOW_AT} />
-
       <KpiStrip
         moduleId="users"
         kpis={[
@@ -228,6 +225,9 @@ export function UsersDirectoryPage() {
                         {selected.accountStatus === "deactivated" ? "Reactivate user" : "Deactivate user"}
                       </Button>
                     ) : null}
+                    <Button size="sm" variant="danger" onClick={() => setPendingDelete(selected)}>
+                      Delete user
+                    </Button>
                     <Button size="sm" onClick={() => pushToast("Access export is not connected for this user", "error")}>
                       Export access list
                     </Button>
@@ -245,16 +245,52 @@ export function UsersDirectoryPage() {
           ) : null}
         </div>
       )}
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title={`Delete ${pendingDelete?.name ?? "this user"}?`}
+        description="This removes their login. A stall assignment on this account is released. This cannot be undone."
+        confirmLabel="Delete user"
+        tone="danger"
+        isLoading={deleteUser.isPending}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          deleteUser.mutate(pendingDelete.id, {
+            onSuccess: () => {
+              pushToast(`${pendingDelete.name} deleted`, "success");
+              setPendingDelete(null);
+              setSelectedId(undefined);
+            },
+            onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't delete this user", "error"),
+          });
+        }}
+      />
       <AdminUserFormModal
         open={newUserOpen}
         onOpenChange={setNewUserOpen}
         isLoading={createUser.isPending}
-        onSubmit={(input: AdminUserInput) => {
-          createUser.mutate(input, {
-            onSuccess: (u) => { pushToast(`${u.name} created`, "success"); setNewUserOpen(false); },
-            onError: (e) => pushToast((e as Error).message, "error"),
-          });
-        }}
+        onSubmit={(input: AdminUserInput) =>
+          new Promise<void>((resolve, reject) => {
+            createUser.mutate(input, {
+              onSuccess: (u) => {
+                pushToast(`${u.name} created. Their user ID and password were emailed to them.`, "success");
+                setNewUserOpen(false);
+                resolve();
+              },
+              onError: (e) => {
+                const message = (e as Error).message;
+                pushToast(message, "error");
+                if (message.includes("was created")) {
+                  queryClient.invalidateQueries({ queryKey: ["system-users"] });
+                  setNewUserOpen(false);
+                }
+                reject(e);
+              },
+            });
+          })
+        }
       />
     </div>
   );

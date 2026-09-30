@@ -12,6 +12,13 @@ import { usePermission } from "@/hooks/usePermission";
 import type { Tone } from "@/types/common";
 import styles from "./ReturnsPage.module.css";
 
+interface BankDetails {
+  accountHolder?: string;
+  accountNumber?: string;
+  ifsc?: string;
+  bankName?: string;
+}
+
 interface Refund {
   id: string;
   _id?: string;
@@ -23,6 +30,11 @@ interface Refund {
   amount: number;
   status: string;
   channel: string;
+  refundMethod?: string;
+  bankDetails?: BankDetails | null;
+  provider?: string;
+  providerReference?: string;
+  providerStatus?: string;
   createdAt: string;
   completedAt?: string;
 }
@@ -36,6 +48,13 @@ const STATUS_BADGE: Record<string, { label: string; tone: Tone }> = {
   rejected:  { label: "Rejected",  tone: "red" },
   escalated: { label: "Escalated", tone: "red" },
   processed: { label: "Processed", tone: "green" },
+};
+
+const METHOD_LABEL: Record<string, string> = {
+  wallet: "Selorg Wallet",
+  bank_transfer: "Bank transfer",
+  original_payment: "Original payment",
+  manual: "Manual",
 };
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -94,8 +113,23 @@ export function ReturnsPage() {
 
   const complete = useMutation({
     mutationFn: (id: string) => api.post(`/api/v1/admin/finance/refunds/${id}/mark-completed`, {}),
-    onSuccess: () => { pushToast("Refund marked completed", "success"); qc.invalidateQueries({ queryKey: ["finance-refunds"] }); setSelected(null); },
+    onSuccess: () => { pushToast("Refund marked sent", "success"); qc.invalidateQueries({ queryKey: ["finance-refunds"] }); qc.invalidateQueries({ queryKey: ["finance-refunds-summary"] }); setSelected(null); },
     onError: () => pushToast("Couldn't update refund", "error"),
+  });
+
+  const initiate = useMutation({
+    mutationFn: (id: string) => api.post(`/api/v1/admin/finance/refunds/${id}/initiate`, {}),
+    onSuccess: (_data, id) => {
+      const current = (refunds ?? []).find((row) => row.id === id);
+      pushToast(
+        current?.refundMethod === "wallet" ? "Selorg Wallet credited" : "Worldline is refunding the customer's bank",
+        "success",
+      );
+      qc.invalidateQueries({ queryKey: ["finance-refunds"] });
+      qc.invalidateQueries({ queryKey: ["finance-refunds-summary"] });
+      setSelected(null);
+    },
+    onError: (error: Error) => pushToast(error.message || "Couldn't start the refund", "error"),
   });
 
   if (isLoading) return <CardSkeleton />;
@@ -149,7 +183,7 @@ export function ReturnsPage() {
                   <div className={styles.queueCustomer}>{r.customerName}</div>
                   <div className={styles.queueReason}>{r.reason}</div>
                   <div className={styles.queueMeta}>
-                    ₹{r.amount?.toLocaleString("en-IN")} · {CHANNEL_LABEL[r.channel] ?? r.channel} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-IN") : "—"}
+                    ₹{r.amount?.toLocaleString("en-IN")} · {METHOD_LABEL[r.refundMethod || ""] ?? CHANNEL_LABEL[r.channel] ?? r.channel} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-IN") : "—"}
                   </div>
                 </button>
               );
@@ -173,6 +207,9 @@ export function ReturnsPage() {
                   ["Phone",     selected.customerPhone || "—"],
                   ["Order",     selected.orderNumber || "—"],
                   ["Amount",    `₹${selected.amount?.toLocaleString("en-IN")}`],
+                  ["Refund to", METHOD_LABEL[selected.refundMethod || ""] ?? "—"],
+                  ["Bank provider", selected.provider === "worldline" ? "Worldline" : selected.provider || "—"],
+                  ["Provider reference", selected.providerReference || "—"],
                   ["Channel",   CHANNEL_LABEL[selected.channel] ?? selected.channel],
                   ["Requested", selected.createdAt ? new Date(selected.createdAt).toLocaleString("en-IN") : "—"],
                   ["Completed", selected.completedAt ? new Date(selected.completedAt).toLocaleString("en-IN") : "—"],
@@ -184,7 +221,33 @@ export function ReturnsPage() {
                 ))}
               </div>
 
-              {canRefund && selected.status === "pending" && (
+              {selected.refundMethod === "bank_transfer" && selected.bankDetails ? (
+                <div className={styles.fields}>
+                  {[
+                    ["Account holder", selected.bankDetails.accountHolder || "—"],
+                    ["Account number", selected.bankDetails.accountNumber || "—"],
+                    ["IFSC", selected.bankDetails.ifsc || "—"],
+                    ["Bank", selected.bankDetails.bankName || "—"],
+                  ].map(([label, val]) => (
+                    <div key={label} className={styles.field}>
+                      <span className={styles.fieldLabel}>{label}</span>
+                      <span className={styles.fieldValue}>{val}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {canRefund && selected.status === "pending" && (selected.refundMethod === "wallet" || selected.refundMethod === "bank_transfer") && (
+                <div className={styles.actions}>
+                  <Button size="sm" variant="primary" isLoading={initiate.isPending} onClick={() => initiate.mutate(selected.id)}>
+                    {selected.refundMethod === "wallet" ? "Credit Selorg wallet" : "Refund via Worldline"}
+                  </Button>
+                  <Button size="sm" isLoading={reject.isPending} onClick={() => reject.mutate(selected.id)}>
+                    Reject
+                  </Button>
+                </div>
+              )}
+              {canRefund && selected.status === "pending" && selected.refundMethod !== "wallet" && selected.refundMethod !== "bank_transfer" && (
                 <div className={styles.actions}>
                   <Button size="sm" variant="primary" isLoading={approve.isPending} onClick={() => approve.mutate(selected.id)}>
                     Approve refund
@@ -197,7 +260,7 @@ export function ReturnsPage() {
               {canRefund && selected.status === "approved" && (
                 <div className={styles.actions}>
                   <Button size="sm" variant="primary" isLoading={complete.isPending} onClick={() => complete.mutate(selected.id)}>
-                    Mark completed
+                    {selected.refundMethod === "bank_transfer" ? "Mark bank transfer sent" : "Mark completed"}
                   </Button>
                 </div>
               )}

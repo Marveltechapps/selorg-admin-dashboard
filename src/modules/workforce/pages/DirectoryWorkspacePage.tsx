@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { UserX, UserCheck, Phone, MapPin, FileText, ShieldCheck, ShieldX, Clock } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { UserX, UserCheck, Phone, MapPin, FileText, ShieldCheck, ShieldX, Clock, Package } from "lucide-react";
+import { LiveGpsMap } from "@/modules/riders/components/LiveGpsMap";
 import { useDirectory, usePickerDetail, useSetPersonStatus } from "@/modules/workforce/hooks/useDirectory";
 import { WORKFORCE_CONFIGS } from "@/services/workspace/data/workforce";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -9,7 +10,6 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { KpiStat } from "@/types/common";
@@ -78,6 +78,75 @@ function docTone(status: string): "green" | "red" | "amber" {
   return "amber";
 }
 
+function formatElapsed(sinceIso: string, now: number): string {
+  const start = new Date(sinceIso).getTime();
+  if (Number.isNaN(start)) return "—";
+  const total = Math.max(0, Math.floor((now - start) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function useNow(active: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+function isPicking(person: WorkforcePerson): boolean {
+  return person.kind === "picker" && (person.tab === "Picking now" || Boolean(person.isOnline));
+}
+
+function shiftLabel(person: WorkforcePerson): string {
+  const name = person.shiftName?.trim();
+  const time = person.shiftTime?.trim();
+  if (name && time) return `${name} · ${time}`;
+  if (time) return time;
+  if (name) return name;
+  return "Shift not set";
+}
+
+function formatWhen(iso?: string | null): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function formatMinutes(minutes: number): string {
+  const safe = Math.max(0, Math.round(minutes || 0));
+  const hours = Math.floor(safe / 60);
+  const mins = safe % 60;
+  if (hours <= 0) return `${mins}m`;
+  return `${hours}h ${mins}m`;
+}
+
+function PickerDuty({ person, now }: { person: WorkforcePerson; now: number }) {
+  return (
+    <div className={styles.dutyRow}>
+      {isPicking(person) ? (
+        <div className={styles.dutyItem}>
+          <Clock size={12} />
+          <span>{shiftLabel(person)}</span>
+        </div>
+      ) : null}
+      <div className={styles.dutyItem}>
+        <span className={styles.onlineDot} data-on={person.isOnline ? "true" : "false"} />
+        {person.isOnline && person.onlineSince ? (
+          <span>Online <span className={styles.timerValue}>{formatElapsed(person.onlineSince, now)}</span></span>
+        ) : (
+          <span>{person.isOnline ? "Online" : "Offline"}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function faceTone(status: string): "green" | "red" | "amber" {
   const s = normStatus(status);
   if (s === "approved" || s === "overridden_approved") return "green";
@@ -111,7 +180,7 @@ function DocPreviewModal({ url, name, onClose }: { url: string; name: string; on
 }
 
 function PickerDetailModal({
-  open, onClose, personId, kind, canEdit, onToggleSuspend, suspendPending,
+  open, onClose, personId, kind, canEdit, onToggleSuspend, suspendPending, now,
 }: {
   open: boolean;
   onClose: () => void;
@@ -120,6 +189,7 @@ function PickerDetailModal({
   canEdit: boolean;
   onToggleSuspend: () => void;
   suspendPending: boolean;
+  now: number;
 }) {
   const { data: detail, isLoading } = usePickerDetail(kind, open ? personId : undefined);
   const [previewDoc, setPreviewDoc] = useState<{ url: string; name: string } | null>(null);
@@ -130,7 +200,7 @@ function PickerDetailModal({
     <Dialog
       open={open}
       onOpenChange={(v) => { if (!v) onClose(); }}
-      title={detail?.name ?? "Picker details"}
+      title={detail?.name ?? (kind === "rider" ? "Rider details" : "Picker details")}
       description={detail ? `${detail.locationLabel} · ${detail.location}` : "Loading…"}
       footer={
         canEdit && detail ? (
@@ -145,7 +215,7 @@ function PickerDetailModal({
       }
     >
       {isLoading || !detail ? (
-        <div className={styles.modalLoading}>Loading picker details…</div>
+        <div className={styles.modalLoading}>Loading {kind === "rider" ? "rider" : "picker"} details…</div>
       ) : (
         <div className={styles.modalBody}>
 
@@ -180,7 +250,124 @@ function PickerDetailModal({
                 <span className={styles.modalFieldValue}>{detail.vehicle}</span>
               </div>
             ) : null}
+            {kind === "picker" && isPicking(detail) ? (
+              <div className={styles.modalField}>
+                <Clock size={13} className={styles.modalFieldIcon} />
+                <span className={styles.modalFieldLabel}>Shift</span>
+                <span className={styles.modalFieldValue}>{shiftLabel(detail)}</span>
+              </div>
+            ) : null}
+            <div className={styles.modalField}>
+              <Clock size={13} className={styles.modalFieldIcon} />
+              <span className={styles.modalFieldLabel}>Online</span>
+              <span className={styles.modalFieldValue}>
+                {detail.isOnline && detail.onlineSince ? (
+                  <span className={styles.timerValue}>{formatElapsed(detail.onlineSince, now)}</span>
+                ) : detail.isOnline ? "Online" : "Offline"}
+              </span>
+            </div>
           </div>
+
+          {kind === "rider" ? (
+            <>
+              <div className={styles.modalSection}>
+                <div className={styles.modalSectionTitle}>
+                  Tracking
+                  <span className={styles.modalDocCount}>{detail.tracking?.length ?? 0} pings</span>
+                </div>
+                {detail.tracking && detail.tracking.length > 0 && detail.tracking[0].latitude != null ? (
+                  <>
+                    <div className={styles.trackMap}>
+                      <LiveGpsMap
+                        height={200}
+                        positions={[{
+                          riderId: detail.name,
+                          lat: detail.tracking[0].latitude,
+                          lng: detail.tracking[0].longitude,
+                          ts: detail.tracking[0].recordedAt ? new Date(detail.tracking[0].recordedAt).getTime() : now,
+                        }]}
+                      />
+                    </div>
+                    <div className={styles.modalDocList}>
+                      {detail.tracking.slice(0, 8).map((point, index) => (
+                        <div key={`${point.recordedAt ?? "ping"}-${index}`} className={styles.modalDocRow}>
+                          <MapPin size={13} className={styles.modalFieldIcon} />
+                          <span className={styles.modalDocName}>
+                            {point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}
+                          </span>
+                          <span className={styles.recordMeta}>{formatWhen(point.recordedAt)}</span>
+                          <a
+                            className={styles.modalDocLink}
+                            href={`https://www.google.com/maps?q=${point.latitude},${point.longitude}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Map
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className={styles.modalEmpty}>No location pings yet.</div>
+                )}
+              </div>
+
+              <div className={styles.modalSection}>
+                <div className={styles.modalSectionTitle}>
+                  Orders
+                  <span className={styles.modalDocCount}>{detail.orders?.length ?? 0}</span>
+                </div>
+                {(detail.orders ?? []).length === 0 ? (
+                  <div className={styles.modalEmpty}>No orders yet.</div>
+                ) : (
+                  <div className={styles.modalDocList}>
+                    {(detail.orders ?? []).slice(0, 12).map((order) => (
+                      <div key={order.id} className={styles.recordCard}>
+                        <div className={styles.modalDocRow}>
+                          <Package size={13} className={styles.modalFieldIcon} />
+                          <span className={styles.modalDocName}>{order.orderNumber}</span>
+                          <Badge label={order.riderStage.replace(/_/g, " ")} tone="blue" />
+                          <span className={styles.recordMeta}>{order.total}</span>
+                        </div>
+                        <div className={styles.recordMeta}>{order.customerName} · {order.address}</div>
+                        <div className={styles.recordMeta}>
+                          {order.status}
+                          {order.acceptedAt ? ` · Accepted ${formatWhen(order.acceptedAt)}` : ""}
+                          {order.pickedUpAt ? ` · Picked up ${formatWhen(order.pickedUpAt)}` : ""}
+                          {order.deliveredAt ? ` · Delivered ${formatWhen(order.deliveredAt)}` : ""}
+                          {order.cancelledAt ? ` · Cancelled ${formatWhen(order.cancelledAt)}` : ""}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.modalSection}>
+                <div className={styles.modalSectionTitle}>
+                  Online records
+                  <span className={styles.modalDocCount}>{detail.sessions?.length ?? 0}</span>
+                </div>
+                {(detail.sessions ?? []).length === 0 ? (
+                  <div className={styles.modalEmpty}>No online sessions yet.</div>
+                ) : (
+                  <div className={styles.modalDocList}>
+                    {(detail.sessions ?? []).slice(0, 10).map((session) => (
+                      <div key={session.id} className={styles.modalDocRow}>
+                        <Clock size={13} className={styles.modalFieldIcon} />
+                        <span className={styles.modalDocName}>
+                          {formatWhen(session.punchIn)} – {session.punchOut ? formatWhen(session.punchOut) : "now"}
+                        </span>
+                        <span className={styles.recordMeta}>{formatMinutes(session.minutes)}</span>
+                        <span className={styles.recordMeta}>{session.ordersCompleted} orders</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : null}
 
           {/* ── Stats ── */}
           <div className={styles.modalStatsGrid}>
@@ -290,6 +477,8 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
   const tabs = config?.tabs ?? ["All"];
   const [tab, setTab] = useState(tabs[0]);
   const [detailId, setDetailId] = useState<string | undefined>(undefined);
+  const clockOn = Boolean(people?.some((person) => person.isOnline && person.onlineSince));
+  const now = useNow(clockOn);
 
   const filtered = useMemo(() => {
     if (!people) return [];
@@ -323,12 +512,6 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId={moduleId} />
-
-      {config && config.flow.length > 0 ? (
-        <Card className={styles.flowCard}>
-          <FlowStrip flow={config.flow} activeIndex={config.flowAt} />
-        </Card>
-      ) : null}
 
       <div className={styles.tabs}>
         {tabs.map((t) => {
@@ -366,6 +549,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
                       {person.vehicle ? ` · ${person.vehicle}` : ""}
                     </div>
                   ) : null}
+                  <PickerDuty person={person} now={now} />
                 </div>
                 <Badge label={person.status.label} tone={person.status.tone} />
               </div>
@@ -409,6 +593,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
           canEdit={canEdit}
           onToggleSuspend={() => { toggleSuspend(detailPerson); setDetailId(undefined); }}
           suspendPending={setStatus.isPending}
+          now={now}
         />
       ) : null}
     </div>

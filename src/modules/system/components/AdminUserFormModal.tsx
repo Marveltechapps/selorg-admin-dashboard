@@ -1,21 +1,52 @@
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useSendUserOtp, useVerifyUserOtp } from "@/modules/system/hooks/useUsers";
+import { stallAdminApi } from "@/modules/stallManager/api";
+import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
 import type { AdminUserInput } from "@/services/system/usersService";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (input: AdminUserInput) => void;
+  onSubmit: (input: AdminUserInput) => void | Promise<void>;
   isLoading: boolean;
 }
 
-const ROLES = ["admin", "darkstore", "warehouse", "finance", "rider", "vendor", "production", "merch"];
+const ROLES: { value: string; label: string }[] = [
+  { value: "admin", label: "Admin" },
+  { value: "darkstore", label: "Dark Store Manager" },
+  { value: "warehouse", label: "Warehouse Manager" },
+  { value: "finance", label: "Finance" },
+  { value: "rider", label: "Rider" },
+  { value: "vendor", label: "Vendor" },
+  { value: "production", label: "Production" },
+  { value: "merch", label: "Merch" },
+  { value: "stall_manager", label: "Stall Manager" },
+];
 
-type Step = "details" | "otp" | "verified";
+type Step = "details" | "otp";
+
+const selectStyle = {
+  width: "100%",
+  padding: "8px 10px",
+  borderRadius: 6,
+  border: "1px solid var(--border)",
+  background: "var(--bg)",
+  color: "var(--tx)",
+  fontSize: "0.875rem",
+} as const;
+
+function needsDarkStore(role: string) {
+  return role === "darkstore" || role === "stall_manager";
+}
+
+function needsWarehouse(role: string) {
+  return role === "warehouse";
+}
 
 export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: Props) {
   const [step, setStep] = useState<Step>("details");
@@ -24,19 +55,48 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
   const [password, setPassword] = useState("");
   const [department, setDepartment] = useState("");
   const [role, setRole] = useState("admin");
+  const [locationCode, setLocationCode] = useState("");
+  const [stallId, setStallId] = useState("");
   const [otp, setOtp] = useState("");
   const [verificationRequestId, setVerificationRequestId] = useState("");
-  const [emailVerifiedToken, setEmailVerifiedToken] = useState("");
+  const [sentTo, setSentTo] = useState("");
   const [error, setError] = useState("");
 
   const sendOtp = useSendUserOtp();
   const verifyOtp = useVerifyUserOtp();
+  const darkStores = useQuery({
+    queryKey: ["user-form-dark-stores"],
+    queryFn: stallAdminApi.darkStores,
+    enabled: open && needsDarkStore(role),
+    staleTime: 60_000,
+  });
+  const warehouses = useQuery({
+    queryKey: ["user-form-warehouses"],
+    queryFn: () => warehouseCreateService.list(),
+    enabled: open && needsWarehouse(role),
+    staleTime: 60_000,
+  });
+  const warehouseOptions = (Array.isArray(warehouses.data) ? warehouses.data : warehouses.data?.data ?? []).filter(
+    (item) => item.type !== "dark_store",
+  );
+  const areaStalls = useQuery({
+    queryKey: ["user-form-stalls"],
+    queryFn: stallAdminApi.stalls,
+    enabled: open && role === "stall_manager" && Boolean(locationCode),
+    staleTime: 60_000,
+  });
+  const selectedStore = (darkStores.data ?? []).find((store) => store.code === locationCode);
+  const stallOptions = (areaStalls.data ?? []).filter(
+    (stall) =>
+      stall.darkStoreCode.toLowerCase() === locationCode.toLowerCase() ||
+      (selectedStore ? stall.darkStoreId === selectedStore.id : false),
+  );
 
   useEffect(() => {
     if (open) {
       setStep("details");
-      setName(""); setEmail(""); setPassword(""); setDepartment(""); setRole("admin");
-      setOtp(""); setVerificationRequestId(""); setEmailVerifiedToken(""); setError("");
+      setName(""); setEmail(""); setPassword(""); setDepartment(""); setRole("admin"); setLocationCode(""); setStallId("");
+      setOtp(""); setVerificationRequestId(""); setSentTo(""); setError("");
     }
   }, [open]);
 
@@ -45,15 +105,27 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
     if (!name.trim()) { setError("Name is required"); return; }
     if (!email.trim()) { setError("Email is required"); return; }
     if (password.length < 6) { setError("Password must be at least 6 characters"); return; }
+    if ((needsDarkStore(role) || needsWarehouse(role)) && !locationCode) {
+      setError(needsWarehouse(role) ? "Choose the warehouse this user will manage" : "Choose the dark store this user will manage");
+      return;
+    }
+    if (role === "stall_manager" && !stallId) {
+      setError("Choose the container stall this stall manager will manage");
+      return;
+    }
     setError("");
-    sendOtp.mutate(email.trim().toLowerCase(), {
-      onSuccess: (res) => {
-        setVerificationRequestId(res.verificationRequestId);
-        setStep("otp");
-        if (res.devOtp) setOtp(res.devOtp);
+    sendOtp.mutate(
+      { email: email.trim().toLowerCase(), name: name.trim() },
+      {
+        onSuccess: (res) => {
+          setVerificationRequestId(res.verificationRequestId);
+          setSentTo(res.sentTo || "");
+          setStep("otp");
+          if (res.devOtp) setOtp(res.devOtp);
+        },
+        onError: (err) => setError((err as Error).message),
       },
-      onError: (err) => setError((err as Error).message),
-    });
+    );
   }
 
   function handleVerifyOtp(e: React.FormEvent) {
@@ -62,22 +134,21 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
     setError("");
     verifyOtp.mutate({ email: email.trim().toLowerCase(), otp, verificationRequestId }, {
       onSuccess: (res) => {
-        setEmailVerifiedToken(res.emailVerifiedToken);
-        setStep("verified");
+        const departmentValue = department.trim() || (role === "stall_manager" ? "Container Stalls" : "");
+        Promise.resolve(
+          onSubmit({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            password,
+            department: departmentValue || undefined,
+            roleId: role,
+            emailVerifiedToken: res.emailVerifiedToken,
+            ...(locationCode ? { assignedStores: [locationCode], primaryStoreId: locationCode } : {}),
+            ...(role === "stall_manager" && stallId ? { stallId } : {}),
+          }),
+        ).catch((err) => setError((err as Error).message));
       },
       onError: (err) => setError((err as Error).message),
-    });
-  }
-
-  function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    onSubmit({
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      password,
-      department: department.trim() || undefined,
-      roleId: role,
-      emailVerifiedToken,
     });
   }
 
@@ -92,17 +163,9 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
     ),
     otp: (
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-        <Button size="sm" variant="secondary" onClick={() => setStep("details")} disabled={verifyOtp.isPending}>Back</Button>
-        <Button size="sm" variant="primary" isLoading={verifyOtp.isPending} onClick={handleVerifyOtp as never}>
-          Verify code
-        </Button>
-      </div>
-    ),
-    verified: (
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-        <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancel</Button>
-        <Button size="sm" variant="primary" isLoading={isLoading} onClick={handleCreate as never}>
-          Create user
+        <Button size="sm" variant="secondary" onClick={() => setStep("details")} disabled={verifyOtp.isPending || isLoading}>Back</Button>
+        <Button size="sm" variant="primary" isLoading={verifyOtp.isPending || isLoading} onClick={handleVerifyOtp as never}>
+          Verify and create
         </Button>
       </div>
     ),
@@ -110,8 +173,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
 
   const titleByStep: Record<Step, string> = {
     details: "New admin user",
-    otp: "Verify email",
-    verified: "Confirm & create",
+    otp: "Verify and create",
   };
 
   return (
@@ -121,10 +183,8 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
       title={titleByStep[step]}
       description={
         step === "details"
-          ? "Fill in the user details. A 6-digit code will be sent to the email to confirm access."
-          : step === "otp"
-          ? `Enter the 6-digit code sent to ${email}. It expires in 10 minutes.`
-          : "Email verified. Review details and create the account."
+          ? "A 6-digit code is sent to the new user's email. After they share it and you verify it, their user ID and password are emailed to them."
+          : `Enter the 6-digit code sent to ${sentTo || email || "the new user"}. It expires in 10 minutes.`
       }
       footer={footerByStep[step]}
     >
@@ -156,12 +216,68 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
             <FieldLabel>Role</FieldLabel>
             <select
               value={role}
-              onChange={(e) => setRole(e.target.value)}
-              style={{ width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--tx)", fontSize: "0.875rem" }}
+              onChange={(e) => {
+                setRole(e.target.value);
+                setLocationCode("");
+                setStallId("");
+              }}
+              style={selectStyle}
             >
-              {ROLES.map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+              {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
             </select>
           </div>
+          {needsDarkStore(role) ? (
+            <div>
+              <FieldLabel>Dark store *</FieldLabel>
+              <select
+                value={locationCode}
+                onChange={(e) => {
+                  setLocationCode(e.target.value);
+                  setStallId("");
+                }}
+                style={selectStyle}
+                required
+              >
+                <option value="">Choose a dark store</option>
+                {(darkStores.data ?? []).map((store) => (
+                  <option key={store.id} value={store.code}>
+                    {store.name} · {store.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+          {role === "stall_manager" && locationCode ? (
+            <div>
+              <FieldLabel>Container stall *</FieldLabel>
+              <select value={stallId} onChange={(e) => setStallId(e.target.value)} style={selectStyle} required>
+                <option value="">Choose a container stall</option>
+                {stallOptions.map((stall) => (
+                  <option key={stall.id} value={stall.id}>
+                    {stall.name} · {stall.code}
+                  </option>
+                ))}
+              </select>
+              {!areaStalls.isLoading && stallOptions.length === 0 ? (
+                <div style={{ marginTop: 6, fontSize: "0.78rem", color: "var(--tx-muted)" }}>
+                  No container stalls are mapped to this dark store yet.
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {needsWarehouse(role) ? (
+            <div>
+              <FieldLabel>Warehouse *</FieldLabel>
+              <select value={locationCode} onChange={(e) => setLocationCode(e.target.value)} style={selectStyle} required>
+                <option value="">Choose a warehouse</option>
+                {warehouseOptions.map((site) => (
+                  <option key={site._id} value={site.code}>
+                    {site.name} · {site.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
         </form>
       )}
 
@@ -181,36 +297,29 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
             type="button"
             onClick={() => {
               setError("");
-              sendOtp.mutate(email.trim().toLowerCase(), {
-                onSuccess: (res) => { setVerificationRequestId(res.verificationRequestId); if (res.devOtp) setOtp(res.devOtp); },
-                onError: (err) => setError((err as Error).message),
-              });
+              sendOtp.mutate(
+                { email: email.trim().toLowerCase(), name: name.trim() },
+                {
+                  onSuccess: (res) => {
+                    setVerificationRequestId(res.verificationRequestId);
+                    setSentTo(res.sentTo || "");
+                    if (res.devOtp) setOtp(res.devOtp);
+                  },
+                  onError: (err) => setError((err as Error).message),
+                },
+              );
             }}
+            disabled={sendOtp.isPending || isLoading}
             style={{ fontSize: "0.8rem", color: "var(--tx-muted)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}
           >
             Resend code
           </button>
+          <div style={{ fontSize: "0.78rem", color: "var(--tx-muted)", textAlign: "center" }}>
+            After the code is accepted, {name} receives their user ID and password at {email}.
+          </div>
         </form>
       )}
 
-      {step === "verified" && (
-        <form onSubmit={handleCreate} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", background: "var(--green-bg, #f0fdf4)", borderRadius: 6, marginBottom: 4 }}>
-            <ShieldCheck size={16} style={{ color: "var(--green-tx, #16a34a)" }} />
-            <span style={{ fontSize: "0.82rem", color: "var(--green-tx, #16a34a)" }}>Email verified — {email}</span>
-          </div>
-          {[
-            ["Name", name],
-            ["Role", role.charAt(0).toUpperCase() + role.slice(1)],
-            department ? ["Department", department] : null,
-          ].filter(Boolean).map(([label, value]) => (
-            <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", padding: "4px 0", borderBottom: "1px solid var(--border)" }}>
-              <span style={{ color: "var(--tx-muted)" }}>{label}</span>
-              <span style={{ fontWeight: 500 }}>{value}</span>
-            </div>
-          ))}
-        </form>
-      )}
     </Dialog>
   );
 }
