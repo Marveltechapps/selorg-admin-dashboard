@@ -6,6 +6,7 @@ import { ShieldCheck } from "lucide-react";
 import { loginSchema, type LoginFormValues } from "@/modules/auth/loginSchema";
 import { authService } from "@/services/auth";
 import { useSessionStore } from "@/store/sessionStore";
+import { homePath } from "@/constants/permissions";
 import type { AdminUser } from "@/types/auth";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -31,7 +32,7 @@ export function LoginPage() {
       const result = await authService.login(values);
       const user = result.user as AdminUser;
       completeOtp(user);
-      navigate(user.role === "Stall Manager" ? "/stall-home" : "/dashboard", { replace: true });
+      navigate(homePath(user.permissions, user.locationScope), { replace: true });
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in.");
     }

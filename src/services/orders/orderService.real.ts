@@ -184,15 +184,6 @@ function normalizeOrder(raw: RawOrder): Order {
   };
 }
 
-const ACTION_ROUTE: Record<OrderActionId, string> = {
-  "Reassign picker": "assign",
-  "Reassign rider": "assign",
-  "Contact customer": "call-customer",
-  "Initiate refund": "cancel",
-  "Add internal note": "cancel",
-  "Cancel order": "cancel",
-};
-
 export const realOrderService: OrderService = {
   async list(date?: string): Promise<Order[]> {
     const collected: RawOrder[] = [];

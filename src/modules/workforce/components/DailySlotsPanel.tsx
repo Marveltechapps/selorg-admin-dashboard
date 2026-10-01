@@ -8,12 +8,13 @@ import { Input, FieldLabel } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { useUiStore } from "@/store/uiStore";
 import type { PickerSlot } from "@/services/workforce/pickerSlotsService";
+import type { Tone } from "@/types/common";
 
-const STATUS_TONE: Record<string, "success" | "warning" | "error" | "default"> = {
-  SCHEDULED: "default",
-  ACTIVE: "success",
-  COMPLETED: "warning",
-  CANCELLED: "error",
+const STATUS_TONE: Record<string, Tone> = {
+  SCHEDULED: "grey",
+  ACTIVE: "green",
+  COMPLETED: "amber",
+  CANCELLED: "red",
 };
 
 const QUICK_SLOTS = [
@@ -113,7 +114,7 @@ export function DailySlotsPanel({ date }: Props) {
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Badge label={slot.status} tone={STATUS_TONE[slot.status] ?? "default"} />
+                  <Badge label={slot.status} tone={STATUS_TONE[slot.status] ?? "grey"} />
                   {slot.status === "SCHEDULED" && (
                     <button
                       onClick={() => handleCancel(slot)}

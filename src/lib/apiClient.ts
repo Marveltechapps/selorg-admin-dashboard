@@ -1,5 +1,6 @@
 const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
 const TOKEN_KEY = "selorg-admin-token";
+const SESSION_KEY = "selorg-admin-session";
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -27,10 +28,15 @@ async function handleResponse<T>(res: Response, isAuthEndpoint = false): Promise
     // UI can show "Invalid credentials" rather than a generic redirect message.
     if (res.status === 401 && !isAuthEndpoint) {
       removeToken();
+      // Expired or revoked token: drop the persisted session too, or the console would boot
+      // back into the previous user's role and permissions after the redirect.
+      localStorage.removeItem(SESSION_KEY);
       if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
         window.location.href = "/login";
       }
-      throw new Error("Authentication required. Please login.");
+      const authError = new Error("Your session has expired. Please sign in again.");
+      (authError as Error & { code?: string }).code = "AUTH_REQUIRED";
+      throw authError;
     }
     // Location-scope refusals carry a machine-readable appCode. `error.code` is the HTTP
     // status number, so only call startsWith on an actual string.
@@ -44,6 +50,12 @@ async function handleResponse<T>(res: Response, isAuthEndpoint = false): Promise
       const scopeError = new Error(err?.message || errBody.message || "You do not have access to this location.");
       (scopeError as Error & { code?: string }).code = appCode;
       throw scopeError;
+    }
+    if (res.status === 403) {
+      const denied = new Error(err?.message || errBody.message || "You do not have permission to do this.");
+      (denied as Error & { code?: string; status?: number }).code = appCode || "PERMISSION_DENIED";
+      (denied as Error & { code?: string; status?: number }).status = 403;
+      throw denied;
     }
     const msg = errBody.message || err?.message || res.statusText || "Request failed";
     throw new Error(msg);

@@ -8,14 +8,6 @@ function extract(res: unknown): any[] {
   return (r["data"] ?? r["list"] ?? []) as any[];
 }
 
-const ACTION_STATUS: Record<EarningRuleAction, { label: string; tone: string }> = {
-  "Submit for approval": { label: "Pending approval", tone: "amber" },
-  "Approve rule":        { label: "Active",           tone: "green" },
-  "Schedule rule":       { label: "Scheduled",        tone: "blue"  },
-  "Resolve conflict":    { label: "Active",           tone: "green" },
-  "Expire rule":         { label: "Expired",          tone: "grey"  },
-};
-
 export const realEarningRuleService: EarningRuleService = {
   async list(): Promise<EarningRule[]> {
     try {

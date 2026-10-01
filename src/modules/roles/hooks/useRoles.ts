@@ -1,42 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isAccessMatrix } from "@/constants/accessMatrix";
-import { rolesService, type CreateRoleInput } from "@/services/roles";
-import { useAccessMatrixStore } from "@/store/accessMatrixStore";
-import { ROLES, type Role } from "@/types/auth";
+import { rolesService } from "@/services/roles";
+import { useSessionStore } from "@/store/sessionStore";
 
-function asDashboardRole(name: string): Role | null {
-  return (ROLES as readonly string[]).includes(name) ? (name as Role) : null;
+export function useRbacCatalog() {
+  return useQuery({ queryKey: ["rbac-catalog"], queryFn: () => rolesService.getCatalog(), staleTime: 5 * 60_000 });
 }
 
-export function useRolesList() {
-  return useQuery({ queryKey: ["roles-list"], queryFn: () => rolesService.listRoles(), staleTime: 60_000 });
+export function useRbacRoles() {
+  return useQuery({ queryKey: ["rbac-roles"], queryFn: () => rolesService.listRoles(), staleTime: 30_000 });
 }
 
-export function useSaveRoleMatrix() {
+/** After a role edit, re-read our own grants in case the edited role is the signed-in one. */
+function useAfterRoleChange() {
   const queryClient = useQueryClient();
+  const refresh = useSessionStore((s) => s.refresh);
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ["rbac-roles"] });
+    void refresh();
+  };
+}
+
+export function useSaveRolePermissions() {
+  const after = useAfterRoleChange();
   return useMutation({
-    mutationFn: ({ name, accessMatrix }: { name: string; accessMatrix: string[] }) =>
-      rolesService.saveAccessMatrix(name, accessMatrix),
-    onSuccess: (saved, { name, accessMatrix }) => {
-      const matrix = isAccessMatrix(saved.accessMatrix) ? saved.accessMatrix : accessMatrix;
-      const dashboardRole = asDashboardRole(saved.name) ?? asDashboardRole(name);
-      if (dashboardRole) useAccessMatrixStore.getState().setMatrix(dashboardRole, matrix);
-      void queryClient.invalidateQueries({ queryKey: ["roles-list"] });
-    },
+    mutationFn: ({ key, permissions }: { key: string; permissions: string[] }) =>
+      rolesService.saveRolePermissions(key, permissions),
+    onSuccess: after,
   });
 }
 
-export function useCreateRole() {
-  const queryClient = useQueryClient();
+export function useResetRole() {
+  const after = useAfterRoleChange();
   return useMutation({
-    mutationFn: (input: CreateRoleInput) => rolesService.createRole(input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["roles-list"] });
-      void queryClient.invalidateQueries({ queryKey: ["roles-kpis"] });
-    },
+    mutationFn: (key: string) => rolesService.resetRole(key),
+    onSuccess: after,
   });
-}
-
-export function useRolesKpis() {
-  return useQuery({ queryKey: ["roles-kpis"], queryFn: () => rolesService.getKpis(), staleTime: 60_000 });
 }

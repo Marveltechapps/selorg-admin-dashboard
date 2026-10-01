@@ -1,4 +1,4 @@
-import type { LocationType, Role } from "@/types/auth";
+import type { LocationType } from "@/types/auth";
 
 export type ModuleId =
   | "dashboard"
@@ -108,39 +108,35 @@ export interface NavItem {
   defaultCount?: string;
 }
 
+/**
+ * Sidebar layout only. Who sees an item is decided by the server-issued permissions
+ * (`constants/permissions.ts`), never by this file.
+ */
 export interface NavGroup {
   label: string;
   items: NavItem[];
   /**
-   * Roles allowed to see this group. `null` = every role.
-   * The approved design's NAV table references "Content Manager" and "Vendor Manager" on two
-   * groups, but the canonical 8-role set (from the Roles & Permissions screen) has neither —
-   * reconciled here to Catalog Manager and Warehouse Manager respectively, the closest-scoped
-   * role that already exists.
-   */
-  roles: Role[] | null;
-  /**
    * The location class this group's data belongs to. A location-scoped user only sees groups
    * whose class is in their scope, so a Warehouse Manager does not get the Dark Stores group and
-   * a Dark Store Manager does not get Warehouse Management — regardless of the `roles` list.
-   * Omitted means the group is not location-specific.
+   * a Dark Store Manager does not get Warehouse Management. Omitted means not location-specific.
    */
   locationType?: LocationType;
+  /** Shown only to accounts scoped to this location class (e.g. a store manager's own staff). */
+  scopedTo?: LocationType;
 }
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Command Centre",
     items: [{ id: "dashboard", label: "Operations Dashboard" }],
-    roles: null,
   },
   {
     label: "My store",
+    scopedTo: "darkstore",
     items: [
       { id: "picker-dir", label: "Pickers" },
       { id: "rider-dir", label: "Riders" },
     ],
-    roles: ["Dark Store Manager"],
   },
   {
     label: "Order Management",
@@ -148,13 +144,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "orders", label: "Orders" },
       { id: "picking", label: "Picking" },
       { id: "bags", label: "Packed & Racked" },
-    ],
-    roles: [
-      "Super Admin",
-      "Operations Admin",
-      "Dark Store Manager",
-      "Customer Support",
-      "Warehouse Manager",
     ],
   },
   {
@@ -165,7 +154,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "returns", label: "Returns & Refunds" },
       { id: "payments", label: "Payments & Finance" },
     ],
-    roles: ["Super Admin", "Customer Support", "Finance Admin", "Operations Admin"],
   },
   {
     label: "Catalog & Content",
@@ -179,7 +167,6 @@ export const NAV_GROUPS: NavGroup[] = [
       // { id: "cms-cal", label: "Content Calendar" },
       { id: "mastersheet", label: "Master Sheet" },
     ],
-    roles: ["Super Admin", "Catalog Manager", "Operations Admin"],
   },
   {
     label: "Dark Stores",
@@ -195,12 +182,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "racks", label: "Staging Racks" },
       { id: "ds-receive", label: "Inbound to Store" },
       { id: "ds-audit", label: "Store Stock Audit" },
-    ],
-    roles: [
-      "Super Admin",
-      "Operations Admin",
-      "Dark Store Manager",
-      "Warehouse Manager",
     ],
   },
   {
@@ -222,7 +203,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "wh-users", label: "Warehouse Users" },
       { id: "vendors", label: "Vendors" },
     ],
-    roles: ["Super Admin", "Operations Admin", "Warehouse Manager"],
   },
   {
     label: "Container Stalls",
@@ -238,7 +218,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "stall-incentives", label: "Incentive Rules" },
       { id: "stall-earnings", label: "Employee Earnings" },
     ],
-    roles: ["Super Admin", "Operations Admin", "Catalog Manager", "Finance Admin"],
   },
   {
     label: "Stall Managers",
@@ -246,7 +225,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "stall-managers", label: "Stall Managers" },
       { id: "stall-records", label: "Stall Records" },
     ],
-    roles: ["Super Admin", "Operations Admin"],
   },
   {
     label: "My Stall",
@@ -254,7 +232,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "stall-home", label: "My Dashboard" },
       { id: "stall-my-records", label: "My Records" },
     ],
-    roles: ["Stall Manager"],
   },
   {
     label: "Delivery",
@@ -275,7 +252,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "vehicles", label: "Delivery Fleet" },
       { id: "zones", label: "Zones & Maps" },
     ],
-    roles: ["Super Admin", "Operations Admin", "Rider Manager"],
   },
   {
     label: "Workforce",
@@ -292,13 +268,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "rider-support", label: "Rider Support" },
       { id: "picker-support", label: "Picker Support" },
     ],
-    roles: [
-      "Super Admin",
-      "Operations Admin",
-      "Rider Manager",
-      "Finance Admin",
-      "Customer Support",
-    ],
   },
   {
     label: "Monitoring",
@@ -309,7 +278,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "notifications", label: "Alerts" },
       { id: "audit", label: "Audit Logs" },
     ],
-    roles: null,
   },
   {
     label: "Analytics",
@@ -321,7 +289,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "rpt-customer", label: "Customer Report" },
       { id: "reports", label: "All Reports" },
     ],
-    roles: null,
   },
   {
     label: "System",
@@ -331,7 +298,6 @@ export const NAV_GROUPS: NavGroup[] = [
       // { id: "settings", label: "Settings" },
       // { id: "integrations", label: "Integrations" },
     ],
-    roles: null,
   },
 ];
 

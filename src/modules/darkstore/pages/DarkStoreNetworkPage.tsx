@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, MapPin, Clock, Warehouse } from "lucide-react";
 import { useStoreRecords, useCreateStore, useUpdateStore, useDeleteStore } from "@/modules/darkstore/hooks/useStores";
 import type { DarkStoreRecord, DarkStoreInput } from "@/modules/darkstore/hooks/useStores";
@@ -31,7 +31,6 @@ const EMPTY_FORM: DarkStoreInput = {
 };
 
 export function DarkStoreNetworkPage() {
-  const queryClient = useQueryClient();
   const { data: stores = [], isLoading, isError, refetch } = useStoreRecords();
   const createStore = useCreateStore();
   const updateStore = useUpdateStore();
@@ -57,7 +56,7 @@ export function DarkStoreNetworkPage() {
     const nums = stores
       .map((s) => s.code.match(/^DS-(\d+)$/i))
       .filter(Boolean)
-      .map((m) => parseInt(m![1], 10));
+      .map((m) => parseInt(m![1]!, 10));
     const max = nums.length ? Math.max(...nums) : 0;
     return `DS-${String(max + 1).padStart(2, "0")}`;
   }

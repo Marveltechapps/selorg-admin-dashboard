@@ -53,7 +53,7 @@ function statusTone(status: string): Tone {
     case "pending": return "blue";
     case "accepted": return "green";
     case "packed": return "blue";
-    case "dispatched": return "orange";
+    case "dispatched": return "amber";
     case "completed": return "green";
     case "rejected": return "red";
     default: return "grey";
@@ -220,7 +220,7 @@ function NewRequestDialog({
   const warehouses: WarehouseOption[] = Array.isArray(warehouseRes)
     ? warehouseRes
     : ((warehouseRes as { data?: WarehouseOption[] })?.data ?? []);
-  const warehouseList = warehouses.filter((w: { type?: string }) => (w as { type?: string }).type !== "dark_store");
+  const warehouseList = warehouses.filter((w) => (w as WarehouseOption & { type?: string }).type !== "dark_store");
 
   // Fetch inventory for selected warehouse
   const { data: invRes, isLoading: invLoading } = useQuery({
@@ -779,7 +779,7 @@ export function DarkstoreTransferRequestsPage() {
             </select>
           )}
           {storeRecords.length === 1 && (
-            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--mu)" }}>{storeRecords[0].name} ({storeRecords[0].code})</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--mu)" }}>{storeRecords[0]!.name} ({storeRecords[0]!.code})</span>
           )}
           <Tabs value={tab} onValueChange={setTab} tabs={Object.keys(TAB_FILTERS)} />
         </div>

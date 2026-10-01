@@ -387,7 +387,6 @@ export function RosterPage() {
   const pushToast = useUiStore((s) => s.pushToast);
 
   const [unfilledOnly, setUnfilledOnly] = useState(false);
-  const [approvingId, setApprovingId] = useState<string | undefined>(undefined);
   const [fillingId, setFillingId] = useState<string | undefined>(undefined);
   const [expandedId, setExpandedId] = useState<string | undefined>(undefined);
   const [assigningShift, setAssigningShift] = useState<{ name: string; time?: string; date?: string } | null>(null);

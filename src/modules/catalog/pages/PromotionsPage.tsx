@@ -29,8 +29,6 @@ import styles from "./PromotionsPage.module.css";
 const CONFIG = COMMERCE_CONFIGS.promotions;
 const TABS = CONFIG?.tabs ?? [];
 const ANALYTICS_COLUMNS = CONFIG?.columns ?? [];
-const TABLE_COLUMNS = CONFIG?.columns ?? [];
-
 const TOGGLEABLE_STATUSES = ["Live", "Scheduled", "Paused"];
 
 function parseUsage(label: string | undefined): { used: number; total: number } | null {
@@ -48,6 +46,7 @@ function promoToRow(card: PromoCard): WorkspaceRow {
 }
 
 function renderCell(cell: WorkspaceCell) {
+  if (cell == null) return null;
   if (typeof cell === "string") return cell;
   return <Badge label={cell.label} tone={cell.tone} />;
 }

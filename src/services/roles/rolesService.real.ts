@@ -1,50 +1,22 @@
 import { api } from "@/lib/apiClient";
-import type { RolesService, ApiRole, RolesKpis, CreateRoleInput } from "./rolesService";
+import type { RbacCatalog, RbacRole, RolesService } from "./rolesService";
 
-function extract(res: unknown): ApiRole[] {
-  if (Array.isArray(res)) return res as ApiRole[];
-  const r = res as Record<string, unknown>;
-  return ((r["data"] ?? r["list"] ?? r["roles"] ?? []) as ApiRole[]);
-}
-
-function roleId(role: ApiRole): string | undefined {
-  return role.id || role._id;
-}
+const BASE = "/api/v1/admin/rbac";
 
 export const realRolesService: RolesService = {
-  async listRoles(): Promise<ApiRole[]> {
-    const res = await api.get<unknown>("/api/v1/admin/roles");
-    return extract(res);
+  getCatalog(): Promise<RbacCatalog> {
+    return api.get<RbacCatalog>(`${BASE}/catalog`);
   },
 
-  async getKpis(): Promise<RolesKpis> {
-    try {
-      const roles = await this.listRoles();
-      const total = roles.length;
-      const underReview = roles.filter((r) => r.status === "review").length;
-      return { total, withRefundRights: 0, withApproveRights: 0, changesLast30d: 0, underReview };
-    } catch {
-      return { total: 0, withRefundRights: 0, withApproveRights: 0, changesLast30d: 0, underReview: 0 };
-    }
+  listRoles(): Promise<RbacRole[]> {
+    return api.get<RbacRole[]>(`${BASE}/roles`);
   },
 
-  async saveAccessMatrix(name: string, accessMatrix: string[]): Promise<ApiRole> {
-    const existing = (await this.listRoles()).find((role) => role.name === name);
-    const id = existing ? roleId(existing) : undefined;
-    if (id) {
-      return api.put<ApiRole>(`/api/v1/admin/roles/${id}`, { accessMatrix });
-    }
-    return api.post<ApiRole>("/api/v1/admin/roles", {
-      name,
-      description: `${name} access`,
-      permissions: ["console.access"],
-      accessScope: "global",
-      roleType: "system",
-      accessMatrix,
-    });
+  saveRolePermissions(key: string, permissions: string[]): Promise<RbacRole> {
+    return api.put<RbacRole>(`${BASE}/roles/${encodeURIComponent(key)}`, { permissions });
   },
 
-  async createRole(input: CreateRoleInput): Promise<ApiRole> {
-    return api.post<ApiRole>("/api/v1/admin/roles", input);
+  resetRole(key: string): Promise<RbacRole> {
+    return api.post<RbacRole>(`${BASE}/roles/${encodeURIComponent(key)}/reset`);
   },
 };

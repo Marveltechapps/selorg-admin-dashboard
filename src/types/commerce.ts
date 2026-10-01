@@ -10,6 +10,7 @@ export interface Customer {
   uniqueId?: string;
   name: string;
   phone: string;
+  email?: string;
   orders: string;
   totalSpend: string;
   lastOrder: string;
@@ -40,4 +41,60 @@ export interface CxTicket {
   age: string;
   status: Badge;
   thread: CxTicketMessage[];
+  ticketNumber?: string;
+  description?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  priority?: string;
+  category?: string;
+  escalatedTo?: string;
+  createdAt?: string;
+  activity?: CxTicketMessage[];
+  linkedOrder?: CxTicketOrder | null;
+  refund?: CxTicketRefund | null;
+}
+
+export interface CxTicketOrder {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  totalBill: number;
+  refundAmount: number;
+}
+
+export interface CxTicketRefund {
+  id: string;
+  amount: number;
+  status: string;
+  refundMethod: string;
+}
+
+export interface CxTicketCounts {
+  total: number;
+  open: number;
+  in_progress: number;
+  waiting_for_customer: number;
+  resolved: number;
+  closed: number;
+  escalated: number;
+}
+
+export interface CxTicketCreateInput {
+  subject: string;
+  description?: string;
+  orderNumber?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  category?: string;
+  priority?: string;
+  channel?: string;
+}
+
+export interface CxTicketRefundInput {
+  amount?: number;
+  reason?: string;
+  refundMethod?: "original_payment" | "wallet";
 }

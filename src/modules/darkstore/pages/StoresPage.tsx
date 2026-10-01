@@ -49,8 +49,7 @@ export function StoresPage() {
   const staffByStore = useMemo(() => {
     const map: Record<string, typeof allStaff> = {};
     for (const s of allStaff) {
-      if (!map[s.darkStoreId]) map[s.darkStoreId] = [];
-      map[s.darkStoreId].push(s);
+      (map[s.darkStoreId] ??= []).push(s);
     }
     return map;
   }, [allStaff]);

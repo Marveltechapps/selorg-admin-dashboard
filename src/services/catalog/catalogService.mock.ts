@@ -87,6 +87,6 @@ export const mockCatalogService: CatalogService = {
 
   async bulkUpload(_file: File): Promise<BulkUploadResult> {
     await mockDelay(800);
-    return { created: 3, updated: 1, errors: [] };
+    return { created: 3, updated: 1, skipped: 0, errors: [] };
   },
 };

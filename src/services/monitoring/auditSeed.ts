@@ -4,7 +4,7 @@ import type { AuditEvent } from "@/types/monitoring";
  * under its category tabs (workspace/data/system.ts:157-184) into one canonical, immutable
  * timeline — `tab` keeps each event's category so the tab chips filter this single list instead
  * of re-fetching per-tab rows. Read-only, per the design's own hint. */
-export const SEED_AUDIT_EVENTS: AuditEvent[] = [
+const SEED_ROWS: Omit<AuditEvent, "role" | "details">[] = [
   { id: "aud-1", event: "Refund initiated", user: "Latha S.", module: "Payments", record: "RFD-5510", oldValue: "—", newValue: "₹980", deviceIp: "10.2.4.18", time: "19:12", tab: "Orders & refunds" },
   { id: "aud-2", event: "Rider reassigned", user: "Arjun P.", module: "Delivery", record: "SEL-104799", oldValue: "Imran A.", newValue: "Naveen R.", deviceIp: "10.2.4.31", time: "19:06", tab: "Orders & refunds" },
   { id: "aud-3", event: "Picker reassigned", user: "Nisha R.", module: "Orders", record: "SEL-104824", oldValue: "—", newValue: "Ravi M.", deviceIp: "10.2.2.04", time: "18:55", tab: "Orders & refunds" },
@@ -20,3 +20,9 @@ export const SEED_AUDIT_EVENTS: AuditEvent[] = [
   { id: "aud-13", event: "SLA target changed", user: "Arun K.", module: "Settings", record: "DS-02", oldValue: "12 min", newValue: "11 min", deviceIp: "10.2.0.02", time: "16:12", tab: "Config" },
   { id: "aud-14", event: "Receiving rule changed", user: "Mahesh B.", module: "Settings", record: "WH-01", oldValue: "Tolerance 2%", newValue: "Tolerance 1%", deviceIp: "10.2.1.09", time: "15:48", tab: "Config" },
 ];
+
+export const SEED_AUDIT_EVENTS: AuditEvent[] = SEED_ROWS.map((row) => ({
+  ...row,
+  role: "Admin",
+  details: `${row.event} · ${row.record}`,
+}));

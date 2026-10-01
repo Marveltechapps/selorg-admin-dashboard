@@ -78,7 +78,7 @@ export const realSupportTicketService: SupportTicketService = {
     }
   },
 
-  async reply(kind: SupportWorkerKind, id: string, text: string, internal: boolean): Promise<SupportTicket> {
+  async reply(_kind: SupportWorkerKind, id: string, text: string, internal: boolean): Promise<SupportTicket> {
     return api.post<SupportTicket>(`/api/v1/admin/support/tickets/${id}/notes`, { text, internal });
   },
 

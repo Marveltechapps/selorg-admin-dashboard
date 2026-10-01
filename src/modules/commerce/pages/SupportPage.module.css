@@ -307,6 +307,52 @@
   margin-top: 16px;
 }
 
+.actionHint {
+  font-size: 11px;
+  color: var(--mu);
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.headerBadges {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  text-transform: capitalize;
+}
+
+.search {
+  padding: 7px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: var(--card);
+  color: var(--tx);
+  min-width: 240px;
+  font-family: inherit;
+}
+
+.message[data-internal="true"] {
+  background: var(--amber-soft, #fef3c7);
+}
+
+.internalToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+  cursor: pointer;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
 /* FAQ management */
 .faqSection {
   display: flex;

@@ -67,7 +67,7 @@ export const mockUsersService: UsersService = {
     };
   },
 
-  async verifyOtp(email: string, otp: string, verificationRequestId: string): Promise<OtpVerifiedResult> {
+  async verifyOtp(email: string, otp: string, _verificationRequestId: string): Promise<OtpVerifiedResult> {
     await mockDelay(200);
     if (otp !== "123456") throw new MockApiError("Invalid OTP. Use 123456 in mock mode.");
     return { emailVerifiedToken: `mock-token-${Date.now()}`, email };

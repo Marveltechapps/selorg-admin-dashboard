@@ -41,4 +41,45 @@ export const mockCxTicketService: CxTicketService = {
     await mockDelay(200);
     return update(id, { agent });
   },
+
+  async listWithCounts() {
+    const tickets = await mockCxTicketService.list();
+    return {
+      tickets,
+      counts: { total: tickets.length, open: 0, in_progress: 0, waiting_for_customer: 0, resolved: 0, closed: 0, escalated: 0 },
+    };
+  },
+
+  async get(id) {
+    await mockDelay();
+    const ticket = table.all().find((t) => t.id === id);
+    if (!ticket) throw new MockApiError(`Ticket ${id} not found`);
+    return ticket;
+  },
+
+  async create(input) {
+    await mockDelay(200);
+    const ticket: CxTicket = {
+      id: `TKT-${Date.now()}`,
+      customer: input.customerName || input.customerPhone || "Unknown",
+      order: input.orderNumber || "—",
+      issue: input.subject,
+      channel: input.channel || "Phone",
+      agent: "Unassigned",
+      age: "0m ago",
+      status: { label: "Open", tone: "amber" },
+      thread: [],
+    };
+    table.update((rows) => [ticket, ...rows]);
+    return ticket;
+  },
+
+  async escalate(id) {
+    await mockDelay(200);
+    return update(id, { status: { label: "Escalated", tone: "red" } });
+  },
+
+  async refund() {
+    await mockDelay(200);
+  },
 };

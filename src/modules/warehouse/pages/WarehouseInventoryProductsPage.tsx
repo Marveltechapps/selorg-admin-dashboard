@@ -73,17 +73,6 @@ export function WarehouseInventoryProductsPage() {
     return new Set(items.filter((i) => String(i.warehouseId) === whId).map((i) => String(i.productId)));
   }, [items, form.warehouseId]);
 
-  const filteredProducts = useMemo(() => {
-    const q = productSearch.toLowerCase();
-    return allProducts.filter((p) => {
-      const id = String(p._id ?? p.id ?? "");
-      if (addedProductIdsForWarehouse.has(id)) return false;
-      return !q || (p.name ?? "").toLowerCase().includes(q) || (p.sku ?? "").toLowerCase().includes(q);
-    });
-  }, [allProducts, productSearch, addedProductIdsForWarehouse]);
-
-  const selectedProduct = allProducts.find((p) => String(p._id ?? p.id ?? "") === form.productId);
-
   const available = items.filter((i) => i.isAvailable).length;
   const lowStock = items.filter((i) => i.quantity > 0 && i.quantity <= i.lowStockThreshold).length;
   const outOfStock = items.filter((i) => i.quantity === 0).length;

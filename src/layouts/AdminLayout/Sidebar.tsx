@@ -1,30 +1,22 @@
 import { NavLink } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
-import { useState } from "react";
-import { NAV_GROUPS } from "@/constants/nav";
+import { useMemo, useState } from "react";
 import { NAV_ICONS } from "@/constants/navIcons";
-import { showNavItem } from "@/constants/permissions";
+import { visibleNavGroups } from "@/constants/permissions";
 import { useSessionStore } from "@/store/sessionStore";
-import { useAccessMatrixStore } from "@/store/accessMatrixStore";
 import { useUiStore } from "@/store/uiStore";
 import styles from "./Sidebar.module.css";
 
 export function Sidebar() {
-  const role = useSessionStore((s) => s.role);
+  const permissions = useSessionStore((s) => s.permissions);
   const scope = useSessionStore((s) => s.scope);
-  const matrices = useAccessMatrixStore((s) => s.byRole);
   const expanded = useUiStore((s) => s.sidebarExpanded);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const mobileNavOpen = useUiStore((s) => s.mobileNavOpen);
   const setMobileNavOpen = useUiStore((s) => s.setMobileNavOpen);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
-  // "My store" stays on the Dark Store Manager. Other groups follow that group's roles,
-  // plus any screen a saved access grid has granted.
-  const visibleGroups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => role && showNavItem(role, scope, group, item.id, matrices)),
-  })).filter((group) => group.items.length > 0);
+  const visibleGroups = useMemo(() => visibleNavGroups(permissions, scope), [permissions, scope]);
 
   return (
     <>

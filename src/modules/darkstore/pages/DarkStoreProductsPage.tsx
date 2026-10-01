@@ -45,7 +45,7 @@ export function DarkStoreProductsPage() {
   // Auto-select first store once records load
   useEffect(() => {
     if (!selectedStoreId && storeRecords.length > 0) {
-      setSelectedStoreId(storeRecords[0]._id);
+      setSelectedStoreId(storeRecords[0]!._id);
     }
   }, [storeRecords, selectedStoreId]);
 

@@ -35,9 +35,8 @@ export function SalesReportPage() {
   const categories = useCategories(range);
   const growth = useGrowthTrends(range);
 
-  const topCategory = categories.data && categories.data.length > 0
-    ? [...categories.data].sort((a, b) => b.revenue - a.revenue)[0].category
-    : "—";
+  const topCategory =
+    [...(categories.data ?? [])].sort((a, b) => b.revenue - a.revenue)[0]?.category ?? "—";
 
   const kpis = realtime.data
     ? [

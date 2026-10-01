@@ -1,6 +1,4 @@
 import { api } from "@/lib/apiClient";
-import { isAccessMatrix } from "@/constants/accessMatrix";
-import { useAccessMatrixStore } from "@/store/accessMatrixStore";
 import type { AdminScope, AdminUser, Role, ScopedLocation } from "@/types/auth";
 import type { AuthService, LoginRequest, LoginResult } from "@/services/auth/authService";
 
@@ -16,9 +14,9 @@ interface LoginApiResponse {
 }
 
 interface MeApiResponse {
-  user: { id: string; email: string; name?: string; role: string; uniqueId?: string };
+  user: { id: string; email: string; name?: string; role: string; roleKey?: string | null; roleName?: string | null; uniqueId?: string };
+  /** The grants the API enforces for this account; the only input to dashboard access. */
   permissions: string[];
-  accessMatrix?: string[] | null;
   scope: AdminScope;
   locations: ScopedLocation[];
 }
@@ -84,7 +82,8 @@ function toAdminUser(me: MeApiResponse): AdminUser {
     id: me.user.id,
     name: me.user.name ?? me.user.email.split("@")[0]!,
     email: me.user.email,
-    role: mapRole(me.user.role),
+    role: mapRole(me.user.roleKey || me.user.role),
+    permissions: Array.isArray(me.permissions) ? me.permissions : [],
     scope: scopeLabel(me.scope, me.locations),
     locationScope: me.scope,
     locations: me.locations,
@@ -107,11 +106,7 @@ export const realAuthService: AuthService = {
 
   async fetchMe(): Promise<AdminUser> {
     const me = await api.get<MeApiResponse>("/api/v1/admin/auth/me");
-    const user = toAdminUser(me);
-    if (isAccessMatrix(me.accessMatrix)) {
-      useAccessMatrixStore.getState().setMatrix(user.role, me.accessMatrix);
-    }
-    return user;
+    return toAdminUser(me);
   },
 
   async verifyOtp(): Promise<AdminUser> {

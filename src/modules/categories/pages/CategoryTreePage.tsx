@@ -26,7 +26,7 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-function CategoryThumb({ src, name, className, fallbackClass }: { src?: string; name: string; className: string; fallbackClass: string }) {
+function CategoryThumb({ src, name, className, fallbackClass }: { src?: string; name: string; className?: string; fallbackClass?: string }) {
   const [broken, setBroken] = useState(false);
   const handleError = useCallback(() => setBroken(true), []);
   if (src && !broken) {

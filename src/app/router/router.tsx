@@ -6,6 +6,7 @@ import { RequireAuth } from "@/app/router/RequireAuth";
 import { RequireModule } from "@/app/router/RequireModule";
 import { AdminLayout } from "@/layouts/AdminLayout/AdminLayout";
 import { MODULE_BREADCRUMBS, type ModuleId } from "@/constants/nav";
+import { homePath } from "@/constants/permissions";
 import { ModulePlaceholderPage } from "@/modules/shared/pages/ModulePlaceholderPage";
 import { WORKSPACE_MODULE_IDS } from "@/services/workspace/workspaceModuleIds";
 import { OPS_ROUTE_IDS } from "@/modules/ops/routeIds";
@@ -153,6 +154,9 @@ const AccountPage = lazy(() =>
 const CustomersPage = lazy(() =>
   import("@/modules/commerce/pages/CustomersPage").then((m) => ({ default: m.CustomersPage }))
 );
+const CustomerDetailPage = lazy(() =>
+  import("@/modules/commerce/pages/CustomerDetailPage").then((m) => ({ default: m.CustomerDetailPage }))
+);
 const SupportPage = lazy(() =>
   import("@/modules/commerce/pages/SupportPage").then((m) => ({ default: m.SupportPage }))
 );
@@ -221,8 +225,9 @@ const MyRecordsPage = lazy(() =>
 );
 
 function HomeRedirect() {
-  const role = useSessionStore((s) => s.role);
-  return <Navigate to={role === "Stall Manager" ? "/stall-home" : "/dashboard"} replace />;
+  const permissions = useSessionStore((s) => s.permissions);
+  const scope = useSessionStore((s) => s.scope);
+  return <Navigate to={homePath(permissions, scope)} replace />;
 }
 
 /** Routes with a real page built so far — every other ModuleId falls back to the placeholder. */
@@ -351,6 +356,14 @@ export const router = createBrowserRouter([
               </RequireModule>
             ),
           })),
+          {
+            path: "customers/:customerId",
+            element: (
+              <RequireModule moduleId="customers">
+                <CustomerDetailPage />
+              </RequireModule>
+            ),
+          },
           {
             path: "bulk-orders/:bulkOrderId",
             element: (

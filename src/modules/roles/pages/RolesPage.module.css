@@ -211,3 +211,32 @@
   background: var(--bsoft);
   color: var(--brand);
 }
+
+.roleMeta {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.groupRow td {
+  padding: 8px 18px;
+  background: var(--soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mu);
+}
+
+.naCell {
+  color: var(--bd);
+  text-align: center;
+}
+
+.notice {
+  padding: 0 18px 12px;
+  font-size: 11.5px;
+  color: var(--mu);
+}

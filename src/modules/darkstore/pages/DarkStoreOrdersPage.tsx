@@ -96,7 +96,7 @@ function riderStageLabel(stage?: string | null): string {
 }
 
 function getInitial(name?: string | null) {
-  return name ? name.trim()[0].toUpperCase() : "?";
+  return name?.trim()[0]?.toUpperCase() ?? "?";
 }
 
 const TIMELINE_STEPS = [
@@ -537,7 +537,7 @@ export function DarkStoreOrdersPage() {
   // Auto-select first store once the list loads
   useEffect(() => {
     if (!selectedStoreId && stores.length > 0) {
-      setSelectedStoreId(stores[0]._id);
+      setSelectedStoreId(stores[0]!._id);
     }
   }, [stores, selectedStoreId]);
 
@@ -573,8 +573,8 @@ export function DarkStoreOrdersPage() {
   return (
     <div className={styles.page}>
       <PurposeBanner
-        title="Store Orders"
-        subtitle="Orders routed to each dark store by geospatial assignment"
+        moduleId="ds-orders"
+        purpose={["Store Orders", "Orders routed to each dark store by geospatial assignment", ""]}
       />
 
       <div className={styles.toolbar}>
@@ -615,7 +615,7 @@ export function DarkStoreOrdersPage() {
       {!selectedStoreId && (
         <EmptyState
           title="Select a store"
-          body="Choose a dark store above to view its orders."
+          description="Choose a dark store above to view its orders."
         />
       )}
 
@@ -626,11 +626,11 @@ export function DarkStoreOrdersPage() {
       )}
 
       {selectedStoreId && ordersError && (
-        <ErrorState title="Failed to load orders" />
+        <ErrorState message="Failed to load orders" />
       )}
 
       {selectedStoreId && !ordersLoading && !ordersError && orders.length === 0 && (
-        <EmptyState title="No orders" body="No orders found for the selected filters." />
+        <EmptyState title="No orders" description="No orders found for the selected filters." />
       )}
 
       {selectedStoreId && !ordersLoading && orders.length > 0 && (

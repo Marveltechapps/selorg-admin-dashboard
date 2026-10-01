@@ -37,7 +37,7 @@ export const mockRosterService: RosterService = {
     ];
   },
 
-  async assign(pickerId: string, shiftName: string, _shiftTime?: string, _rosterDate?: string): Promise<void> {
+  async assign(_pickerId: string, shiftName: string, _shiftTime?: string, _rosterDate?: string): Promise<void> {
     await mockDelay(200);
     table.update((rows) =>
       rows.map((r) => {

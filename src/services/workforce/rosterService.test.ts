@@ -7,7 +7,7 @@ describe("mockRosterService", () => {
   });
 
   it("approves an awaiting swap request", async () => {
-    const entries = await mockRosterService.list();
+    const { entries } = await mockRosterService.list();
     const target = entries.find((r) => r.tab === "Swap requests" && r.status.label === "Awaiting approval")!;
     expect(target).toBeDefined();
 

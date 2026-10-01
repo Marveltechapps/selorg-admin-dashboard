@@ -1,30 +1,37 @@
 import { api } from "@/lib/apiClient";
-import type { CxTicket } from "@/types/commerce";
+import type { CxTicket, CxTicketCounts, CxTicketMessage } from "@/types/commerce";
 import type { Badge } from "@/types/common";
 import type { CxTicketService } from "./cxTicketService";
 
-// Maps backend status strings → frontend badge shape
-function statusBadge(raw: unknown): Badge {
-  if (typeof raw === "object" && raw !== null && "label" in (raw as object)) return raw as Badge;
-  switch (String(raw ?? "").toLowerCase()) {
-    case "open":                  return { label: "Open",                 tone: "amber" };
-    case "in_progress":           return { label: "In progress",          tone: "blue" };
-    case "waiting_for_customer":  return { label: "Waiting on customer",  tone: "amber" };
-    case "resolved":              return { label: "Resolved",             tone: "green" };
-    case "closed":                return { label: "Closed",               tone: "grey" };
-    case "escalated":             return { label: "Escalated",            tone: "red" };
-    default:                      return { label: String(raw ?? "Open"),  tone: "amber" };
+const DONE_STATUSES = new Set(["resolved", "closed"]);
+const PLACEHOLDER_EMAIL = "no-email@selorg.internal";
+
+function statusBadge(raw: string, escalatedTo?: string): Badge {
+  const s = raw.toLowerCase();
+  if (escalatedTo && !DONE_STATUSES.has(s)) return { label: "Escalated", tone: "red" };
+  switch (s) {
+    case "open":                 return { label: "Open",                tone: "amber" };
+    case "in_progress":          return { label: "In progress",         tone: "blue" };
+    case "waiting_for_customer": return { label: "Waiting on customer", tone: "amber" };
+    case "resolved":             return { label: "Resolved",            tone: "green" };
+    case "closed":               return { label: "Closed",              tone: "grey" };
+    default:                     return { label: raw || "Open",         tone: "amber" };
   }
 }
 
 function ageLabel(createdAt: unknown): string {
   if (!createdAt) return "—";
   const diff = Date.now() - new Date(String(createdAt)).getTime();
-  const mins = Math.floor(diff / 60000);
+  const mins = Math.max(0, Math.floor(diff / 60000));
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
   return `${Math.floor(hrs / 24)}d ago`;
+}
+
+function timeLabel(at: unknown): string {
+  if (!at) return "";
+  return new Date(String(at)).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 }
 
 function channelLabel(raw: unknown): string {
@@ -35,57 +42,125 @@ function channelLabel(raw: unknown): string {
   return map[String(raw ?? "")] ?? String(raw ?? "App");
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+/* eslint-disable @typescript-eslint/no-explicit-any */
 function normalise(raw: any): CxTicket {
+  const status = statusBadge(String(raw.status ?? "open"), raw.escalatedTo || undefined);
+  const notes: any[] = Array.isArray(raw.notes) ? raw.notes : [];
+  const toMessage = (n: any): CxTicketMessage => ({
+    from: n.type === "customer_reply" ? String(raw.customerName ?? "Customer") : String(n.authorName ?? "Agent"),
+    text: String(n.content ?? ""),
+    time: timeLabel(n.createdAt),
+    internal: Boolean(n.isInternal),
+  });
+  const isActivity = (n: any) => n.type === "status_change" || n.type === "assignment";
+
+  const thread = notes.length
+    ? notes.filter((n) => !isActivity(n)).map(toMessage)
+    : raw.description
+      ? [{ from: String(raw.customerName ?? "Customer"), text: String(raw.description), time: timeLabel(raw.createdAt), internal: false }]
+      : [];
+
   return {
-    id:       String(raw.ticketNumber ?? raw.id ?? raw._id ?? ""),
-    customer: String(raw.customerName ?? raw.customer ?? "Unknown"),
-    order:    String(raw.orderNumber ?? raw.order ?? raw.orderId ?? "—"),
-    issue:    String(raw.subject ?? raw.issue ?? raw.description ?? ""),
-    channel:  channelLabel(raw.channel),
-    agent:    String(raw.assignedToName ?? raw.agent ?? raw.assignedTo ?? "Unassigned"),
-    age:      ageLabel(raw.createdAt) || String(raw.age ?? "—"),
-    status:   statusBadge(raw.status),
-    thread:   Array.isArray(raw.thread)
-                ? raw.thread
-                : Array.isArray(raw.notes)
-                  ? raw.notes.map((n: Record<string, unknown>) => ({
-                      from:     String(n.authorName ?? n.from ?? "Agent"),
-                      text:     String(n.content ?? n.text ?? ""),
-                      time:     ageLabel(n.createdAt) || String(n.time ?? ""),
-                      internal: Boolean(n.type === "internal" || n.internal),
-                    }))
-                  : [{ from: String(raw.customerName ?? "Customer"), text: String(raw.description ?? raw.subject ?? ""), time: ageLabel(raw.createdAt), internal: false }],
+    id:            String(raw._id ?? raw.id ?? ""),
+    ticketNumber:  String(raw.ticketNumber ?? ""),
+    customer:      String(raw.customerName || raw.customerPhone || "Unknown"),
+    customerPhone: String(raw.customerPhone ?? ""),
+    customerEmail: raw.customerEmail && raw.customerEmail !== PLACEHOLDER_EMAIL ? String(raw.customerEmail) : "",
+    order:         String(raw.orderNumber || "—"),
+    issue:         String(raw.subject ?? ""),
+    description:   String(raw.description ?? ""),
+    channel:       channelLabel(raw.channel),
+    agent:         String(raw.assignedToName || "Unassigned"),
+    age:           ageLabel(raw.createdAt),
+    createdAt:     raw.createdAt ? String(raw.createdAt) : undefined,
+    priority:      String(raw.priority ?? "medium"),
+    category:      String(raw.category ?? ""),
+    escalatedTo:   String(raw.escalatedTo ?? ""),
+    status,
+    thread,
+    activity:      notes.filter(isActivity).map(toMessage),
+    linkedOrder:   raw.order
+      ? {
+          id: String(raw.order._id),
+          orderNumber: String(raw.order.orderNumber ?? ""),
+          status: String(raw.order.status ?? ""),
+          paymentStatus: String(raw.order.paymentStatus ?? ""),
+          paymentMethod: String(raw.order.paymentMethod ?? ""),
+          totalBill: Number(raw.order.totalBill ?? 0),
+          refundAmount: Number(raw.order.refundAmount ?? 0),
+        }
+      : raw.order === null ? null : undefined,
+    refund: raw.refund
+      ? { id: String(raw.refund._id), amount: Number(raw.refund.amount ?? 0), status: String(raw.refund.status ?? ""), refundMethod: String(raw.refund.refundMethod ?? "") }
+      : raw.refund === null ? null : undefined,
   };
 }
 
+const EMPTY_COUNTS: CxTicketCounts = { total: 0, open: 0, in_progress: 0, waiting_for_customer: 0, resolved: 0, closed: 0, escalated: 0 };
+
+const BACKEND_STATUS: Record<string, string> = {
+  "Open": "open",
+  "In progress": "in_progress",
+  "Waiting on customer": "waiting_for_customer",
+  "Resolved": "resolved",
+  "Closed": "closed",
+};
+
+async function fetchList() {
+  const res = await api.get<any>("/api/v1/admin/support/tickets", { limit: 200 });
+  return Array.isArray(res) ? (res as any[]) : ((res?.data ?? res?.list ?? []) as any[]);
+}
+
 export const realCxTicketService: CxTicketService = {
-  async list(): Promise<CxTicket[]> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await api.get<any>("/api/v1/admin/support/tickets?limit=100");
-    const raw: unknown[] = Array.isArray(res) ? res
-      : res.data ?? res.list ?? res.tickets ?? [];
-    return raw.map(normalise);
+  async list() {
+    return (await fetchList()).map(normalise);
   },
 
-  async reply(id: string, text: string): Promise<CxTicket> {
-    const res = await api.post<unknown>(`/api/v1/admin/support/tickets/${id}/notes`, { content: text, type: "reply" });
-    return normalise(res);
+  async listWithCounts() {
+    const tickets = (await fetchList()).map(normalise);
+    const counts: CxTicketCounts = { ...EMPTY_COUNTS, total: tickets.length };
+    for (const t of tickets) {
+      if (t.escalatedTo && t.status.label === "Escalated") counts.escalated += 1;
+      const key = BACKEND_STATUS[t.status.label] as keyof CxTicketCounts | undefined;
+      if (key) counts[key] += 1;
+      else if (t.status.label === "Escalated") counts.in_progress += 1;
+    }
+    return { tickets, counts };
   },
 
-  async setStatus(id: string, status: Badge): Promise<CxTicket> {
-    const backendStatus: Record<string, string> = {
-      "Open": "open", "In progress": "in_progress",
-      "Resolved": "resolved", "Closed": "closed", "Escalated": "escalated",
-    };
-    const res = await api.patch<unknown>(`/api/v1/admin/support/tickets/${id}`, {
-      status: backendStatus[status.label] ?? "open",
+  async get(id) {
+    return normalise(await api.get<any>(`/api/v1/admin/support/tickets/${id}`));
+  },
+
+  async create(input) {
+    return normalise(await api.post<any>("/api/v1/admin/support/tickets", input));
+  },
+
+  async reply(id, text, internal = false) {
+    await api.post<unknown>(`/api/v1/admin/support/tickets/${id}/notes`, {
+      content: text,
+      type: internal ? "internal_note" : "agent_reply",
+      isInternal: internal,
     });
-    return normalise(res);
+    return realCxTicketService.get(id);
   },
 
-  async assignAgent(id: string, agent: string): Promise<CxTicket> {
-    const res = await api.post<unknown>(`/api/v1/admin/support/tickets/${id}/assign`, { agentName: agent });
-    return normalise(res);
+  async setStatus(id, status) {
+    const backendStatus = BACKEND_STATUS[status.label];
+    if (!backendStatus) throw new Error(`Unsupported status "${status.label}"`);
+    return normalise(await api.patch<any>(`/api/v1/admin/support/tickets/${id}`, { status: backendStatus }));
+  },
+
+  async assignAgent(id, agent) {
+    return normalise(await api.post<any>(`/api/v1/admin/support/tickets/${id}/assign`, agent ? { agentName: agent } : {}));
+  },
+
+  async escalate(id, escalateTo, reason) {
+    return normalise(await api.post<any>(`/api/v1/admin/support/tickets/${id}/escalate`, { escalateTo, reason }));
+  },
+
+  async refund(id, input) {
+    await api.post<unknown>(`/api/v1/admin/support/tickets/${id}/refund`, input);
   },
 };
+/* eslint-enable @typescript-eslint/no-explicit-any */

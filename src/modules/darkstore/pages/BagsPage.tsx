@@ -17,9 +17,9 @@ function hsdRackCode(raw: string, slot = 1): string {
   const text = raw.trim();
   if (!text || text === "—") return "";
   const fromCode = text.match(/^Rack-([A-Z0-9]+)-Slot(\d+)$/i);
-  if (fromCode) return `Rack-${fromCode[1].toUpperCase()}-Slot${parseInt(fromCode[2], 10)}`;
+  if (fromCode) return `Rack-${fromCode[1]!.toUpperCase()}-Slot${parseInt(fromCode[2]!, 10)}`;
   const display = text.match(/^R([A-Z0-9]+)\s*-\s*S(\d+)$/i);
-  if (display) return `Rack-${display[1].toUpperCase()}-Slot${parseInt(display[2], 10)}`;
+  if (display) return `Rack-${display[1]!.toUpperCase()}-Slot${parseInt(display[2]!, 10)}`;
   const staging = text.match(/^RACK-.+-([A-Z0-9]+)$/i);
   const identifier = staging?.[1] ?? (text.match(/^[A-Z0-9]+$/i) ? text : "");
   if (!identifier) return text;

@@ -275,16 +275,16 @@ function PickerDetailModal({
                   Tracking
                   <span className={styles.modalDocCount}>{detail.tracking?.length ?? 0} pings</span>
                 </div>
-                {detail.tracking && detail.tracking.length > 0 && detail.tracking[0].latitude != null ? (
+                {detail.tracking && detail.tracking[0]?.latitude != null ? (
                   <>
                     <div className={styles.trackMap}>
                       <LiveGpsMap
                         height={200}
                         positions={[{
                           riderId: detail.name,
-                          lat: detail.tracking[0].latitude,
-                          lng: detail.tracking[0].longitude,
-                          ts: detail.tracking[0].recordedAt ? new Date(detail.tracking[0].recordedAt).getTime() : now,
+                          lat: detail.tracking[0]!.latitude,
+                          lng: detail.tracking[0]!.longitude,
+                          ts: detail.tracking[0]!.recordedAt ? new Date(detail.tracking[0]!.recordedAt).getTime() : now,
                         }]}
                       />
                     </div>
@@ -475,7 +475,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const tabs = config?.tabs ?? ["All"];
-  const [tab, setTab] = useState(tabs[0]);
+  const [tab, setTab] = useState<string>(tabs[0] ?? "All");
   const [detailId, setDetailId] = useState<string | undefined>(undefined);
   const clockOn = Boolean(people?.some((person) => person.isOnline && person.onlineSince));
   const now = useNow(clockOn);

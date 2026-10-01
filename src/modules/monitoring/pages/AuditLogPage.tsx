@@ -5,7 +5,6 @@ import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
-import { FlowStrip } from "@/components/workspace/FlowStrip";
 import styles from "./AuditLogPage.module.css";
 
 const CONFIG = SYSTEM_CONFIGS.audit;

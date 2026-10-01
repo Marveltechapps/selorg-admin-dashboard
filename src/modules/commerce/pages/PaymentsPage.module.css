@@ -26,3 +26,8 @@
 .amount { font-weight: 700; color: var(--fg); }
 .mono { font-family: monospace; font-size: 12px; color: var(--mu); }
 .meta { font-size: 12px; color: var(--mu); }
+
+.table[data-loading="true"] { opacity: 0.6; transition: opacity 0.15s; }
+
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.pager .tabChip:disabled { opacity: 0.4; cursor: not-allowed; }

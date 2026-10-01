@@ -11,7 +11,7 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
 import { usePermission } from "@/hooks/usePermission";
-import type { WorkerKind, DocItem, PickerVerificationData, ReviewerOption, ActionLogEntry } from "@/types/approval";
+import type { WorkerKind, DocItem, PickerVerificationData, ActionLogEntry } from "@/types/approval";
 import type { ApprovalApplication } from "@/types/approval";
 import type { ModuleId } from "@/constants/nav";
 import styles from "./ApprovalWorkspacePage.module.css";

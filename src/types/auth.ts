@@ -12,15 +12,24 @@ export const ROLES = [
 
 export type Role = (typeof ROLES)[number];
 
-export type PermissionAction =
-  | "view"
-  | "create"
-  | "edit"
-  | "delete"
-  | "approve"
-  | "refund"
-  | "assign"
-  | "export";
+/** Mirrors `RBAC_ACTIONS` in selorg-service `src/config/rbac.ts`. */
+export const PERMISSION_ACTIONS = [
+  "view",
+  "create",
+  "edit",
+  "delete",
+  "approve",
+  "reject",
+  "export",
+  "import",
+  "assign",
+  "cancel",
+  "refund",
+  "publish",
+  "manage",
+] as const;
+
+export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
 export type LocationType = "warehouse" | "darkstore";
 
@@ -50,6 +59,8 @@ export interface AdminUser {
   name: string;
   email: string;
   role: Role;
+  /** `<module>.<action>` grants from `/api/v1/admin/auth/me`; `*` for Super Admin. */
+  permissions?: string[];
   /** Human-readable scope label for the header, e.g. "Chennai Hub" or "All locations". */
   scope: string;
   /** The enforced location boundary. */

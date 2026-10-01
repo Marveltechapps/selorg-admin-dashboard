@@ -1,7 +1,7 @@
 import { api } from "@/lib/apiClient";
 import type { LiveRider, RiderDirectoryEntry } from "@/types/rider";
 import type { Tone } from "@/types/common";
-import type { RidersService, RiderStats, RiderPerformanceRow, RiderEarningsRow, RiderIncidentRow } from "./ridersService";
+import type { RidersService, RiderStats, RiderPerformanceRow, RiderEarningsRow, RiderIncidentRow, UnassignedOrder } from "./ridersService";
 
 function tone(status?: string): Tone {
   const s = (status ?? "").toLowerCase();

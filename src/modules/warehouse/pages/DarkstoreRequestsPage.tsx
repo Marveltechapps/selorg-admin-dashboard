@@ -49,7 +49,7 @@ function statusTone(status: string): Tone {
     case "pending": return "blue";
     case "accepted": return "green";
     case "packed": return "blue";
-    case "dispatched": return "orange";
+    case "dispatched": return "amber";
     case "completed": return "green";
     case "rejected": return "red";
     default: return "grey";
@@ -511,13 +511,6 @@ export function DarkstoreRequestsPage() {
   if (isError) return <ErrorState message="Couldn't load requests." onRetry={refetch} />;
 
   const filtered = requests.filter((r) => (TAB_FILTERS[tab] ?? []).includes(r.status));
-
-  const tabsWithCount = Object.entries(TAB_FILTERS).map(([label, statuses]) => {
-    const count = requests.filter((r) => statuses.includes(r.status)).length;
-    return count > 0 ? `${label} (${count})` : label;
-  });
-
-  const activeTab = tabsWithCount.find((t) => t.startsWith(tab)) ?? tab;
 
   return (
     <div className={styles.page}>

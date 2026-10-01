@@ -60,7 +60,7 @@ export function HomeBuilderComposer({
     setFiles([]);
     const existing = (section?.slides ?? []).map((slide) => slide.imageUrl).filter((url): url is string => Boolean(url));
     setPreviews(existing.length ? existing : section?.imageUrl ? [section.imageUrl] : []);
-    setLayout(section?.layout && section.layout !== "" ? section.layout : defaultLayout(component));
+    setLayout(section?.layout ? section.layout : defaultLayout(component));
     setError("");
   }, [open, section, component]);
 

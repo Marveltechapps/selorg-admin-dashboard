@@ -12,15 +12,23 @@ function buildRacks(): DsRack[] {
   const rows = CONFIG.rows["All racks"] ?? [];
   return rows.map((row) => {
     const [id, barcode, store, zone, capacity, occupied, available, status] = row;
+    const badge = status as Badge;
     return {
       id: id as string,
+      rackId: id as string,
+      name: id as string,
+      rackIdentifier: id as string,
+      darkStoreId: store as string,
+      darkStoreCode: store as string,
       barcode: barcode as string,
       store: store as string,
       zone: zone as string,
       capacity: Number(capacity) || 0,
       occupied: Number(occupied) || 0,
       available: Number(available) || 0,
-      status: status as Badge,
+      statusRaw: badge?.label ?? "",
+      labelPrinted: false,
+      status: badge,
     };
   });
 }

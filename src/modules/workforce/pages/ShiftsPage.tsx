@@ -40,7 +40,7 @@ export function ShiftsPage() {
   const remove = useDeleteShift();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
-  const [tab, setTab] = useState(TABS[0]);
+  const [tab, setTab] = useState<string>(TABS[0] ?? "");
   const [activatingId, setActivatingId] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const [newTemplate, setNewTemplate] = useState({ ...EMPTY_TEMPLATE });

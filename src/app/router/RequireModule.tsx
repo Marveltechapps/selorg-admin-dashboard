@@ -12,7 +12,7 @@ export function RequireModule({ moduleId, children }: { moduleId: ModuleId; chil
     return (
       <EmptyState
         title="You don't have access to this module"
-        description={`${role ?? "Your role"} isn't scoped to see this page. Ask a Super Admin to update your role if you believe this is wrong.`}
+        description={`${role ?? "Your role"} doesn't have permission to open this page. Ask a Super Admin to update your role if you believe this is wrong.`}
       />
     );
   }

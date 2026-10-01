@@ -11,7 +11,6 @@ import { ErrorState } from "@/components/ui/EmptyState";
 import { ActionTimeline } from "@/components/ui/ActionTimeline";
 import { useUiStore } from "@/store/uiStore";
 import type { WDTransferRequest } from "@/types/warehouse";
-import styles from "./DarkstoreTransferRequestsPage.module.css";
 
 // ── Receive dialog ─────────────────────────────────────────────────────────────
 
@@ -105,7 +104,7 @@ function AwaitingCard({ request, storeId, onReceive }: { request: WDTransferRequ
         <div style={{ flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
             <span style={{ fontSize: 13, fontWeight: 800, fontFamily: "var(--font-mono)" }}>{request.transfer_id}</span>
-            <Badge label="Awaiting Receipt" tone="orange" />
+            <Badge label="Awaiting Receipt" tone="amber" />
           </div>
           <div style={{ fontSize: 12, color: "var(--mu)", display: "flex", gap: 10, flexWrap: "wrap" }}>
             <span>{request.items.length} SKU(s) · {totalPacked} units packed</span>

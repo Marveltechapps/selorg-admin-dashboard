@@ -34,6 +34,21 @@
   gap: 12px;
 }
 
+.search {
+  padding: 7px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: var(--card);
+  color: var(--tx);
+  min-width: 240px;
+  font-family: inherit;
+}
+
+.customerCardBtn:hover .customerCard {
+  border-color: var(--brand);
+}
+
 .customerCardBtn {
   display: block;
   width: 100%;
@@ -271,4 +286,69 @@
 .table td {
   padding: 9px 12px;
   border-top: 1px solid var(--bd);
+}
+
+.ordersHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.orderRow {
+  cursor: pointer;
+}
+.orderRow:hover td {
+  background: var(--soft);
+}
+
+.table td.orderDetailCell {
+  border-top: none;
+  padding: 0 12px 12px;
+}
+
+.orderDetail {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+}
+
+.orderDetail .detailFields {
+  margin-top: 0;
+}
+
+.itemsTable {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.itemsTable th {
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mu);
+}
+.itemsTable td {
+  padding: 7px 10px;
+  border-top: 1px solid var(--bd);
+}
+.itemsTable tfoot td {
+  color: var(--mu);
+  font-weight: 600;
+}
+.itemsTable tfoot td:last-child {
+  text-align: left;
+}
+.itemsTotalRow td {
+  color: inherit !important;
+  font-weight: 800 !important;
 }

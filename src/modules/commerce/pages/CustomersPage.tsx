@@ -1,8 +1,9 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { api } from "@/lib/apiClient";
-import { useCustomers, useCreditWallet, useSetCustomerStatus, useCreateCustomer } from "@/modules/commerce/hooks/useCustomers";
+import { useCustomers, useCreateCustomer } from "@/modules/commerce/hooks/useCustomers";
 import { CustomerFormModal } from "@/modules/commerce/components/CustomerFormModal";
 import type { NewCustomerInput } from "@/services/commerce/customerService";
 import { COMMERCE_CONFIGS } from "@/services/workspace/data/commerce";
@@ -10,7 +11,6 @@ import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Input, FieldLabel } from "@/components/ui/Input";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
@@ -41,7 +41,7 @@ function deriveKpis(customers: Customer[]): KpiStat[] {
   ];
 }
 
-function SimpleTab({ tab, customers }: { tab: string; customers: Customer[] }) {
+function SimpleTab({ tab, customers, onOpen }: { tab: string; customers: Customer[]; onOpen: (id: string) => void }) {
   const refunds = useQuery({
     queryKey: ["customer-refund-queue"],
     enabled: tab === "Refund history",
@@ -67,7 +67,7 @@ function SimpleTab({ tab, customers }: { tab: string; customers: Customer[] }) {
             </thead>
             <tbody>
               {rows.map((c) => (
-                <tr key={c.id}>
+                <tr key={c.id} className={styles.orderRow} onClick={() => onOpen(c.id)}>
                   <td>
                     <div>{c.name}</div>
                     <div className={styles.publicId}>{c.uniqueId || "—"}</div>
@@ -123,7 +123,7 @@ function SimpleTab({ tab, customers }: { tab: string; customers: Customer[] }) {
     );
   }
 
-  return <EmptyState title="Select a customer on the Customers tab to see their orders." />;
+  return <EmptyState title="Open a customer from the Customers tab to see their orders." />;
 }
 
 function formatRupees(amount: number): string {
@@ -131,70 +131,30 @@ function formatRupees(amount: number): string {
 }
 
 export function CustomersPage() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState(TABS[0] ?? "Customers");
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
+  const [query, setQuery] = useState("");
   const { data: customers, isLoading, isError, refetch } = useCustomers();
-  const creditWallet = useCreditWallet();
-  const setStatus = useSetCustomerStatus();
   const createCustomer = useCreateCustomer();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
-  const canCredit = can("customers", "edit");
-  const [showCreditForm, setShowCreditForm] = useState(false);
+  const canCreate = can("customers", "edit");
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
 
-  const activityCustomerId = selectedId ?? customers?.[0]?.id;
-  const activity = useQuery({
-    queryKey: ["customer-orders", activityCustomerId],
-    enabled: Boolean(activityCustomerId),
-    queryFn: async () => {
-      const res = await api.get<Array<{ id: string; orderNumber?: string; status?: string; paymentStatus?: string; totalBill?: number; createdAt?: string }>>(
-        `/api/v1/admin/customers/${activityCustomerId}/orders`,
-      );
-      return Array.isArray(res) ? res : [];
-    },
-  });
-
   const kpis = useMemo(() => (customers ? deriveKpis(customers) : []), [customers]);
+  const q = query.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      (customers ?? []).filter(
+        (c) => !q || [c.name, c.phone, c.email, c.uniqueId].filter(Boolean).join(" ").toLowerCase().includes(q)
+      ),
+    [customers, q]
+  );
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !customers) return <ErrorState message="Couldn't load customers." onRetry={() => refetch()} />;
 
-  const selected: Customer | undefined = customers.find((c) => c.id === selectedId) ?? customers[0];
-
-  function submitCredit() {
-    if (!selected) return;
-    const value = Number(amount);
-    if (!value || value <= 0) {
-      pushToast("Enter a valid credit amount", "error");
-      return;
-    }
-    if (!reason.trim()) {
-      pushToast("Add a reason for the credit", "error");
-      return;
-    }
-    creditWallet.mutate(
-      { id: selected.id, amount: value },
-      {
-        onSuccess: () => {
-          pushToast(`Credited ${formatRupees(value)} to ${selected.name}'s wallet — ${reason.trim()}`, "success");
-          setAmount("");
-          setReason("");
-        },
-        onError: () => pushToast("Couldn't credit wallet", "error"),
-      }
-    );
-  }
-
-  function blockCustomer() {
-    if (!selected) return;
-    setStatus.mutate(
-      { id: selected.id, status: { label: "Blocked", tone: "red" } },
-      { onSuccess: () => pushToast(`${selected.name} blocked`, "success") }
-    );
-  }
+  const openCustomer = (id: string) => navigate(`/customers/${id}`);
 
   return (
     <div className={styles.wrap}>
@@ -209,7 +169,15 @@ export function CustomersPage() {
           </button>
         ))}
         <div style={{ flex: 1 }} />
-        {canCredit ? (
+        {tab === "Customers" ? (
+          <input
+            className={styles.search}
+            placeholder="Search name, phone, email, ID…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        ) : null}
+        {canCreate ? (
           <Button size="sm" variant="primary" onClick={() => setNewCustomerOpen(true)}>
             <Plus size={13} /> New customer
           </Button>
@@ -217,169 +185,46 @@ export function CustomersPage() {
       </div>
 
       {tab === "Customers" ? (
-        <>
-          {customers.length === 0 ? (
-            <EmptyState title="No customers found" />
-          ) : (
-            <div className={styles.customerGrid}>
-              {customers.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={styles.customerCardBtn}
-                  data-selected={c.id === selected?.id}
-                  onClick={() => setSelectedId(c.id)}
-                >
-                  <Card className={styles.customerCard}>
-                    <div className={styles.cardTop}>
-                      <span className={styles.customerName}>{c.name}</span>
-                      <Badge label={c.status.label} tone={c.status.tone} />
-                    </div>
-                    <div className={styles.publicId}>{c.uniqueId || "—"}</div>
-                    <div className={styles.cardMeta}>{c.phone}</div>
-
-                    <div className={styles.statRow}>
-                      <div className={styles.statCell}>
-                        <span className={styles.statValue}>{c.orders}</span>
-                        <span className={styles.statLabel}>Orders</span>
-                      </div>
-                      <div className={styles.statCell}>
-                        <span className={styles.statValue}>{c.totalSpend}</span>
-                        <span className={styles.statLabel}>Spend</span>
-                      </div>
-                      <div className={styles.statCell}>
-                        <span className={styles.statValue}>{formatRupees(c.walletBalance)}</span>
-                        <span className={styles.statLabel}>Wallet</span>
-                      </div>
-                    </div>
-                  </Card>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {selected ? (
-            <Card className={styles.detailStrip}>
-              <div className={styles.detailHeader}>
-                <div>
-                  <div className={styles.detailTitle}>{selected.name}</div>
-                  <div className={styles.publicId}>{selected.uniqueId || "—"}</div>
-                  <div className={styles.detailMeta}>{selected.phone}</div>
-                </div>
-                <Badge label={selected.status.label} tone={selected.status.tone} />
-              </div>
-
-              <div className={styles.detailFields}>
-                <div className={styles.field}>
-                  <span className={styles.fieldLabel}>Orders</span>
-                  <span className={styles.fieldValue}>{selected.orders}</span>
-                </div>
-                <div className={styles.field}>
-                  <span className={styles.fieldLabel}>Total spend</span>
-                  <span className={styles.fieldValue}>{selected.totalSpend}</span>
-                </div>
-                <div className={styles.field}>
-                  <span className={styles.fieldLabel}>Last order</span>
-                  <span className={styles.fieldValue}>{selected.lastOrder}</span>
-                </div>
-                <div className={styles.field}>
-                  <span className={styles.fieldLabel}>Wallet balance</span>
-                  <span className={styles.fieldValue}>{formatRupees(selected.walletBalance)}</span>
-                </div>
-                <div className={styles.field}>
-                  <span className={styles.fieldLabel}>Open tickets</span>
-                  <span className={styles.fieldValue}>{selected.tickets}</span>
-                </div>
-              </div>
-
-              <div className={styles.actionRow}>
-                <Button size="sm" onClick={() => pushToast("This customer's orders are listed under Customer activity.", "info")}>
-                  View orders
-                </Button>
-                {canCredit ? (
-                  <Button size="sm" onClick={() => setShowCreditForm((v) => !v)}>
-                    Adjust wallet
-                  </Button>
-                ) : null}
-                {can("customers", "refund") ? (
-                  <Button size="sm" onClick={() => pushToast(`Issue refund for ${selected.name} — coming soon`, "info")}>
-                    Issue refund
-                  </Button>
-                ) : null}
-                <Button size="sm" onClick={() => pushToast("Raising a ticket from the customer profile is not connected.", "error")}>
-                  Raise ticket
-                </Button>
-                {canCredit ? (
-                  <Button size="sm" variant="danger" isLoading={setStatus.isPending} onClick={blockCustomer}>
-                    Block customer
-                  </Button>
-                ) : null}
-                <Button size="sm" onClick={() => pushToast("Profile export is not connected.", "error")}>
-                  Export profile
-                </Button>
-              </div>
-
-              {canCredit && showCreditForm ? (
-                <div className={styles.creditForm}>
-                  <div className={styles.creditFormTitle}>Credit wallet</div>
-                  <div className={styles.creditFormRow}>
-                    <div className={styles.creditField}>
-                      <FieldLabel>Amount (₹)</FieldLabel>
-                      <Input
-                        type="number"
-                        min={1}
-                        placeholder="e.g. 200"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                      />
-                    </div>
-                    <div className={styles.creditFieldGrow}>
-                      <FieldLabel>Reason</FieldLabel>
-                      <Input
-                        placeholder="e.g. Refund goodwill credit"
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                      />
-                    </div>
-                    <Button variant="primary" size="sm" isLoading={creditWallet.isPending} onClick={submitCredit}>
-                      Credit wallet
-                    </Button>
+        visible.length === 0 ? (
+          <EmptyState title={q ? "No customers match your search" : "No customers found"} />
+        ) : (
+          <div className={styles.customerGrid}>
+            {visible.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={styles.customerCardBtn}
+                onClick={() => openCustomer(c.id)}
+              >
+                <Card className={styles.customerCard}>
+                  <div className={styles.cardTop}>
+                    <span className={styles.customerName}>{c.name}</span>
+                    <Badge label={c.status.label} tone={c.status.tone} />
                   </div>
-                </div>
-              ) : null}
-            </Card>
-          ) : null}
+                  <div className={styles.publicId}>{c.uniqueId || "—"}</div>
+                  <div className={styles.cardMeta}>{c.phone}</div>
 
-          {selected ? (
-            <Card className={styles.activityCard}>
-              <div className={styles.activityTitle}>Customer activity</div>
-              <div className={styles.activityList}>
-                {activity.isLoading ? <div className={styles.activityMeta}>Loading orders…</div> : null}
-                {activity.isError ? <div className={styles.activityMeta}>{(activity.error as Error).message}</div> : null}
-                {(activity.data ?? []).length === 0 && !activity.isLoading && !activity.isError ? (
-                  <div className={styles.activityMeta}>No orders for this customer.</div>
-                ) : null}
-                {(activity.data ?? []).map((entry) => (
-                  <div key={entry.id} className={styles.activityRow}>
-                    <span className={styles.activityDot} />
-                    <div>
-                      <div className={styles.activityEvent}>{entry.orderNumber || entry.id} · {entry.status}</div>
-                      <div className={styles.activityMeta}>
-                        {entry.createdAt ? new Date(entry.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—"}
-                        {" · "}
-                        {formatRupees(entry.totalBill ?? 0)}
-                        {" · "}
-                        {entry.paymentStatus || "—"}
-                      </div>
+                  <div className={styles.statRow}>
+                    <div className={styles.statCell}>
+                      <span className={styles.statValue}>{c.orders}</span>
+                      <span className={styles.statLabel}>Orders</span>
+                    </div>
+                    <div className={styles.statCell}>
+                      <span className={styles.statValue}>{c.totalSpend}</span>
+                      <span className={styles.statLabel}>Spend</span>
+                    </div>
+                    <div className={styles.statCell}>
+                      <span className={styles.statValue}>{formatRupees(c.walletBalance)}</span>
+                      <span className={styles.statLabel}>Wallet</span>
                     </div>
                   </div>
-                ))}
-              </div>
-            </Card>
-          ) : null}
-        </>
+                </Card>
+              </button>
+            ))}
+          </div>
+        )
       ) : (
-        <SimpleTab tab={tab} customers={customers} />
+        <SimpleTab tab={tab} customers={customers} onOpen={openCustomer} />
       )}
 
       <CustomerFormModal
@@ -388,7 +233,11 @@ export function CustomersPage() {
         isLoading={createCustomer.isPending}
         onSubmit={(input: NewCustomerInput) => {
           createCustomer.mutate(input, {
-            onSuccess: (c) => { pushToast(`${c.name} registered`, "success"); setNewCustomerOpen(false); },
+            onSuccess: (c) => {
+              pushToast(`${c.name} registered`, "success");
+              setNewCustomerOpen(false);
+              openCustomer(c.id);
+            },
             onError: (e) => pushToast((e as Error).message, "error"),
           });
         }}

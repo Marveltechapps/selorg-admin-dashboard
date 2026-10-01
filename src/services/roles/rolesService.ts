@@ -1,61 +1,38 @@
-import type { WorkspaceRow } from "@/types/common";
+import type { PermissionAction } from "@/types/auth";
 
-export interface ApiRole {
-  id?: string;
-  _id?: string;
-  name: string;
-  description?: string;
-  scope?: string;
-  accessScope?: string;
-  userCount?: number;
-  moduleCount?: number;
-  sensitiveRights?: string;
-  twoFactorRequired?: boolean;
-  updatedAt?: string;
-  status?: string;
-  /** Published 14×8 access grid. Absent until a super admin saves the role. */
-  accessMatrix?: string[];
+export interface RbacModule {
+  id: string;
+  label: string;
+  group: string;
+  /** The actions that mean something on this module; the grid only offers these. */
+  actions: PermissionAction[];
+  locationType?: "warehouse" | "darkstore";
 }
 
-export interface RolesKpis {
-  total: number;
-  withRefundRights: number;
-  withApproveRights: number;
-  changesLast30d: number;
-  underReview: number;
+export interface RbacCatalog {
+  actions: PermissionAction[];
+  modules: RbacModule[];
+  roles: { key: string; name: string; description: string; scope: string }[];
 }
 
-export interface CreateRoleInput {
+export interface RbacRole {
+  key: string;
   name: string;
-  description?: string;
-  roleType?: "system" | "custom";
+  description: string;
+  scope: "global" | "warehouse" | "darkstore" | "stall";
+  /** Super Admin is fixed at full access. */
+  editable: boolean;
+  userCount: number;
+  /** Grants currently enforced by the API for this role. */
   permissions: string[];
-  accessScope?: "global" | "zone" | "store";
-  accessMatrix?: string[];
+  /** The shipped defaults the role resets to. */
+  defaults: string[];
+  updatedAt: string | null;
 }
 
 export interface RolesService {
-  listRoles(): Promise<ApiRole[]>;
-  getKpis(): Promise<RolesKpis>;
-  saveAccessMatrix(name: string, accessMatrix: string[]): Promise<ApiRole>;
-  createRole(input: CreateRoleInput): Promise<ApiRole>;
-}
-
-export function roleToRow(r: ApiRole): WorkspaceRow {
-  const updated = r.updatedAt
-    ? new Date(r.updatedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
-    : "—";
-  const status = r.status === "active" ? { label: "Active", tone: "green" as const }
-    : r.status === "system" ? { label: "System", tone: "blue" as const }
-    : { label: "Review", tone: "amber" as const };
-  return [
-    r.name,
-    r.scope ?? "Global",
-    String(r.userCount ?? 0),
-    String(r.moduleCount ?? "—"),
-    r.sensitiveRights ?? "—",
-    r.twoFactorRequired ? "Required" : "Optional",
-    updated,
-    status,
-  ];
+  getCatalog(): Promise<RbacCatalog>;
+  listRoles(): Promise<RbacRole[]>;
+  saveRolePermissions(key: string, permissions: string[]): Promise<RbacRole>;
+  resetRole(key: string): Promise<RbacRole>;
 }

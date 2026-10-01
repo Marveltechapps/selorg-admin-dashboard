@@ -156,7 +156,7 @@ export function ReturnsPage() {
         {TABS.map((t) => (
           <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
             {t}
-            {t !== "All" && <span className={styles.tabCount}>{(refunds ?? []).filter(r => t === "All" || r.status.toLowerCase() === t.toLowerCase()).length}</span>}
+            {t !== "All" && <span className={styles.tabCount}>{(refunds ?? []).filter(r => r.status.toLowerCase() === t.toLowerCase()).length}</span>}
           </button>
         ))}
       </div>

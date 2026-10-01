@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, Menu } from "lucide-react";
 import { MODULE_BREADCRUMBS, NAV_GROUPS, type ModuleId } from "@/constants/nav";
 import { useSessionStore } from "@/store/sessionStore";
+import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -19,6 +20,7 @@ export function Topbar() {
   const user = useSessionStore((s) => s.user);
   const role = useSessionStore((s) => s.role);
   const logout = useSessionStore((s) => s.logout);
+  const { can } = usePermission();
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
   const toggleMobileNav = useUiStore((s) => s.toggleMobileNav);
@@ -75,10 +77,12 @@ export function Topbar() {
           <Icon paths={(theme === "light" ? ICONS.moon : ICONS.sun) as string[]} size={16} />
         </button>
 
-        <button type="button" className={styles.iconBtn} title="Notifications" onClick={() => navigate("/notifications")}>
-          <Icon paths={ICONS.bell as string[]} size={16} />
-          {notificationCount !== "0" ? <span className={styles.bellBadge}>{notificationCount}</span> : null}
-        </button>
+        {can("notifications", "view") ? (
+          <button type="button" className={styles.iconBtn} title="Notifications" onClick={() => navigate("/notifications")}>
+            <Icon paths={ICONS.bell as string[]} size={16} />
+            {notificationCount !== "0" ? <span className={styles.bellBadge}>{notificationCount}</span> : null}
+          </button>
+        ) : null}
 
         <DropdownMenu
           trigger={

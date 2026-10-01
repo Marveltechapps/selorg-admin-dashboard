@@ -73,7 +73,7 @@ export function WarehouseCreatePage() {
     const nums = warehouses
       .map((w) => w.code.match(/^WH-(\d+)$/i))
       .filter(Boolean)
-      .map((m) => parseInt(m![1], 10));
+      .map((m) => parseInt(m![1]!, 10));
     const max = nums.length ? Math.max(...nums) : 0;
     return `WH-${String(max + 1).padStart(2, "0")}`;
   }

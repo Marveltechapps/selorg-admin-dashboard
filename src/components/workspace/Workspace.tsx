@@ -149,12 +149,12 @@ export function Workspace({
 }
 
 function cellSortValue(cell: WorkspaceRow[number] | undefined): string {
-  if (cell === undefined) return "";
+  if (cell == null) return "";
   return typeof cell === "string" ? cell : cell.label;
 }
 
 function renderCell(cell: WorkspaceRow[number] | undefined) {
-  if (cell === undefined) return null;
+  if (cell == null) return null;
   if (typeof cell === "string") return cell;
   return <Badge label={cell.label} tone={cell.tone} />;
 }
