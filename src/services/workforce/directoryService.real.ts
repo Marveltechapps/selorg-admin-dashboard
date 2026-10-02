@@ -1,7 +1,9 @@
 import { api } from "@/lib/apiClient";
 import type { WorkforcePerson, WorkerKind } from "@/types/workforce";
 import type { DocItem } from "@/types/approval";
-import type { DirectoryService, PickerDetail, RiderOrderRecord, RiderSessionRecord, RiderTrackPoint } from "./directoryService";
+import type {
+  DirectoryService, PickerActivity, PickerDetail, RiderOrderRecord, RiderSessionRecord, RiderTrackPoint,
+} from "./directoryService";
 
 function pathForKind(kind: WorkerKind): string {
   return kind === "rider" ? "/api/v1/admin/riders" : "/api/v1/admin/picker/pickers";
@@ -36,6 +38,10 @@ function mapPerson(p: any, kind: WorkerKind): WorkforcePerson {
       onlineSince: typeof p.onlineSince === "string" ? p.onlineSince : null,
       shiftName: typeof p.shiftName === "string" ? p.shiftName : "",
       shiftTime: typeof p.shiftTime === "string" ? p.shiftTime : "",
+      onBreak: Boolean(p.onBreak),
+      breakStartedAt: typeof p.breakStartedAt === "string" ? p.breakStartedAt : null,
+      breakSecondsClosed: Number(p.breakSecondsClosed) || 0,
+      breakAllowanceSeconds: Number(p.breakAllowanceSeconds) || 0,
     };
   }
 
@@ -125,6 +131,10 @@ export const realDirectoryService: DirectoryService = {
       orders: Array.isArray(data["orders"]) ? (data["orders"] as RiderOrderRecord[]) : [],
       sessions: Array.isArray(data["sessions"]) ? (data["sessions"] as RiderSessionRecord[]) : [],
     };
+  },
+
+  async getActivity(id: string, month?: string): Promise<PickerActivity> {
+    return api.get<PickerActivity>(`/api/v1/admin/picker/pickers/${id}/activity`, { month });
   },
 
   async setStatus(kind: WorkerKind, id: string, status: { label: string; tone: string }, _tab: string): Promise<WorkforcePerson> {

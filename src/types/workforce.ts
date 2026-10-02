@@ -29,6 +29,12 @@ export interface WorkforcePerson {
   shiftName?: string;
   /** Scheduled shift window, e.g. "6:00 AM – 2:00 PM". */
   shiftTime?: string;
+  onBreak?: boolean;
+  breakStartedAt?: string | null;
+  /** Seconds of finished breaks in the current session. */
+  breakSecondsClosed?: number;
+  /** Session break allowance; break time beyond it is overrun. */
+  breakAllowanceSeconds?: number;
 }
 
 /** One earning-ledger row (rider-earn / picker-earn). `tab` is the ledger view it belongs to —
@@ -69,6 +75,8 @@ export interface ShiftTemplate {
   appliesTo: "Picker" | "Rider";
   hours: string;
   days: string;
+  /** Specific `YYYY-MM-DD` dates the shift runs on; empty = repeats weekly on `days`. */
+  dates?: string[];
   breakTime: string;
   headcountTarget: string;
   scope: string;

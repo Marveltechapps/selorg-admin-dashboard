@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { directoryService } from "@/services/workforce";
+import { riderDetailService } from "@/services/workforce/riderDetailService";
 import type { Badge } from "@/types/common";
 import type { WorkerKind } from "@/types/workforce";
 
@@ -19,6 +20,62 @@ export function usePickerDetail(kind: WorkerKind, id: string | undefined) {
     queryKey: detailKey(kind, id ?? ""),
     queryFn: () => directoryService.getById(kind, id!),
     enabled: !!id,
+  });
+}
+
+export function usePickerActivity(id: string | undefined, month: string) {
+  return useQuery({
+    queryKey: ["workforce-picker-activity", id ?? "", month],
+    queryFn: () => directoryService.getActivity(id!, month),
+    enabled: !!id,
+    refetchInterval: 30_000,
+  });
+}
+
+const riderHistoryKey = (id: string) => ["workforce-rider-history", id];
+
+export function useRiderHistory(id: string | undefined, month: string) {
+  return useQuery({
+    queryKey: [...riderHistoryKey(id ?? ""), month],
+    queryFn: () => riderDetailService.getHistory(id!, month),
+    enabled: !!id,
+    refetchInterval: 30_000,
+  });
+}
+
+/** Invalidates every rider view an admin action can change. */
+function useRiderInvalidate() {
+  const queryClient = useQueryClient();
+  return (id: string) => {
+    queryClient.invalidateQueries({ queryKey: riderHistoryKey(id) });
+    queryClient.invalidateQueries({ queryKey: key("rider") });
+    queryClient.invalidateQueries({ queryKey: detailKey("rider", id) });
+  };
+}
+
+export function useRiderAccountStatus(id: string) {
+  const invalidate = useRiderInvalidate();
+  return useMutation({
+    mutationFn: ({ status, note }: { status: "ACTIVE" | "SUSPENDED" | "BLOCKED"; note?: string }) =>
+      riderDetailService.setStatus(id, status, note),
+    onSuccess: () => invalidate(id),
+  });
+}
+
+export function useReviewRiderDocument(id: string) {
+  const invalidate = useRiderInvalidate();
+  return useMutation({
+    mutationFn: ({ docId, action, reason }: { docId: string; action: "approve" | "reject"; reason?: string }) =>
+      riderDetailService.reviewDocument(id, docId, action, reason),
+    onSuccess: () => invalidate(id),
+  });
+}
+
+export function useAddRiderNote(id: string) {
+  const invalidate = useRiderInvalidate();
+  return useMutation({
+    mutationFn: (note: string) => riderDetailService.addNote(id, note),
+    onSuccess: () => invalidate(id),
   });
 }
 

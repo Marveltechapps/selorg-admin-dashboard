@@ -70,6 +70,12 @@ const VendorsPage = lazy(() => import("@/modules/vendors/pages/VendorsPage").the
 const RiderDirectoryPage = lazy(() =>
   import("@/modules/workforce/pages/RiderDirectoryPage").then((m) => ({ default: m.RiderDirectoryPage }))
 );
+const PickerDetailPage = lazy(() =>
+  import("@/modules/workforce/pages/PickerDetailPage").then((m) => ({ default: m.PickerDetailPage }))
+);
+const RiderDetailPage = lazy(() =>
+  import("@/modules/workforce/pages/RiderDetailPage").then((m) => ({ default: m.RiderDetailPage }))
+);
 const PickerDirectoryPage = lazy(() =>
   import("@/modules/workforce/pages/PickerDirectoryPage").then((m) => ({ default: m.PickerDirectoryPage }))
 );
@@ -361,6 +367,22 @@ export const router = createBrowserRouter([
             element: (
               <RequireModule moduleId="customers">
                 <CustomerDetailPage />
+              </RequireModule>
+            ),
+          },
+          {
+            path: "picker-dir/:pickerId",
+            element: (
+              <RequireModule moduleId="picker-dir">
+                <PickerDetailPage />
+              </RequireModule>
+            ),
+          },
+          {
+            path: "rider-dir/:riderId",
+            element: (
+              <RequireModule moduleId="rider-dir">
+                <RiderDetailPage />
               </RequireModule>
             ),
           },

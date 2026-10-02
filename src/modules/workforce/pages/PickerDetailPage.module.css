@@ -1,0 +1,102 @@
+.wrap { display: flex; flex-direction: column; gap: 14px; }
+.topBar { display: flex; align-items: center; }
+
+.profile { padding: 18px 20px; }
+.profileHeader { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.identity { display: flex; gap: 14px; align-items: flex-start; }
+.avatar {
+  width: 48px; height: 48px; border-radius: 14px; background: var(--bsoft); color: var(--brand);
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; flex-shrink: 0;
+}
+.name { font-size: 18px; font-weight: 800; }
+.meta { font-size: 12px; color: var(--mu); font-weight: 600; margin-top: 2px; font-family: var(--font-mono); }
+.metaRow { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--mu); font-weight: 600; }
+.metaRow span { display: inline-flex; align-items: center; gap: 5px; }
+.headerRight { display: flex; gap: 8px; align-items: center; }
+
+.liveRow {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px;
+  margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--soft);
+}
+.liveRow[data-state="duty"] { background: var(--bsoft); }
+.liveRow[data-state="break"] { background: var(--amber-bg); }
+.liveItem { display: flex; flex-direction: column; gap: 3px; }
+.liveLabel { font-size: 11px; color: var(--mu); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.liveValue { font-size: 14px; font-weight: 800; }
+.liveRow[data-state="break"] .liveValue { color: var(--amber-tx); }
+.liveRow[data-state="overrun"] { background: var(--red-bg); }
+.liveRow[data-state="overrun"] .liveValue { color: var(--red-tx); }
+.liveTimer { font-family: var(--font-mono); font-size: 14px; font-weight: 700; }
+
+.monthBar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.monthNav { display: flex; align-items: center; gap: 6px; }
+.monthLabel { font-size: 14px; font-weight: 800; min-width: 130px; text-align: center; }
+.dayChip {
+  border: 1px solid var(--bd); background: var(--card); color: var(--tx); border-radius: 999px;
+  padding: 5px 12px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tabChip {
+  border: 1px solid var(--bd); background: var(--card); color: var(--mu); border-radius: 999px;
+  padding: 6px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+.tabChip[data-active="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+.section { padding: 16px 18px; }
+.sectionHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
+.sectionTitle { font-size: 13px; font-weight: 800; }
+.muted { font-size: 12px; color: var(--mu); font-weight: 600; }
+.sub { font-size: 11px; color: var(--mu); margin-top: 2px; }
+.strong { font-weight: 700; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.late { color: var(--amber-tx); font-weight: 700; }
+.overrun { color: var(--red-tx); font-weight: 700; }
+.link { color: var(--brand); font-size: 12px; font-weight: 700; margin-left: auto; text-decoration: none; }
+
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.table th { text-align: left; padding: 8px 10px; font-size: 11px; font-weight: 700; color: var(--mu); border-bottom: 1px solid var(--bd); white-space: nowrap; }
+.table td { padding: 9px 10px; border-bottom: 1px solid var(--bd); vertical-align: top; }
+.table tr:last-child td { border-bottom: none; }
+
+.calGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.calHead { font-size: 11px; font-weight: 700; color: var(--mu); text-align: center; padding-bottom: 4px; }
+.calCell {
+  min-height: 86px; border: 1px solid var(--bd); border-radius: 10px; padding: 6px 7px; text-align: left;
+  background: var(--card); color: var(--tx); cursor: pointer; font-family: inherit;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.calCell:hover { border-color: var(--brand); }
+.calCell[data-selected="true"] { outline: 2px solid var(--brand); outline-offset: -1px; }
+.calCell[data-status="present"], .calCell[data-status="present_ot"] { background: var(--bsoft); }
+.calCell[data-status="half"] { background: var(--amber-bg); }
+.calCell[data-status="absent"] { background: var(--red-bg); }
+.calCell[data-status="on_duty"], .calCell[data-status="upcoming"] { background: var(--blue-bg); }
+.calCell[data-status="off"] { background: var(--soft); color: var(--mu); }
+.calTop { display: flex; justify-content: space-between; align-items: center; }
+.calDay { font-size: 13px; font-weight: 800; }
+.calOt { font-size: 9.5px; font-weight: 800; color: #fff; background: var(--brand); border-radius: 5px; padding: 1px 5px; }
+.calHrs { font-size: 12px; font-weight: 800; font-family: var(--font-mono); }
+.calStatus { font-size: 10.5px; font-weight: 700; color: var(--mu); }
+.calMeta { font-size: 10.5px; color: var(--mu); font-weight: 600; }
+.calOverrun { font-size: 10.5px; color: var(--red-tx); font-weight: 700; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; }
+.legendItem { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--mu); font-weight: 600; }
+.legendDot { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--bd); }
+.legendDot[data-status="present"] { background: var(--bsoft); }
+.legendDot[data-status="present_ot"] { background: var(--brand); }
+.legendDot[data-status="half"] { background: var(--amber-bg); }
+.legendDot[data-status="absent"] { background: var(--red-bg); }
+.legendDot[data-status="on_duty"], .legendDot[data-status="upcoming"] { background: var(--blue-bg); }
+.legendDot[data-status="off"] { background: var(--soft); }
+
+.face { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; border: 1px solid var(--bd); }
+.docList { display: flex; flex-direction: column; gap: 8px; }
+.docRow { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; background: var(--soft); font-size: 12.5px; }
+
+@media (max-width: 720px) {
+  .calCell { min-height: 64px; }
+  .calMeta { display: none; }
+}

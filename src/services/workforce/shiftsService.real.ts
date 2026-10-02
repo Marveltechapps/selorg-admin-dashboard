@@ -1,6 +1,6 @@
 import { api } from "@/lib/apiClient";
 import type { ShiftTemplate } from "@/types/workforce";
-import type { ShiftsService } from "./shiftsService";
+import type { ShiftsService, ShiftTemplatePatch } from "./shiftsService";
 
 function extract(res: unknown): any[] {
   if (Array.isArray(res)) return res;
@@ -33,7 +33,7 @@ export const realShiftsService: ShiftsService = {
     return extractOne(res) as ShiftTemplate;
   },
 
-  async update(id: string, patch: Partial<Pick<ShiftTemplate, "hours" | "days" | "breakTime" | "headcountTarget">>): Promise<ShiftTemplate> {
+  async update(id: string, patch: ShiftTemplatePatch): Promise<ShiftTemplate> {
     const res = await api.put<unknown>(`/api/v1/admin/config/shift-templates/${id}`, patch);
     return extractOne(res) as ShiftTemplate;
   },
