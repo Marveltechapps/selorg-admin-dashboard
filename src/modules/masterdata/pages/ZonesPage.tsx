@@ -200,9 +200,11 @@ export function ZonesPage() {
                         <button type="button" className={styles.iconBtn} onClick={() => openEdit(z)} title="Edit">
                           <Pencil size={13} />
                         </button>
-                        <button type="button" className={styles.iconBtn} data-danger onClick={() => setDeleteTarget(z)} title="Delete">
-                          <Trash2 size={13} />
-                        </button>
+                        {can("zones", "delete") ? (
+                          <button type="button" className={styles.iconBtn} data-danger onClick={() => setDeleteTarget(z)} title="Delete">
+                            <Trash2 size={13} />
+                          </button>
+                        ) : null}
                       </td>
                     ) : null}
                   </tr>

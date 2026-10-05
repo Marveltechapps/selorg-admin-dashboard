@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FieldLabel, Input } from "@/components/ui/Input";
 import { stallAdminApi, type IssuedCredentials } from "@/modules/stallManager/api";
+import { usePermission } from "@/hooks/usePermission";
 import styles from "@/modules/stallManager/stall.module.css";
 
 const EMPTY_STALL = { name: "", darkStoreId: "", address: "" };
@@ -12,7 +13,11 @@ const EMPTY_MANAGER = { name: "", email: "", password: "", phone: "", stallId: "
 
 export function StallManagersPage() {
   const queryClient = useQueryClient();
-  const stores = useQuery({ queryKey: ["stall-dark-stores"], queryFn: stallAdminApi.darkStores });
+  const { can } = usePermission();
+  const canCreate = can("stall-managers", "create");
+  const canEdit = can("stall-managers", "edit");
+  const canDelete = can("stall-managers", "delete");
+  const stores = useQuery({ queryKey: ["stall-dark-stores"], queryFn: stallAdminApi.darkStores, enabled: canCreate });
   const stalls = useQuery({ queryKey: ["container-stalls"], queryFn: stallAdminApi.stalls });
   const managers = useQuery({ queryKey: ["stall-managers"], queryFn: stallAdminApi.managers });
 
@@ -117,6 +122,7 @@ export function StallManagersPage() {
         </div>
       ) : null}
 
+      {canCreate ? (
       <div className={styles.grid}>
         <form
           className={styles.card}
@@ -251,6 +257,9 @@ export function StallManagersPage() {
           </div>
         </form>
       </div>
+      ) : null}
+      {!canCreate && managerError ? <div className={styles.fieldError}>{managerError}</div> : null}
+      {!canCreate && stallError ? <div className={styles.fieldError}>{stallError}</div> : null}
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
@@ -289,29 +298,35 @@ export function StallManagersPage() {
                   </td>
                   <td>
                     <div className={styles.rowActions}>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        isLoading={updateManager.isPending}
-                        onClick={() =>
-                          updateManager.mutate({
-                            id: manager.id,
-                            body: { status: manager.status === "active" ? "inactive" : "active" },
-                          })
-                        }
-                      >
-                        {manager.status === "active" ? "Deactivate" : "Reactivate"}
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setResetFor(manager.id)}>
-                        Reset password
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => setPendingDelete({ kind: "manager", id: manager.id, label: manager.name })}
-                      >
-                        Delete
-                      </Button>
+                      {canEdit ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            isLoading={updateManager.isPending}
+                            onClick={() =>
+                              updateManager.mutate({
+                                id: manager.id,
+                                body: { status: manager.status === "active" ? "inactive" : "active" },
+                              })
+                            }
+                          >
+                            {manager.status === "active" ? "Deactivate" : "Reactivate"}
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setResetFor(manager.id)}>
+                            Reset password
+                          </Button>
+                        </>
+                      ) : null}
+                      {canDelete ? (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => setPendingDelete({ kind: "manager", id: manager.id, label: manager.name })}
+                        >
+                          Delete
+                        </Button>
+                      ) : null}
                     </div>
                     {resetFor === manager.id ? (
                       <form
@@ -377,26 +392,30 @@ export function StallManagersPage() {
                   </td>
                   <td>
                     <div className={styles.rowActions}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        isLoading={setStallStatus.isPending}
-                        onClick={() =>
-                          setStallStatus.mutate({
-                            id: stall.id,
-                            status: stall.status === "active" ? "inactive" : "active",
-                          })
-                        }
-                      >
-                        {stall.status === "active" ? "Deactivate stall" : "Activate stall"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => setPendingDelete({ kind: "stall", id: stall.id, label: stall.name })}
-                      >
-                        Delete
-                      </Button>
+                      {canEdit ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          isLoading={setStallStatus.isPending}
+                          onClick={() =>
+                            setStallStatus.mutate({
+                              id: stall.id,
+                              status: stall.status === "active" ? "inactive" : "active",
+                            })
+                          }
+                        >
+                          {stall.status === "active" ? "Deactivate stall" : "Activate stall"}
+                        </Button>
+                      ) : null}
+                      {canDelete ? (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => setPendingDelete({ kind: "stall", id: stall.id, label: stall.name })}
+                        >
+                          Delete
+                        </Button>
+                      ) : null}
                     </div>
                   </td>
                 </tr>

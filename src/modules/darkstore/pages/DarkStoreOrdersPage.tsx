@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/Badge";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
+import { usePermission } from "@/hooks/usePermission";
 import type { KpiStat } from "@/types/common";
 import type { Tone } from "@/types/common";
 import styles from "./DarkStoreOrdersPage.module.css";
@@ -165,8 +166,10 @@ function OrderDetailModal({
   const customerOrder = detail?.customerOrder;
   const hhdOrder = detail?.order;
 
+  const { can } = usePermission();
+  const canAssign = can("ds-orders", "assign") || can("orders", "assign");
   const isUnassigned = !isLoading && !picker;
-  const canReassign = !isLoading && !!picker && !["completed", "handed_off"].includes(order.status);
+  const canReassign = canAssign && !isLoading && !!picker && !["completed", "handed_off"].includes(order.status);
   // Only use order.picker_name as fallback if it's a real name (not the "—" placeholder)
   const pickerName = picker?.name || (order.picker_name !== "—" ? order.picker_name : null);
   const pickerPhone = picker?.mobile || (order.picker_mobile !== "—" ? order.picker_mobile : null);
@@ -308,7 +311,7 @@ function OrderDetailModal({
                   <div className={styles.noPickerState}>
                     <div className={styles.noPickerIcon}>👤</div>
                     <div className={styles.noPickerText}>No picker assigned yet</div>
-                    {isUnassigned && (
+                    {isUnassigned && canAssign && (
                       <div className={styles.assignActions}>
                         <button className={styles.autoAssignBtn} disabled={assignmentBusy} onClick={handleAutoAssign}>
                           {autoMut.isPending ? "Assigning…" : "⚡ Auto Assign"}

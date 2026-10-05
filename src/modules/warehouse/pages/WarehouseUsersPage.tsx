@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Search, Link2 } from "lucide-react";
 import { api } from "@/lib/apiClient";
+import { usePermission } from "@/hooks/usePermission";
 import {
   warehouseUsersService,
   type CreateWarehouseUserPayload,
@@ -50,6 +51,10 @@ const EMPTY_FORM: CreateWarehouseUserPayload = {
 
 export function WarehouseUsersPage() {
   const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canCreate = can("wh-users", "create");
+  const canEdit = can("wh-users", "edit");
+  const canDelete = can("wh-users", "delete");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<CreateWarehouseUserPayload>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
@@ -71,6 +76,7 @@ export function WarehouseUsersPage() {
     queryKey: ["admin-users-list"],
     queryFn: () => api.get<{ data?: SystemUser[]; list?: SystemUser[] } | SystemUser[]>("/api/v1/admin/users"),
     staleTime: 60_000,
+    enabled: showForm,
     select: (res) => {
       if (Array.isArray(res)) return res as SystemUser[];
       const r = res as { data?: SystemUser[]; list?: SystemUser[] };
@@ -166,9 +172,11 @@ export function WarehouseUsersPage() {
           <h2 className={styles.title}>Warehouse Users</h2>
           <p className={styles.subtitle}>Create and manage staff assigned to warehouse locations.</p>
         </div>
-        <Button size="sm" onClick={openForm}>
-          <Plus size={14} /> Add User
-        </Button>
+        {canCreate && (
+          <Button size="sm" onClick={openForm}>
+            <Plus size={14} /> Add User
+          </Button>
+        )}
       </div>
 
       <div className={styles.filterRow}>
@@ -232,21 +240,24 @@ export function WarehouseUsersPage() {
                     <button
                       type="button"
                       className={styles.toggleBtn}
+                      disabled={!canEdit}
                       onClick={() => toggleMutation.mutate({ id: item._id, status: !item.status })}
-                      title={item.status ? "Click to deactivate" : "Click to activate"}
+                      title={canEdit ? (item.status ? "Click to deactivate" : "Click to activate") : undefined}
                     >
                       <Badge label={item.status ? "Active" : "Inactive"} tone={item.status ? "green" : "grey"} />
                     </button>
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className={styles.deleteBtn}
-                      onClick={() => { if (confirm(`Remove ${item.name}?`)) deleteMutation.mutate(item._id); }}
-                      title="Remove"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className={styles.deleteBtn}
+                        onClick={() => { if (confirm(`Remove ${item.name}?`)) deleteMutation.mutate(item._id); }}
+                        title="Remove"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

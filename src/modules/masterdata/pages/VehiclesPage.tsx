@@ -163,9 +163,11 @@ export function VehiclesPage() {
                         <button type="button" className={styles.iconBtn} onClick={() => openEdit(v)} title="Edit">
                           <Pencil size={13} />
                         </button>
-                        <button type="button" className={styles.iconBtn} data-danger onClick={() => setDeleteTarget(v)} title="Deactivate">
-                          <Trash2 size={13} />
-                        </button>
+                        {can("vehicles", "delete") ? (
+                          <button type="button" className={styles.iconBtn} data-danger onClick={() => setDeleteTarget(v)} title="Deactivate">
+                            <Trash2 size={13} />
+                          </button>
+                        ) : null}
                       </td>
                     ) : null}
                   </tr>

@@ -18,6 +18,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
+import { usePermission } from "@/hooks/usePermission";
 import type { Tone } from "@/types/common";
 import type { WDTransferRequest } from "@/types/warehouse";
 import styles from "./DarkstoreTransferRequestsPage.module.css";
@@ -471,7 +472,7 @@ function DetailModal({
   warehouses: WarehouseOption[];
   open: boolean;
   onClose: () => void;
-  onReceive: (r: WDTransferRequest) => void;
+  onReceive?: (r: WDTransferRequest) => void;
 }) {
   const [detailTab, setDetailTab] = useState<"items" | "log">("items");
   const { data: logs = [], isLoading: logsLoading } = useDarkstoreWDTransferLogs(request.transfer_id, storeId, detailTab === "log");
@@ -504,7 +505,7 @@ function DetailModal({
           </span>
           <div style={{ display: "flex", gap: 8 }}>
             <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
-            {request.status === "dispatched" && (
+            {request.status === "dispatched" && onReceive && (
               <Button size="sm" variant="primary" onClick={() => { onClose(); onReceive(request); }}>
                 <CheckCircle size={12} /> Receive &amp; Verify
               </Button>
@@ -644,7 +645,7 @@ function RequestRow({
   request: WDTransferRequest;
   storeId: string;
   warehouses: WarehouseOption[];
-  onReceive: (r: WDTransferRequest) => void;
+  onReceive?: (r: WDTransferRequest) => void;
 }) {
   const [showDetail, setShowDetail] = useState(false);
   const step = currentStep(request.status);
@@ -664,7 +665,7 @@ function RequestRow({
             {request.driver_name && <span>· {request.driver_name}</span>}
           </div>
           <div className={styles.rowActions}>
-            {request.status === "dispatched" && (
+            {request.status === "dispatched" && onReceive && (
               <Button size="sm" variant="primary" onClick={(e) => { e.stopPropagation(); onReceive(request); }}>
                 <CheckCircle size={12} /> Receive &amp; Verify
               </Button>
@@ -719,6 +720,8 @@ export function DarkstoreTransferRequestsPage() {
   const createRequest = useCreateWDTransferRequest(storeId);
   const receiveTransfer = useReceiveWDTransfer(storeId);
   const pushToast = useUiStore((s) => s.pushToast);
+  const { can } = usePermission();
+  const canCreate = can("ds-request", "create");
 
   const { data: warehouseRes } = useQuery({
     queryKey: ["warehouses-for-select"],
@@ -785,7 +788,7 @@ export function DarkstoreTransferRequestsPage() {
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <Button size="sm" variant="ghost" onClick={() => refetch()}><RefreshCw size={13} /> Refresh</Button>
-          <Button size="sm" variant="primary" onClick={() => setShowNewForm(true)} disabled={!storeId}><Plus size={13} /> New Request</Button>
+          {canCreate && <Button size="sm" variant="primary" onClick={() => setShowNewForm(true)} disabled={!storeId}><Plus size={13} /> New Request</Button>}
         </div>
       </div>
 
@@ -794,8 +797,8 @@ export function DarkstoreTransferRequestsPage() {
           <div className={styles.empty}>
             {tab === "Active" ? (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-                <span>No active requests. Create one to get started.</span>
-                <Button size="sm" variant="primary" onClick={() => setShowNewForm(true)}><Plus size={13} /> New Request</Button>
+                <span>No active requests.{canCreate ? " Create one to get started." : ""}</span>
+                {canCreate && <Button size="sm" variant="primary" onClick={() => setShowNewForm(true)}><Plus size={13} /> New Request</Button>}
               </div>
             ) : (
               `No ${tab.toLowerCase()} requests`
@@ -803,7 +806,7 @@ export function DarkstoreTransferRequestsPage() {
           </div>
         ) : (
           filtered.map((r) => (
-            <RequestRow key={r.transfer_id} request={r} storeId={storeId} warehouses={warehouses} onReceive={(req) => setReceiveTarget(req)} />
+            <RequestRow key={r.transfer_id} request={r} storeId={storeId} warehouses={warehouses} onReceive={canCreate ? (req) => setReceiveTarget(req) : undefined} />
           ))
         )}
       </div>

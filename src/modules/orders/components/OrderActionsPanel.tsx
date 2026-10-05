@@ -33,16 +33,22 @@ export function OrderActionsPanel({
   order,
   onAction,
   canEdit,
+  canAssign,
+  canCancel,
   canRefund,
 }: {
   order: Order;
   onAction: (action: OrderActionId) => void;
   canEdit: boolean;
+  canAssign: boolean;
+  canCancel: boolean;
   canRefund: boolean;
 }) {
   const availableActions = ORDER_ACTION_IDS.filter((a) => {
     if (a === "Initiate refund") return canRefund;
-    if (a === "Cancel order") return canEdit;
+    if (a === "Cancel order") return canCancel;
+    if (a === "Add internal note") return canEdit;
+    if (a === "Reassign picker" || a === "Reassign rider") return canAssign;
     return true;
   });
 

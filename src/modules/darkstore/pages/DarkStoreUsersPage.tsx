@@ -8,6 +8,7 @@ import {
   type DarkStoreShift,
 } from "@/services/darkStoreUsers/darkStoreUsersService";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
+import { usePermission } from "@/hooks/usePermission";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -46,6 +47,10 @@ const EMPTY_FORM: CreateDarkStoreStaffPayload = {
 
 export function DarkStoreUsersPage() {
   const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canCreate = can("ds-users", "create");
+  const canEdit = can("ds-users", "edit");
+  const canDelete = can("ds-users", "delete");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<CreateDarkStoreStaffPayload>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
@@ -121,9 +126,11 @@ export function DarkStoreUsersPage() {
           <h2 className={styles.title}>Dark Store Users</h2>
           <p className={styles.subtitle}>Create and manage staff assigned to dark store locations.</p>
         </div>
-        <Button size="sm" onClick={openForm}>
-          <Plus size={14} /> Add User
-        </Button>
+        {canCreate && (
+          <Button size="sm" onClick={openForm}>
+            <Plus size={14} /> Add User
+          </Button>
+        )}
       </div>
 
       <div className={styles.filterRow}>
@@ -181,21 +188,24 @@ export function DarkStoreUsersPage() {
                     <button
                       type="button"
                       className={styles.toggleBtn}
+                      disabled={!canEdit}
                       onClick={() => toggleMutation.mutate({ id: item._id, isActive: !item.isActive })}
-                      title={item.isActive ? "Click to deactivate" : "Click to activate"}
+                      title={canEdit ? (item.isActive ? "Click to deactivate" : "Click to activate") : undefined}
                     >
                       <Badge label={item.isActive ? "Active" : "Inactive"} tone={item.isActive ? "green" : "grey"} />
                     </button>
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className={styles.deleteBtn}
-                      onClick={() => { if (confirm(`Remove ${item.name}?`)) deleteMutation.mutate(item._id); }}
-                      title="Remove"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className={styles.deleteBtn}
+                        onClick={() => { if (confirm(`Remove ${item.name}?`)) deleteMutation.mutate(item._id); }}
+                        title="Remove"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

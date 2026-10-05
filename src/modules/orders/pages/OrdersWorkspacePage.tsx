@@ -108,7 +108,7 @@ export function OrdersWorkspacePage() {
           placeholder="Order, customer, store, rider"
           aria-label="Search orders"
         />
-        {can("orders", "edit") ? (
+        {can("orders", "create") ? (
           <Button size="sm" variant="primary" onClick={() => setPlaceOrderOpen(true)}>
             <Plus size={13} /> Place order
           </Button>
@@ -146,6 +146,7 @@ export function OrdersWorkspacePage() {
                     )
                   }
                   isAdvancing={advanceStage.isPending}
+                  canAdvance={can("orders", "edit")}
                 />
                 <FulfilmentChain order={selectedOrder} />
                 <OrderItemsTable order={selectedOrder} />
@@ -168,6 +169,8 @@ export function OrdersWorkspacePage() {
                 order={selectedOrder}
                 onAction={setActiveAction}
                 canEdit={can("orders", "edit")}
+                canAssign={can("orders", "assign")}
+                canCancel={can("orders", "edit") && can("orders", "cancel")}
                 canRefund={can("orders", "refund")}
               />
             </>

@@ -525,7 +525,7 @@ export function RosterPage() {
                         <UserPlus size={12} /> Assign picker
                       </Button>
                     ) : null}
-                    {canAssign && entry.gap !== "0" ? (
+                    {canAssign && can("picker-dir", "edit") && entry.gap !== "0" ? (
                       <Button size="sm" isLoading={fillGap.isPending && fillingId === entry.id} onClick={() => handleFillGap(entry)}>
                         Fill gap
                       </Button>

@@ -107,7 +107,7 @@ const BACKEND_STATUS: Record<string, string> = {
 };
 
 async function fetchList() {
-  const res = await api.get<any>("/api/v1/admin/support/tickets", { limit: 200 });
+  const res = await api.get<any>("/api/v1/admin/support/tickets", { audience: "customer", limit: 200 });
   return Array.isArray(res) ? (res as any[]) : ((res?.data ?? res?.list ?? []) as any[]);
 }
 

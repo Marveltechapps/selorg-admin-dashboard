@@ -15,6 +15,11 @@
   flex: 0 1 226px;
   min-width: 190px;
   padding: 12px;
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .rolesHead {
@@ -144,7 +149,8 @@
 }
 
 .tableScroll {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: calc(100vh - 240px);
 }
 
 .table {
@@ -163,12 +169,17 @@
   text-transform: uppercase;
   color: var(--mu);
   background: var(--soft);
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .moduleHeadCell {
   text-align: left !important;
   padding: 10px 18px !important;
   letter-spacing: 0.07em !important;
+  left: 0;
+  z-index: 3 !important;
 }
 
 .table td {
@@ -178,6 +189,10 @@
 .moduleCell {
   padding: 9px 18px;
   font-weight: 700;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card);
 }
 
 .permCell {

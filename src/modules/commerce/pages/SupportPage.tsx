@@ -33,7 +33,7 @@ import type { CxTicket, CxTicketCreateInput } from "@/types/commerce";
 import type { Tone } from "@/types/common";
 import styles from "./SupportPage.module.css";
 
-const TABS = ["Open tickets", "Escalations", "Resolved", "All", "FAQs"] as const;
+const TABS = ["Live chat", "Open tickets", "Escalations", "Resolved", "All", "FAQs"] as const;
 type Tab = (typeof TABS)[number];
 
 const DONE_LABELS = new Set(["Resolved", "Closed"]);
@@ -65,8 +65,13 @@ function isDone(ticket: CxTicket) {
   return DONE_LABELS.has(ticket.status.label);
 }
 
+function isLiveChat(ticket: CxTicket) {
+  return ticket.channel === "Chat" && !isDone(ticket);
+}
+
 function ticketMatchesTab(ticket: CxTicket, tab: Tab) {
   if (tab === "All") return true;
+  if (tab === "Live chat") return isLiveChat(ticket);
   if (tab === "Escalations") return ticket.status.label === "Escalated";
   if (tab === "Resolved") return isDone(ticket);
   return !isDone(ticket);
@@ -86,9 +91,10 @@ function errMessage(e: unknown) {
 }
 
 export function SupportPage() {
-  const { data, isLoading, isError, refetch } = useCxTickets();
-  const { data: faqs } = useFaqs();
   const [tab, setTab] = useState<Tab>("Open tickets");
+  const live = tab === "Live chat";
+  const { data, isLoading, isError, refetch } = useCxTickets(live);
+  const { data: faqs } = useFaqs();
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [reply, setReply] = useState("");
@@ -130,7 +136,8 @@ export function SupportPage() {
     [tickets, tab, q]
   );
   const activeId = selectedId && filtered.some((t) => t.id === selectedId) ? selectedId : filtered[0]?.id;
-  const { data: detail } = useCxTicket(tab === "FAQs" ? undefined : activeId);
+  const { data: detail } = useCxTicket(tab === "FAQs" ? undefined : activeId, live);
+  const liveCount = useMemo(() => tickets.filter(isLiveChat).length, [tickets]);
   const listRow = tickets.find((t) => t.id === activeId);
   const selected = detail && detail.id === activeId ? detail : listRow;
 
@@ -278,6 +285,7 @@ export function SupportPage() {
         {TABS.map((t) => (
           <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
             {t}
+            {t === "Live chat" && liveCount > 0 ? <span className={styles.liveCount}>{liveCount}</span> : null}
           </button>
         ))}
         <div className={styles.tabsSpacer} />
@@ -289,7 +297,7 @@ export function SupportPage() {
             onChange={(e) => setQuery(e.target.value)}
           />
         ) : null}
-        {canReply ? (
+        {can("support", "create") ? (
           <Button variant="primary" size="sm" onClick={() => setTicketFormOpen(true)}>
             + New ticket
           </Button>
@@ -300,7 +308,7 @@ export function SupportPage() {
         <div className={styles.faqSection}>
           <div className={styles.faqHeader}>
             <span className={styles.faqCount}>{(faqs ?? []).length} FAQs</span>
-            {canReply ? (
+            {can("support", "create") ? (
               <Button variant="primary" size="sm" onClick={openFaqCreate}>
                 <Plus size={13} /> Add FAQ
               </Button>
@@ -335,7 +343,9 @@ export function SupportPage() {
                       {canReply ? (
                         <td className={styles.faqActions}>
                           <button type="button" className={styles.faqIconBtn} onClick={() => openFaqEdit(f)}><Pencil size={13} /></button>
-                          <button type="button" className={styles.faqIconBtn} data-danger onClick={() => setFaqDeleteTarget(f)}><Trash2 size={13} /></button>
+                          {can("support", "delete") ? (
+                            <button type="button" className={styles.faqIconBtn} data-danger onClick={() => setFaqDeleteTarget(f)}><Trash2 size={13} /></button>
+                          ) : null}
                         </td>
                       ) : null}
                     </tr>
@@ -400,7 +410,10 @@ export function SupportPage() {
           </Dialog>
         </div>
       ) : filtered.length === 0 ? (
-        <EmptyState title={q ? "No tickets match your search" : `No tickets in "${tab}"`} />
+        <EmptyState
+          title={q ? "No tickets match your search" : live ? "No customers are chatting right now" : `No tickets in "${tab}"`}
+          description={live && !q ? "Chats started from the customer app appear here and refresh every few seconds." : undefined}
+        />
       ) : (
         <div className={styles.board}>
           <Card className={styles.queue}>
@@ -507,6 +520,12 @@ export function SupportPage() {
                       placeholder={internalNote ? "Internal note (not visible to customer)" : `Reply to ${selected.customer}`}
                       value={reply}
                       onChange={(e) => setReply(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (live && e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          sendReply();
+                        }
+                      }}
                       rows={2}
                     />
                     <Button size="sm" variant="primary" onClick={sendReply} isLoading={replyMutation.isPending} disabled={!reply.trim()}>
@@ -522,7 +541,7 @@ export function SupportPage() {
 
               {canReply ? (
                 <div className={styles.actionsRow}>
-                  <Button size="sm" onClick={assignToMe} disabled={busy}>Assign to me</Button>
+                  {can("support", "assign") ? <Button size="sm" onClick={assignToMe} disabled={busy}>Assign to me</Button> : null}
                   {!isDone(selected) ? (
                     <>
                       <Button size="sm" onClick={() => setEscalateOpen(true)} disabled={busy}>Escalate</Button>

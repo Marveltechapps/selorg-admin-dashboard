@@ -4,6 +4,7 @@ import { Plus, Trash2, Search, PackageCheck, AlertTriangle } from "lucide-react"
 import { darkStoreInventoryService, type AddInventoryPayload } from "@/services/darkStoreInventory/darkStoreInventoryService";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import { api } from "@/lib/apiClient";
+import { usePermission } from "@/hooks/usePermission";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -31,6 +32,10 @@ const EMPTY_FORM: AddInventoryPayload = {
 
 export function DarkStoreProductsPage() {
   const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canCreate = can("store-inv", "create") || can("ds-products", "create");
+  const canEdit = can("store-inv", "edit") || can("ds-products", "edit");
+  const canDelete = can("store-inv", "delete") || can("ds-products", "delete");
   const [selectedStoreId, setSelectedStoreId] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<AddInventoryPayload>(EMPTY_FORM);
@@ -173,9 +178,11 @@ export function DarkStoreProductsPage() {
           <h2 className={styles.title}>Dark Store Products</h2>
           <p className={styles.subtitle}>Manage which products are stocked at each dark store.</p>
         </div>
-        <Button size="sm" onClick={openForm} disabled={!selectedStoreId}>
-          <Plus size={14} /> Add Product
-        </Button>
+        {canCreate && (
+          <Button size="sm" onClick={openForm} disabled={!selectedStoreId}>
+            <Plus size={14} /> Add Product
+          </Button>
+        )}
       </div>
 
       {/* Store selector */}
@@ -283,8 +290,8 @@ export function DarkStoreProductsPage() {
                       ) : (
                         <span
                           className={`${styles.qtyValue} ${isOut ? styles.qtyOut : isLow ? styles.qtyLow : ""}`}
-                          onClick={() => startEdit(item._id, item.quantity, item.lowStockThreshold)}
-                          title="Click to edit"
+                          onClick={canEdit ? () => startEdit(item._id, item.quantity, item.lowStockThreshold) : undefined}
+                          title={canEdit ? "Click to edit" : undefined}
                         >
                           {item.quantity}
                           {isOut && <span className={styles.stockTag}>Out</span>}
@@ -310,6 +317,7 @@ export function DarkStoreProductsPage() {
                       <button
                         type="button"
                         className={styles.toggleBtn}
+                        disabled={!canEdit}
                         onClick={() => toggleMutation.mutate({ id: item._id, isAvailable: !item.isAvailable })}
                       >
                         <Badge label={item.isAvailable ? "Yes" : "No"} tone={item.isAvailable ? "green" : "grey"} />
@@ -321,7 +329,7 @@ export function DarkStoreProductsPage() {
                           <Button size="sm" variant="primary" onClick={() => saveEdit(item._id)}>Save</Button>
                           <Button size="sm" variant="secondary" onClick={() => setEditId(null)}>Cancel</Button>
                         </>
-                      ) : (
+                      ) : canDelete ? (
                         <button
                           type="button"
                           className={styles.deleteBtn}
@@ -330,7 +338,7 @@ export function DarkStoreProductsPage() {
                         >
                           <Trash2 size={14} />
                         </button>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 );

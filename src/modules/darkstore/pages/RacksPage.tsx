@@ -61,9 +61,9 @@ function RackCard({
   onDelete,
 }: {
   rack: DsRack;
-  onToggle: () => void;
+  onToggle?: () => void;
   onPrint: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
 }) {
   const pct = rack.capacity > 0 ? rack.occupied / rack.capacity : 0;
   const nearCapacity = pct >= NEAR_CAPACITY_THRESHOLD;
@@ -117,22 +117,26 @@ function RackCard({
         >
           <Printer size={12} />
         </button>
-        <button
-          type="button"
-          className={styles.actionBtn}
-          onClick={onToggle}
-          title={isActive ? "Set inactive" : "Set active"}
-        >
-          {isActive ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
-        </button>
-        <button
-          type="button"
-          className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-          onClick={onDelete}
-          title="Delete rack"
-        >
-          <Trash2 size={12} />
-        </button>
+        {onToggle && (
+          <button
+            type="button"
+            className={styles.actionBtn}
+            onClick={onToggle}
+            title={isActive ? "Set inactive" : "Set active"}
+          >
+            {isActive ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
+          </button>
+        )}
+        {onDelete && (
+          <button
+            type="button"
+            className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
+            onClick={onDelete}
+            title="Delete rack"
+          >
+            <Trash2 size={12} />
+          </button>
+        )}
       </div>
     </Card>
   );
@@ -140,7 +144,7 @@ function RackCard({
 
 // ─── Print label modal ────────────────────────────────────────────────────────
 
-function PrintLabelModal({ rack, onClose, onConfirm }: { rack: DsRack; onClose: () => void; onConfirm: () => void }) {
+function PrintLabelModal({ rack, onClose, onConfirm }: { rack: DsRack; onClose: () => void; onConfirm?: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title="Print Rack Label" description="Label details for this staging rack.">
       <div className={styles.printPreview}>
@@ -157,9 +161,11 @@ function PrintLabelModal({ rack, onClose, onConfirm }: { rack: DsRack; onClose: 
       </div>
       <div className={styles.formActions}>
         <Button type="button" variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
-        <Button type="button" variant="primary" size="sm" onClick={onConfirm}>
-          <Printer size={13} /> Mark as Printed
-        </Button>
+        {onConfirm && (
+          <Button type="button" variant="primary" size="sm" onClick={onConfirm}>
+            <Printer size={13} /> Mark as Printed
+          </Button>
+        )}
       </div>
     </Dialog>
   );
@@ -397,9 +403,9 @@ export function RacksPage() {
           <RackCard
             key={r.id}
             rack={r}
-            onToggle={() => handleToggle(r)}
+            onToggle={can("racks", "edit") ? () => handleToggle(r) : undefined}
             onPrint={() => setPrintTarget(r)}
-            onDelete={() => handleDelete(r)}
+            onDelete={can("racks", "delete") ? () => handleDelete(r) : undefined}
           />
         ))}
       </div>
@@ -574,7 +580,7 @@ export function RacksPage() {
         <PrintLabelModal
           rack={printTarget}
           onClose={() => setPrintTarget(null)}
-          onConfirm={() => handleMarkPrinted(printTarget)}
+          onConfirm={can("racks", "edit") ? () => handleMarkPrinted(printTarget) : undefined}
         />
       )}
     </div>

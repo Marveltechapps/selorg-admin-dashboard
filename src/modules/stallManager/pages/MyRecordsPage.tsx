@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { FieldLabel, Input } from "@/components/ui/Input";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatRecordedAt, stallSelfApi, type RecordInput } from "@/modules/stallManager/api";
+import { usePermission } from "@/hooks/usePermission";
 import styles from "@/modules/stallManager/stall.module.css";
 
 const EMPTY: RecordInput = {
@@ -20,6 +21,10 @@ const EMPTY: RecordInput = {
 
 export function MyRecordsPage() {
   const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canCreate = can("stall-my-records", "create");
+  const canEdit = can("stall-my-records", "edit");
+  const canDelete = can("stall-my-records", "delete");
   const dashboard = useQuery({ queryKey: ["stall-me"], queryFn: stallSelfApi.me });
   const records = useQuery({ queryKey: ["my-stall-records"], queryFn: stallSelfApi.records });
   const [formOpen, setFormOpen] = useState(false);
@@ -84,9 +89,11 @@ export function MyRecordsPage() {
             Log the customer, whether they downloaded the Selorg app, and whether they placed an order.
           </div>
         </div>
-        <Button variant="primary" onClick={openAdd}>
-          Add record
-        </Button>
+        {canCreate ? (
+          <Button variant="primary" onClick={openAdd}>
+            Add record
+          </Button>
+        ) : null}
       </div>
 
       <Dialog
@@ -248,6 +255,7 @@ export function MyRecordsPage() {
                   <td>
                     {record.managerEmail.toLowerCase() === (dashboard.data?.manager.email || "").toLowerCase() ? (
                     <div className={styles.rowActions}>
+                      {canEdit ? (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -268,9 +276,12 @@ export function MyRecordsPage() {
                       >
                         Edit
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setPendingDelete(record.id)}>
-                        Delete
-                      </Button>
+                      ) : null}
+                      {canDelete ? (
+                        <Button size="sm" variant="ghost" onClick={() => setPendingDelete(record.id)}>
+                          Delete
+                        </Button>
+                      ) : null}
                     </div>
                     ) : (
                       <span className={styles.muted}>Area record</span>

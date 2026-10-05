@@ -17,6 +17,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
+import { usePermission } from "@/hooks/usePermission";
 import type { Tone } from "@/types/common";
 import type { WDTransferRequest, WDTransferItem } from "@/types/warehouse";
 import styles from "./DarkstoreRequestsPage.module.css";
@@ -304,9 +305,9 @@ function DetailModal({
   request: WDTransferRequest;
   open: boolean;
   onClose: () => void;
-  onAccept: () => void;
-  onPack: () => void;
-  onDispatch: () => void;
+  onAccept?: () => void;
+  onPack?: () => void;
+  onDispatch?: () => void;
   acceptLoading: boolean;
   packLoading: boolean;
   dispatchLoading: boolean;
@@ -318,17 +319,17 @@ function DetailModal({
 
   const footerActions = (
     <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
-      {request.status === "pending" && (
+      {request.status === "pending" && onAccept && (
         <Button size="sm" variant="primary" isLoading={acceptLoading} onClick={onAccept}>
           <CheckCircle size={12} /> Accept
         </Button>
       )}
-      {request.status === "accepted" && (
+      {request.status === "accepted" && onPack && (
         <Button size="sm" variant="primary" isLoading={packLoading} onClick={onPack}>
           <Package size={12} /> Pack Items
         </Button>
       )}
-      {request.status === "packed" && (
+      {request.status === "packed" && onDispatch && (
         <Button size="sm" variant="primary" isLoading={dispatchLoading} onClick={onDispatch}>
           <Truck size={12} /> Dispatch
         </Button>
@@ -417,10 +418,10 @@ function RequestRow({
   dispatchLoading,
 }: {
   request: WDTransferRequest;
-  onAccept: (r: WDTransferRequest) => void;
-  onReject: (r: WDTransferRequest) => void;
-  onPack: (r: WDTransferRequest) => void;
-  onDispatch: (r: WDTransferRequest) => void;
+  onAccept?: (r: WDTransferRequest) => void;
+  onReject?: (r: WDTransferRequest) => void;
+  onPack?: (r: WDTransferRequest) => void;
+  onDispatch?: (r: WDTransferRequest) => void;
   acceptLoading: boolean;
   rejectLoading: boolean;
   packLoading: boolean;
@@ -453,20 +454,24 @@ function RequestRow({
           <div className={styles.rowActions}>
             {request.status === "pending" && (
               <>
-                <Button size="sm" variant="primary" isLoading={acceptLoading} onClick={(e) => { e.stopPropagation(); onAccept(request); }}>
-                  <CheckCircle size={12} /> Accept
-                </Button>
-                <Button size="sm" variant="ghost" isLoading={rejectLoading} onClick={(e) => { e.stopPropagation(); onReject(request); }}>
-                  <XCircle size={12} /> Reject
-                </Button>
+                {onAccept && (
+                  <Button size="sm" variant="primary" isLoading={acceptLoading} onClick={(e) => { e.stopPropagation(); onAccept(request); }}>
+                    <CheckCircle size={12} /> Accept
+                  </Button>
+                )}
+                {onReject && (
+                  <Button size="sm" variant="ghost" isLoading={rejectLoading} onClick={(e) => { e.stopPropagation(); onReject(request); }}>
+                    <XCircle size={12} /> Reject
+                  </Button>
+                )}
               </>
             )}
-            {request.status === "accepted" && (
+            {request.status === "accepted" && onPack && (
               <Button size="sm" variant="primary" isLoading={packLoading} onClick={(e) => { e.stopPropagation(); onPack(request); }}>
                 <Package size={12} /> Pack Items
               </Button>
             )}
-            {request.status === "packed" && (
+            {request.status === "packed" && onDispatch && (
               <Button size="sm" variant="primary" isLoading={dispatchLoading} onClick={(e) => { e.stopPropagation(); onDispatch(request); }}>
                 <Truck size={12} /> Dispatch
               </Button>
@@ -481,9 +486,9 @@ function RequestRow({
         request={request}
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
-        onAccept={() => { setDetailOpen(false); onAccept(request); }}
-        onPack={() => { setDetailOpen(false); onPack(request); }}
-        onDispatch={() => { setDetailOpen(false); onDispatch(request); }}
+        onAccept={onAccept && (() => { setDetailOpen(false); onAccept(request); })}
+        onPack={onPack && (() => { setDetailOpen(false); onPack(request); })}
+        onDispatch={onDispatch && (() => { setDetailOpen(false); onDispatch(request); })}
         acceptLoading={acceptLoading}
         packLoading={packLoading}
         dispatchLoading={dispatchLoading}
@@ -501,6 +506,10 @@ export function DarkstoreRequestsPage() {
   const pack = usePackWDTransfer();
   const dispatch = useDispatchWDTransfer();
   const pushToast = useUiStore((s) => s.pushToast);
+  const { can } = usePermission();
+  const canApprove = can("wh-approvals", "approve");
+  const canReject = can("wh-approvals", "reject");
+  const canFulfil = can("wh-approvals", "assign");
 
   const [tab, setTab] = useState("Action needed");
   const [acceptTarget, setAcceptTarget] = useState<WDTransferRequest | null>(null);
@@ -551,15 +560,15 @@ export function DarkstoreRequestsPage() {
             <RequestRow
               key={r.transfer_id}
               request={r}
-              onAccept={(req) => setAcceptTarget(req)}
-              onReject={(req) =>
+              onAccept={canApprove ? (req) => setAcceptTarget(req) : undefined}
+              onReject={canReject ? (req) =>
                 reject.mutate(
                   { id: req.transfer_id },
                   { onSuccess: () => pushToast(`${req.transfer_id} rejected`, "success"), onError: () => pushToast("Failed to reject", "error") },
                 )
-              }
-              onPack={(req) => setPackTarget(req)}
-              onDispatch={(req) => setDispatchTarget(req)}
+              : undefined}
+              onPack={canFulfil ? (req) => setPackTarget(req) : undefined}
+              onDispatch={canFulfil ? (req) => setDispatchTarget(req) : undefined}
               acceptLoading={accept.isPending}
               rejectLoading={reject.isPending}
               packLoading={pack.isPending}

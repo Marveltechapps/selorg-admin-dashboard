@@ -8,6 +8,7 @@ import {
   saveUploadHistory, fetchUploadHistory,
 } from "@/services/catalog/mastersheetService";
 import type { SheetKey, SheetResult, UploadHistoryRecord } from "@/services/catalog/mastersheetService";
+import { usePermission } from "@/hooks/usePermission";
 import styles from "./MasterSheetPage.module.css";
 
 /* ── Constants ─────────────────────────────────────────────────────── */
@@ -157,6 +158,7 @@ const INIT_SHEET_STATE: SheetState = { status: "waiting", result: null, error: n
 
 export function MasterSheetPage() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const canImport = usePermission().can("mastersheet", "import");
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -355,8 +357,8 @@ export function MasterSheetPage() {
               data-has-file={!!file}
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
-              onDrop={(e) => { e.preventDefault(); setDragOver(false); handleFiles(e.dataTransfer.files); }}
-              onClick={() => !running && inputRef.current?.click()}
+              onDrop={(e) => { e.preventDefault(); setDragOver(false); if (canImport) handleFiles(e.dataTransfer.files); }}
+              onClick={() => canImport && !running && inputRef.current?.click()}
             >
               {file ? (
                 <>
@@ -375,6 +377,13 @@ export function MasterSheetPage() {
                 onChange={(e) => handleFiles(e.target.files)} />
             </div>
 
+            {!canImport && (
+              <div className={styles.pageError}>
+                <AlertCircle size={13} />
+                Your role can download the template but not upload master sheets.
+              </div>
+            )}
+
             {/* Page-level error */}
             {pageError && (
               <div className={styles.pageError}>
@@ -388,7 +397,7 @@ export function MasterSheetPage() {
               <button
                 type="button"
                 className={styles.uploadBtn}
-                disabled={!file || running}
+                disabled={!canImport || !file || running}
                 onClick={handleUpload}
               >
                 {running

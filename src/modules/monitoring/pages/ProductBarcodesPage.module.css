@@ -51,7 +51,8 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
   gap: 12px;
 }
 
@@ -60,6 +61,31 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+}
+
+.barcodeSlot {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+  min-width: 0;
+}
+
+.barcodeSlot :global(figure) {
+  width: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.barcodeSlot :global(svg) {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.printBtn {
+  align-self: stretch;
+  justify-content: center;
 }
 
 .cardTop {
@@ -80,10 +106,16 @@
   font-size: 13px;
   font-weight: 800;
   line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: calc(13px * 1.3 * 2);
 }
 
 .unit {
   font-size: 11px;
   font-weight: 600;
   color: var(--mu);
+  min-height: 1.3em;
 }

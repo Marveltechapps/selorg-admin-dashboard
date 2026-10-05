@@ -4,10 +4,12 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatRecordedAt, stallAdminApi } from "@/modules/stallManager/api";
+import { usePermission } from "@/hooks/usePermission";
 import styles from "@/modules/stallManager/stall.module.css";
 
 export function StallRecordsPage() {
   const queryClient = useQueryClient();
+  const canDelete = usePermission().can("stall-records", "delete");
   const [darkStoreId, setDarkStoreId] = useState("");
   const [stallId, setStallId] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -170,9 +172,11 @@ export function StallRecordsPage() {
                   </td>
                   <td>{formatRecordedAt(record.recordedAt)}</td>
                   <td>
-                    <Button size="sm" variant="ghost" onClick={() => setPendingDelete(record.id)}>
-                      Delete
-                    </Button>
+                    {canDelete ? (
+                      <Button size="sm" variant="ghost" onClick={() => setPendingDelete(record.id)}>
+                        Delete
+                      </Button>
+                    ) : null}
                   </td>
                 </tr>
               ))

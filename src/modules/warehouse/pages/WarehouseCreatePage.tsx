@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
+import { usePermission } from "@/hooks/usePermission";
 import styles from "./WarehouseCreatePage.module.css";
 
 const EMPTY_FORM: WarehouseInput = {
@@ -32,6 +33,10 @@ const EMPTY_FORM: WarehouseInput = {
 
 export function WarehouseCreatePage() {
   const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canCreate = can("wh-create", "create");
+  const canEdit = can("wh-create", "edit");
+  const canDelete = can("wh-create", "delete");
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState<Warehouse | null>(null);
   const [form, setForm] = useState<WarehouseInput>(EMPTY_FORM);
@@ -144,9 +149,11 @@ export function WarehouseCreatePage() {
           <h2 className={styles.title}>Warehouses</h2>
           <p className={styles.subtitle}>Manage warehouse locations, capacity and delivery coverage.</p>
         </div>
-        <Button size="sm" variant="primary" onClick={openCreate}>
-          <Plus size={14} /> Add Warehouse
-        </Button>
+        {canCreate && (
+          <Button size="sm" variant="primary" onClick={openCreate}>
+            <Plus size={14} /> Add Warehouse
+          </Button>
+        )}
       </div>
 
       <div className={styles.countRow}>
@@ -196,17 +203,21 @@ export function WarehouseCreatePage() {
               </div>
 
               <div className={styles.cardFooter}>
-                <button type="button" className={styles.iconBtn} onClick={() => openEdit(wh)} title="Edit">
-                  <Pencil size={13} />
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-                  onClick={() => { if (confirm(`Delete "${wh.name}"?`)) deleteMutation.mutate(wh._id); }}
-                  title="Delete"
-                >
-                  <Trash2 size={13} />
-                </button>
+                {canEdit && (
+                  <button type="button" className={styles.iconBtn} onClick={() => openEdit(wh)} title="Edit">
+                    <Pencil size={13} />
+                  </button>
+                )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                    onClick={() => { if (confirm(`Delete "${wh.name}"?`)) deleteMutation.mutate(wh._id); }}
+                    title="Delete"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                )}
               </div>
             </Card>
           ))}

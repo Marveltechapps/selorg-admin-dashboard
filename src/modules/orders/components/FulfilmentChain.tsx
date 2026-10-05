@@ -1,11 +1,11 @@
-import { ShoppingCart, PackageCheck, ScanBarcode, UserCog, Boxes, Target } from "lucide-react";
+import { ShoppingCart, ScanBarcode, UserCog, Boxes, Target } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { Order } from "@/types/order";
 import { ORDER_STAGES } from "@/types/order";
 import { Card } from "@/components/ui/Card";
 import styles from "./FulfilmentChain.module.css";
 
-/** Order → Bag → Products scanned → Picker → Rack → Status — the end-to-end trace called out in
+/** Order → Products scanned → Picker → Rack → Status — the end-to-end trace called out in
  * the requirements doc §33. */
 export function FulfilmentChain({ order }: { order: Order }) {
   const scannedCount = order.items.filter((i) => i.missing === 0).length;
@@ -14,7 +14,6 @@ export function FulfilmentChain({ order }: { order: Order }) {
 
   const chain = [
     { label: "Order", value: order.id, meta: order.date, tone: "green" as const, icon: ShoppingCart, to: undefined },
-    { label: "Bag", value: "BAG-000982", meta: "890126400982", tone: "green" as const, icon: PackageCheck, to: "/bags" },
     {
       label: "Products scanned",
       value: `${scannedCount} / ${order.items.length}`,

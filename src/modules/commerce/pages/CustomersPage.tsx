@@ -138,7 +138,7 @@ export function CustomersPage() {
   const createCustomer = useCreateCustomer();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
-  const canCreate = can("customers", "edit");
+  const canCreate = can("customers", "create");
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
 
   const kpis = useMemo(() => (customers ? deriveKpis(customers) : []), [customers]);

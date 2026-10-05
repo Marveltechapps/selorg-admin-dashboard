@@ -1,21 +1,19 @@
 import { api } from "@/lib/apiClient";
-import type { SupportTicket, SupportWorkerKind, TicketMessage } from "@/types/supportTicket";
+import type { SupportTicket, TicketMessage } from "@/types/supportTicket";
 import type { SupportTicketService } from "./supportTicketService";
 
-function channelFilter(kind: SupportWorkerKind): string {
-  if (kind === "rider" || kind === "picker") return "?channel=rider_app";
-  return "";
-}
+const BASE = "/api/v1/admin/support/tickets";
+const DONE = new Set(["resolved", "closed"]);
 
-function statusBadge(raw: string): { label: string; tone: "green" | "amber" | "red" | "blue" | "grey" } {
+function statusBadge(raw: string, escalatedTo?: string): SupportTicket["status"] {
+  if (escalatedTo && !DONE.has(raw)) return { label: "Escalated", tone: "red" };
   switch (raw) {
-    case "open":              return { label: "Open",                tone: "blue" };
-    case "in_progress":       return { label: "Investigating",       tone: "amber" };
+    case "open":                 return { label: "Open",              tone: "blue" };
+    case "in_progress":          return { label: "Investigating",     tone: "amber" };
     case "waiting_for_customer": return { label: "Waiting on worker", tone: "amber" };
-    case "resolved":          return { label: "Resolved",            tone: "green" };
-    case "closed":            return { label: "Closed",              tone: "grey" };
-    case "escalated":         return { label: "Escalated",           tone: "red" };
-    default:                  return { label: raw ?? "Unknown",      tone: "grey" };
+    case "resolved":             return { label: "Resolved",          tone: "green" };
+    case "closed":               return { label: "Closed",            tone: "grey" };
+    default:                     return { label: raw || "Open",       tone: "grey" };
   }
 }
 
@@ -25,68 +23,102 @@ function priorityLabel(raw: string): string {
     case "high":   return "P2";
     case "medium": return "P3";
     case "low":    return "P4";
-    default:       return raw ?? "P3";
+    default:       return raw || "P3";
   }
 }
 
 function ageLabel(createdAt: string | undefined): string {
   if (!createdAt) return "—";
-  const diff = Date.now() - new Date(createdAt).getTime();
-  const mins = Math.floor(diff / 60000);
+  const mins = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000));
   if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h`;
   return `${Math.floor(hrs / 24)}d`;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function timeLabel(at: unknown): string {
+  if (!at) return "";
+  return new Date(String(at)).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
 function normalise(raw: any): SupportTicket {
-  const thread: TicketMessage[] = (raw.notes ?? raw.thread ?? []).map((n: any) => ({
-    from:     n.authorName ?? n.from ?? (n.isInternal ? "Agent" : raw.customerName ?? "Customer"),
-    text:     n.content ?? n.text ?? "",
-    time:     n.createdAt ? new Date(n.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "",
-    internal: n.type === "internal_note" || n.internal === true,
-  }));
+  const person = String(raw.customerName ?? raw.person ?? "Unknown");
+  const notes: any[] = Array.isArray(raw.notes) ? raw.notes : [];
+  const conversation = notes.filter((n) => n.type !== "status_change" && n.type !== "assignment");
+  const thread: TicketMessage[] = conversation.length
+    ? conversation.map((n) => ({
+        from: n.type === "customer_reply" ? person : String(n.authorName ?? "Agent"),
+        text: String(n.content ?? ""),
+        time: timeLabel(n.createdAt),
+        internal: Boolean(n.isInternal) || n.type === "internal_note",
+      }))
+    : raw.description
+      ? [{ from: person, text: String(raw.description), time: timeLabel(raw.createdAt), internal: false }]
+      : [];
 
   return {
     id:       String(raw._id ?? raw.id ?? ""),
-    person:   raw.customerName ?? raw.person ?? "Unknown",
-    issue:    raw.subject ?? raw.issue ?? "—",
-    context:  raw.orderNumber ?? raw.context ?? "—",
-    priority: priorityLabel(raw.priority ?? ""),
-    agent:    raw.assignedToName ?? raw.assignedTo ?? raw.agent ?? "Unassigned",
+    person,
+    issue:    String(raw.subject ?? raw.issue ?? "—"),
+    context:  String(raw.ticketNumber || raw.orderNumber || "—"),
+    priority: priorityLabel(String(raw.priority ?? "")),
+    agent:    String(raw.assignedToName || "Unassigned"),
     age:      ageLabel(raw.createdAt),
-    status:   statusBadge(raw.status ?? ""),
+    status:   statusBadge(String(raw.status ?? ""), raw.escalatedTo || undefined),
     thread,
   };
 }
 
-function extract(res: unknown): SupportTicket[] {
-  const rows = Array.isArray(res)
-    ? res
-    : ((res as any)["data"] ?? (res as any)["list"] ?? (res as any)["tickets"] ?? []);
-  return (rows as any[]).map(normalise);
+function unwrap(res: any): any {
+  return res && typeof res === "object" && "data" in res && !Array.isArray(res) ? res.data : res;
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export const realSupportTicketService: SupportTicketService = {
-  async list(kind: SupportWorkerKind): Promise<SupportTicket[]> {
-    try {
-      const res = await api.get<unknown>(`/api/v1/admin/support/tickets${channelFilter(kind)}`);
-      return extract(res);
-    } catch {
-      return [];
+  async list(kind) {
+    const res = await api.get<unknown>(BASE, { audience: kind, limit: 200 });
+    const rows = unwrap(res);
+    return (Array.isArray(rows) ? rows : []).map(normalise);
+  },
+
+  async get(_kind, id) {
+    return normalise(unwrap(await api.get<unknown>(`${BASE}/${id}`)));
+  },
+
+  async reply(kind, id, text, internal) {
+    await api.post<unknown>(`${BASE}/${id}/notes`, {
+      content: text,
+      type: internal ? "internal_note" : "agent_reply",
+      isInternal: internal,
+    });
+    return realSupportTicketService.get(kind, id);
+  },
+
+  async assignAgent(kind, id, agent) {
+    await api.post<unknown>(`${BASE}/${id}/assign`, agent ? { agentName: agent } : {});
+    return realSupportTicketService.get(kind, id);
+  },
+
+  async setStatus(kind, id, status) {
+    if (status.label === "Escalated") {
+      await api.post<unknown>(`${BASE}/${id}/escalate`, {
+        escalateTo: kind === "rider" ? "rider_ops" : "darkstore",
+        reason: `${kind === "rider" ? "Rider" : "Picker"} support escalation`,
+      });
+    } else if (status.label === "Closed") {
+      await api.post<unknown>(`${BASE}/${id}/close`, {});
+    } else {
+      const backend: Record<string, string> = {
+        Open: "open",
+        Investigating: "in_progress",
+        "Waiting on worker": "waiting_for_customer",
+        Resolved: "resolved",
+      };
+      const next = backend[status.label];
+      if (!next) throw new Error(`Unsupported status "${status.label}"`);
+      await api.patch<unknown>(`${BASE}/${id}`, { status: next });
     }
-  },
-
-  async reply(_kind: SupportWorkerKind, id: string, text: string, internal: boolean): Promise<SupportTicket> {
-    return api.post<SupportTicket>(`/api/v1/admin/support/tickets/${id}/notes`, { text, internal });
-  },
-
-  async assignAgent(_kind: SupportWorkerKind, id: string, agent: string): Promise<SupportTicket> {
-    return api.post<SupportTicket>(`/api/v1/admin/support/tickets/${id}/assign`, { agent });
-  },
-
-  async setStatus(_kind: SupportWorkerKind, id: string, status: SupportTicket["status"]): Promise<SupportTicket> {
-    return api.patch<SupportTicket>(`/api/v1/admin/support/tickets/${id}`, { status });
+    return realSupportTicketService.get(kind, id);
   },
 };

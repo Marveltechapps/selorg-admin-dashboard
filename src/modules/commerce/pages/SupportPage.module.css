@@ -76,6 +76,17 @@
   color: var(--brand);
 }
 
+.liveCount {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--red-tx);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+}
+
 .statGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

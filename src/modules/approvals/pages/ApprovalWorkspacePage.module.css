@@ -52,9 +52,13 @@
   align-items: flex-start;
   flex-wrap: wrap;
 }
+.board > * {
+  min-width: 0;
+  box-sizing: border-box;
+}
 
 .queue {
-  flex: 1 1 280px;
+  flex: 1 1 260px;
   max-width: 320px;
   padding: 10px;
   display: flex;
@@ -85,6 +89,9 @@
   background: var(--card);
   cursor: pointer;
   font-family: inherit;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .queueRow[data-selected="true"] {
   background: var(--bsoft);
@@ -129,11 +136,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  max-width: 100%;
 }
 
 .queueName {
   font-size: 12.5px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .queueMeta {
@@ -141,15 +150,19 @@
   color: var(--mu);
   font-weight: 600;
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 .detail {
   flex: 2 1 340px;
+  min-width: min(340px, 100%) !important;
   padding: 20px;
+  overflow-wrap: anywhere;
 }
 
 .decisionPanel {
-  flex: 1 1 260px;
+  flex: 1 1 240px;
   max-width: 300px;
   padding: 18px;
   display: flex;
@@ -223,6 +236,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   font-size: 13px;
   font-weight: 800;
 }
@@ -280,13 +295,19 @@
   font-weight: 700;
 }
 
+.detailHeader > :last-child {
+  flex-shrink: 0;
+}
+
 .detailHeaderBody {
   flex: 1;
+  min-width: 0;
 }
 
 .applicantName {
   font-size: 19px;
   font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 .applicantId {
@@ -295,11 +316,12 @@
   font-weight: 600;
   font-family: var(--font-mono);
   margin-top: 3px;
+  overflow-wrap: anywhere;
 }
 
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 12px;
   margin-top: 18px;
 }
@@ -311,6 +333,7 @@
   padding: 10px 12px;
   background: var(--soft);
   border-radius: 10px;
+  min-width: 0;
 }
 
 .fieldLabel {
@@ -324,6 +347,7 @@
 .fieldValue {
   font-size: 13px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .fieldValue[data-warn="true"] {
   color: var(--red-tx);
@@ -337,6 +361,7 @@
 }
 
 .noteRow {
+  overflow-wrap: anywhere;
   padding: 8px 11px;
   background: var(--amber-bg);
   border-radius: 9px;
@@ -348,11 +373,16 @@
 .assignRow {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-top: 18px;
 }
 .assignRow .fieldLabel {
   flex: 0 0 auto;
+}
+.assignRow > :last-child {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .noteInput {
@@ -381,6 +411,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   font-size: 13px;
   font-weight: 800;
   margin-bottom: 10px;
@@ -476,14 +508,17 @@
 
 .docCardBody {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 5px;
 }
 
 .docCardLabel {
   font-size: 12.5px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .docRejectionReason {
@@ -494,6 +529,7 @@
 
 .docCardActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
 }
 
@@ -529,12 +565,14 @@
 
 .docRejectRow {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
 .docRejectInput {
-  flex: 1;
+  flex: 1 1 160px;
+  min-width: 0;
   padding: 6px 10px;
   border: 1px solid var(--bd);
   border-radius: 8px;
@@ -548,8 +586,12 @@
 
 .faceRow {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: flex-start;
+}
+.faceRow > * {
+  min-width: 0;
 }
 
 .faceThumb {
@@ -842,7 +884,8 @@
 .actionLogRow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: 12px;
 }
 .actionLogBadge {
@@ -862,7 +905,8 @@
 .actionLogBadge[data-action*="docs_required"] { background: #fef9c3; color: #92400e; }
 .actionLogBadge[data-action*="start_review"] { background: #fef3c7; color: #b45309; }
 .actionLogMeta {
-  flex: 1;
+  flex: 1 1 120px;
+  min-width: 0;
   color: var(--mu);
   font-size: 11.5px;
   white-space: nowrap;
@@ -874,4 +918,62 @@
   font-size: 11px;
   white-space: nowrap;
   margin-left: auto;
+}
+
+/* ── Review dialog overflow ─────────────────────────────────────────────────── */
+
+.rvHeaderBody,
+.rvField,
+.rvDocInfo,
+.rvCheckLabel {
+  min-width: 0;
+}
+.rvName,
+.rvId,
+.rvFieldValue,
+.rvDocName,
+.rvCheckLabel {
+  overflow-wrap: anywhere;
+}
+.rvFields {
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+}
+.rvDocRow,
+.rvDocInfo,
+.rvSectionTitle,
+.rvChecklistTitle {
+  flex-wrap: wrap;
+}
+.rvChecklistTitle {
+  gap: 4px 10px;
+}
+
+/* ── Breakpoints ────────────────────────────────────────────────────────────── */
+
+@media (max-width: 1180px) {
+  .decisionPanel {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .queue {
+    flex: 1 1 100%;
+    max-width: none;
+    max-height: 320px;
+  }
+  .detail {
+    flex: 1 1 100%;
+    padding: 16px;
+  }
+  .detailHeader {
+    flex-wrap: wrap;
+  }
+  .applicantName {
+    font-size: 17px;
+  }
+  .actionLogMeta {
+    white-space: normal;
+  }
 }

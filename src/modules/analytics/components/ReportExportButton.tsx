@@ -14,7 +14,11 @@ export type ReportExportKind =
   | "people"
   | "overview"
   | "financial-summary"
-  | "orders-by-hour";
+  | "orders-by-hour"
+  | "supply-chain"
+  | "inventory"
+  | "riders"
+  | "payments";
 
 const FORMATS = [
   { id: "xlsx", label: "Excel", sub: "Formatted workbook" },

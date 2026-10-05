@@ -6,16 +6,20 @@ import type { CxTicketCreateInput, CxTicketRefundInput } from "@/types/commerce"
 const KEY = ["commerce-support-tickets"];
 const DETAIL_KEY = ["commerce-support-ticket"];
 
-export function useCxTickets() {
-  return useQuery({ queryKey: KEY, queryFn: () => cxTicketService.listWithCounts(), refetchInterval: 30_000 });
+export function useCxTickets(live = false) {
+  return useQuery({
+    queryKey: KEY,
+    queryFn: () => cxTicketService.listWithCounts(),
+    refetchInterval: live ? 8_000 : 30_000,
+  });
 }
 
-export function useCxTicket(id: string | undefined) {
+export function useCxTicket(id: string | undefined, live = false) {
   return useQuery({
     queryKey: [...DETAIL_KEY, id],
     queryFn: () => cxTicketService.get(id!),
     enabled: !!id,
-    refetchInterval: 15_000,
+    refetchInterval: live ? 4_000 : 15_000,
   });
 }
 

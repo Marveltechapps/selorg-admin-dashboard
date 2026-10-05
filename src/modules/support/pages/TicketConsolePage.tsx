@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
-import { Send, StickyNote } from "lucide-react";
+import { MessageCircle, Send, StickyNote, Ticket } from "lucide-react";
 import {
   useSupportTickets,
+  useSupportTicket,
   useReplyToTicket,
   useSetTicketStatus,
+  useWorkerChats,
 } from "@/modules/support/hooks/useSupportTickets";
+import { WorkerLiveChat } from "@/modules/support/components/WorkerLiveChat";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -36,7 +39,10 @@ function tabsFor(status: string | undefined, priority: string | undefined): stri
 }
 
 export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
+  const [mode, setMode] = useState<"tickets" | "chat">("tickets");
   const { data: tickets, isLoading, isError, refetch } = useSupportTickets(kind);
+  const { data: chats } = useWorkerChats(kind, mode === "tickets");
+  const chatUnread = (chats ?? []).reduce((n, c) => n + c.unread, 0);
   const [tab, setTab] = useState(TABS[0] as string);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [reply, setReply] = useState("");
@@ -45,13 +51,37 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
   const setStatus = useSetTicketStatus(kind);
   const pushToast = useUiStore((s) => s.pushToast);
   const { can } = usePermission();
-  const moduleId = MODULE_BY_KIND[kind];
 
   const filtered = useMemo(
     () => (tickets ?? []).filter((t) => tabsFor(t.status.label, t.priority).includes(tab)),
     [tickets, tab]
   );
-  const selected = tickets?.find((t) => t.id === (selectedId ?? filtered[0]?.id));
+  const activeId = selectedId && filtered.some((t) => t.id === selectedId) ? selectedId : filtered[0]?.id;
+  const { data: detail } = useSupportTicket(kind, mode === "tickets" ? activeId : undefined);
+  const listRow = tickets?.find((t) => t.id === activeId);
+  const selected = detail && detail.id === activeId ? detail : listRow;
+  const canReply = can(MODULE_BY_KIND[kind], "edit");
+
+  const modeSwitch = (
+    <div className={styles.modeSwitch} role="tablist">
+      <button type="button" role="tab" className={styles.modeBtn} data-active={mode === "tickets"} onClick={() => setMode("tickets")}>
+        <Ticket size={13} /> Tickets
+      </button>
+      <button type="button" role="tab" className={styles.modeBtn} data-active={mode === "chat"} onClick={() => setMode("chat")}>
+        <MessageCircle size={13} /> Live chat
+        {chatUnread > 0 ? <span className={styles.modeCount}>{chatUnread}</span> : null}
+      </button>
+    </div>
+  );
+
+  if (mode === "chat") {
+    return (
+      <div className={styles.wrap}>
+        {modeSwitch}
+        <WorkerLiveChat kind={kind} canReply={canReply} />
+      </div>
+    );
+  }
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !tickets) return <ErrorState message="Couldn't load tickets." onRetry={() => refetch()} />;
@@ -60,8 +90,6 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
   const urgent = tickets.filter((t) => t.priority === "P1").length;
   const waiting = tickets.filter((t) => (t.status?.label ?? "").startsWith("Waiting")).length;
   const escalated = tickets.filter((t) => (t.status?.label ?? "") === "Escalated").length;
-
-  const canReply = can(moduleId, "edit");
 
   function sendReply() {
     if (!selected || !reply.trim()) return;
@@ -83,12 +111,16 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
     if (!selected) return;
     setStatus.mutate(
       { id: selected.id, status: { label, tone } },
-      { onSuccess: () => pushToast(`${selected.id} marked ${label}`, "success") }
+      {
+        onSuccess: () => pushToast(`${selected.context !== "—" ? selected.context : "Ticket"} marked ${label}`, "success"),
+        onError: (e) => pushToast((e as Error).message || "Couldn't update ticket", "error"),
+      }
     );
   }
 
   return (
     <div className={styles.wrap}>
+      {modeSwitch}
       <KpiStrip
         moduleId={MODULE_BY_KIND[kind]}
         kpis={[
@@ -117,11 +149,11 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
                 key={t.id}
                 type="button"
                 className={styles.queueRow}
-                data-selected={t.id === selected?.id}
+                data-selected={t.id === activeId}
                 onClick={() => setSelectedId(t.id)}
               >
                 <div className={styles.queueTop}>
-                  <span className={styles.queueId}>{t.id}</span>
+                  <span className={styles.queueId}>{t.context !== "—" ? t.context : t.id}</span>
                   <Badge label={t.status.label} tone={t.status.tone} />
                 </div>
                 <div className={styles.queuePerson}>{t.person}</div>
@@ -139,7 +171,7 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
                 <div>
                   <div className={styles.detailTitle}>{selected.issue}</div>
                   <div className={styles.detailMeta}>
-                    {selected.id} · {selected.person} {selected.context !== "—" ? `· ${selected.context}` : ""}
+                    {selected.context !== "—" ? selected.context : selected.id} · {selected.person}
                   </div>
                 </div>
                 <Badge label={selected.status.label} tone={selected.status.tone} />

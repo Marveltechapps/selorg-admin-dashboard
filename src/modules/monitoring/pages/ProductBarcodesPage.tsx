@@ -11,6 +11,7 @@ import { BarcodeLabel } from "@/components/barcode/BarcodeLabel";
 import { barcodeService } from "@/services/catalog/barcodeService";
 import { printBarcodeLabels } from "@/lib/printBarcodes";
 import { useUiStore } from "@/store/uiStore";
+import { usePermission } from "@/hooks/usePermission";
 import styles from "./ProductBarcodesPage.module.css";
 
 export function ProductBarcodesPage() {
@@ -18,17 +19,20 @@ export function ProductBarcodesPage() {
   const [q, setQ] = useState("");
   const pushToast = useUiStore((s) => s.pushToast);
   const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canGenerate = can("barcodes", "create");
 
   const ensure = useQuery({
     queryKey: ["product-barcodes-ensure-upca"],
     queryFn: () => barcodeService.ensure(),
     staleTime: Infinity,
+    enabled: canGenerate,
   });
 
   const list = useQuery({
     queryKey: ["product-barcodes", q],
     queryFn: () => barcodeService.list({ q }),
-    enabled: ensure.isSuccess,
+    enabled: !canGenerate || ensure.isSuccess,
   });
 
   const items = list.data ?? [];
@@ -105,10 +109,12 @@ export function ProductBarcodesPage() {
                   />
                 ) : null}
               </div>
-              <div className={styles.name}>{item.name}</div>
-              {item.unit ? <div className={styles.unit}>{item.unit}</div> : null}
-              {item.barcode ? <BarcodeLabel value={item.barcode} /> : null}
-              <Button size="sm" variant="secondary" onClick={() => printItems([item])}>
+              <div className={styles.name} title={item.name}>
+                {item.name}
+              </div>
+              <div className={styles.unit}>{item.unit ?? ""}</div>
+              <div className={styles.barcodeSlot}>{item.barcode ? <BarcodeLabel value={item.barcode} /> : null}</div>
+              <Button size="sm" variant="secondary" className={styles.printBtn} onClick={() => printItems([item])}>
                 <Printer size={13} /> Print
               </Button>
             </Card>

@@ -7,6 +7,7 @@ import { loginSchema, type LoginFormValues } from "@/modules/auth/loginSchema";
 import { authService } from "@/services/auth";
 import { useSessionStore } from "@/store/sessionStore";
 import { homePath } from "@/constants/permissions";
+import { AUTH_NOTICE_KEY } from "@/lib/apiClient";
 import type { AdminUser } from "@/types/auth";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -15,7 +16,11 @@ import styles from "./LoginPage.module.css";
 export function LoginPage() {
   const navigate = useNavigate();
   const completeOtp = useSessionStore((s) => s.completeOtp);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(() => {
+    const notice = sessionStorage.getItem(AUTH_NOTICE_KEY);
+    sessionStorage.removeItem(AUTH_NOTICE_KEY);
+    return notice;
+  });
 
   const {
     register,

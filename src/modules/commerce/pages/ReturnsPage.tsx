@@ -96,7 +96,9 @@ export function ReturnsPage() {
   const [selected, setSelected] = useState<Refund | null>(null);
   const pushToast = useUiStore(s => s.pushToast);
   const { can } = usePermission();
-  const canRefund = can("returns", "refund") || can("support", "refund");
+  const canRefund = can("returns", "refund") || can("payments", "refund");
+  const canApprove = can("returns", "approve") || can("payments", "approve");
+  const canReject = can("returns", "reject") || can("payments", "reject");
   const qc = useQueryClient();
 
   const approve = useMutation({
@@ -237,24 +239,32 @@ export function ReturnsPage() {
                 </div>
               ) : null}
 
-              {canRefund && selected.status === "pending" && (selected.refundMethod === "wallet" || selected.refundMethod === "bank_transfer") && (
+              {(canRefund || canReject) && selected.status === "pending" && (selected.refundMethod === "wallet" || selected.refundMethod === "bank_transfer") && (
                 <div className={styles.actions}>
-                  <Button size="sm" variant="primary" isLoading={initiate.isPending} onClick={() => initiate.mutate(selected.id)}>
-                    {selected.refundMethod === "wallet" ? "Credit Selorg wallet" : "Refund via Worldline"}
-                  </Button>
-                  <Button size="sm" isLoading={reject.isPending} onClick={() => reject.mutate(selected.id)}>
-                    Reject
-                  </Button>
+                  {canRefund ? (
+                    <Button size="sm" variant="primary" isLoading={initiate.isPending} onClick={() => initiate.mutate(selected.id)}>
+                      {selected.refundMethod === "wallet" ? "Credit Selorg wallet" : "Refund via Worldline"}
+                    </Button>
+                  ) : null}
+                  {canReject ? (
+                    <Button size="sm" isLoading={reject.isPending} onClick={() => reject.mutate(selected.id)}>
+                      Reject
+                    </Button>
+                  ) : null}
                 </div>
               )}
-              {canRefund && selected.status === "pending" && selected.refundMethod !== "wallet" && selected.refundMethod !== "bank_transfer" && (
+              {(canApprove || canReject) && selected.status === "pending" && selected.refundMethod !== "wallet" && selected.refundMethod !== "bank_transfer" && (
                 <div className={styles.actions}>
-                  <Button size="sm" variant="primary" isLoading={approve.isPending} onClick={() => approve.mutate(selected.id)}>
-                    Approve refund
-                  </Button>
-                  <Button size="sm" isLoading={reject.isPending} onClick={() => reject.mutate(selected.id)}>
-                    Reject
-                  </Button>
+                  {canApprove ? (
+                    <Button size="sm" variant="primary" isLoading={approve.isPending} onClick={() => approve.mutate(selected.id)}>
+                      Approve refund
+                    </Button>
+                  ) : null}
+                  {canReject ? (
+                    <Button size="sm" isLoading={reject.isPending} onClick={() => reject.mutate(selected.id)}>
+                      Reject
+                    </Button>
+                  ) : null}
                 </div>
               )}
               {canRefund && selected.status === "approved" && (

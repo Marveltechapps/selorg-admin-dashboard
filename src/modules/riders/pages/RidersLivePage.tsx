@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { useUiStore } from "@/store/uiStore";
+import { usePermission } from "@/hooks/usePermission";
 import type { Badge as BadgeType } from "@/types/common";
 import type { LiveRider } from "@/types/rider";
 import type { UnassignedOrder } from "@/services/riders/ridersService";
@@ -186,6 +187,8 @@ export function RidersLivePage() {
   const earningsRows = earningsData ?? [];
   const incidentRows = incidentsData ?? [];
 
+  const { can } = usePermission();
+  const canAssign = can("riders", "assign") || can("deliveries", "assign") || can("orders", "assign");
   const [selectedId, setSelectedId] = useState<string | undefined>(liveRiders[0]?.id);
   const selected = liveRiders.find((r) => r.id === selectedId) ?? liveRiders[0];
 
@@ -247,20 +250,24 @@ export function RidersLivePage() {
                   </div>
                 </div>
                 <div className={styles.actionsRow}>
-                  <button
-                    type="button"
-                    className={styles.actionBtn}
-                    onClick={() => { setAssignMode("assign"); setAssignModalOpen(true); }}
-                  >
-                    Assign order
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.actionBtn}
-                    onClick={() => { setAssignMode("reassign"); setAssignModalOpen(true); }}
-                  >
-                    Reassign order
-                  </button>
+                  {canAssign && (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.actionBtn}
+                        onClick={() => { setAssignMode("assign"); setAssignModalOpen(true); }}
+                      >
+                        Assign order
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.actionBtn}
+                        onClick={() => { setAssignMode("reassign"); setAssignModalOpen(true); }}
+                      >
+                        Reassign order
+                      </button>
+                    </>
+                  )}
                   {OTHER_ACTIONS.map((a) => (
                     <button
                       key={a}

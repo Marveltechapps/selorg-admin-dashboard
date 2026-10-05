@@ -12,6 +12,7 @@ export function OrderStageStepper({
   stage,
   onAdvance,
   isAdvancing,
+  canAdvance = true,
 }: {
   orderId: string;
   customer: string;
@@ -20,6 +21,7 @@ export function OrderStageStepper({
   stage: number;
   onAdvance: () => void;
   isAdvancing?: boolean;
+  canAdvance?: boolean;
 }) {
   const safeStage = Number.isFinite(stage) ? Math.max(0, Math.min(stage, ORDER_STAGES.length - 1)) : 0;
   const isComplete = safeStage >= ORDER_STAGES.length - 1;
@@ -36,9 +38,11 @@ export function OrderStageStepper({
         </div>
         <div className={styles.actions}>
           <span className={styles.stageBadge}>{ORDER_STAGES[safeStage]}</span>
-          <Button variant="primary" size="sm" onClick={onAdvance} isLoading={isAdvancing} disabled={isComplete}>
-            {isComplete ? "Order complete" : `Mark ${ORDER_STAGES[safeStage + 1]}`}
-          </Button>
+          {canAdvance ? (
+            <Button variant="primary" size="sm" onClick={onAdvance} isLoading={isAdvancing} disabled={isComplete}>
+              {isComplete ? "Order complete" : `Mark ${ORDER_STAGES[safeStage + 1]}`}
+            </Button>
+          ) : null}
           <Button size="sm" onClick={() => pushToast(`Opening full record for ${orderId}`, "info")}>
             Full record
           </Button>

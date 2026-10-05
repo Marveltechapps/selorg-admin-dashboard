@@ -29,6 +29,13 @@ export const mockSupportTicketService: SupportTicketService = {
     return tableFor(kind).all();
   },
 
+  async get(kind, id) {
+    await mockDelay(120);
+    const ticket = tableFor(kind).all().find((t) => t.id === id);
+    if (!ticket) throw new MockApiError(`Ticket ${id} not found`);
+    return ticket;
+  },
+
   async reply(kind, id, text, internal) {
     await mockDelay(260);
     const ticket = tableFor(kind).all().find((t) => t.id === id);

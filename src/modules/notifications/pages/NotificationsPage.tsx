@@ -181,17 +181,19 @@ export function NotificationsPage() {
                           </>
                         )}
                       </Button>
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          sendTest.mutate(row.entry!.id, {
-                            onSuccess: () => pushToast(`Test sent for ${row.entry!.name}`, "success"),
-                          })
-                        }
-                        isLoading={sendTest.isPending}
-                      >
-                        <Send size={12} /> Send test
-                      </Button>
+                      {can("notifications", "create") ? (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            sendTest.mutate(row.entry!.id, {
+                              onSuccess: () => pushToast(`Test sent for ${row.entry!.name}`, "success"),
+                            })
+                          }
+                          isLoading={sendTest.isPending}
+                        >
+                          <Send size={12} /> Send test
+                        </Button>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

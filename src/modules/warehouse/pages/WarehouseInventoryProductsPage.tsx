@@ -4,6 +4,7 @@ import { Plus, Trash2, Search, PackageCheck, AlertTriangle } from "lucide-react"
 import { warehouseInventoryService, type AddWarehouseInventoryPayload } from "@/services/warehouseInventory/warehouseInventoryService";
 import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
 import { api } from "@/lib/apiClient";
+import { usePermission } from "@/hooks/usePermission";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -30,6 +31,10 @@ const EMPTY_FORM: AddWarehouseInventoryPayload = {
 
 export function WarehouseInventoryProductsPage() {
   const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const canCreate = can("wh-inv", "create") || can("wh-products", "create");
+  const canEdit = can("wh-inv", "edit") || can("wh-products", "edit");
+  const canDelete = can("wh-inv", "delete") || can("wh-products", "delete");
   const [selectedWarehouseId, setSelectedWarehouseId] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<AddWarehouseInventoryPayload>(EMPTY_FORM);
@@ -141,9 +146,11 @@ export function WarehouseInventoryProductsPage() {
           <h2 className={styles.title}>Warehouse Products</h2>
           <p className={styles.subtitle}>Manage which products are stocked at each warehouse and track quantities.</p>
         </div>
-        <Button size="sm" onClick={openForm}>
-          <Plus size={14} /> Add Product
-        </Button>
+        {canCreate && (
+          <Button size="sm" onClick={openForm}>
+            <Plus size={14} /> Add Product
+          </Button>
+        )}
       </div>
 
       {/* Warehouse selector */}
@@ -250,8 +257,8 @@ export function WarehouseInventoryProductsPage() {
                       ) : (
                         <span
                           className={`${styles.qtyValue} ${isOut ? styles.qtyOut : isLow ? styles.qtyLow : ""}`}
-                          onClick={() => startEdit(item._id, item.quantity, item.lowStockThreshold)}
-                          title="Click to edit"
+                          onClick={canEdit ? () => startEdit(item._id, item.quantity, item.lowStockThreshold) : undefined}
+                          title={canEdit ? "Click to edit" : undefined}
                         >
                           {item.quantity}
                           {isOut && <span className={styles.stockTag}>Out</span>}
@@ -277,6 +284,7 @@ export function WarehouseInventoryProductsPage() {
                       <button
                         type="button"
                         className={styles.toggleBtn}
+                        disabled={!canEdit}
                         onClick={() => toggleMutation.mutate({ id: item._id, isAvailable: !item.isAvailable })}
                       >
                         <Badge label={item.isAvailable ? "Yes" : "No"} tone={item.isAvailable ? "green" : "grey"} />
@@ -288,7 +296,7 @@ export function WarehouseInventoryProductsPage() {
                           <Button size="sm" variant="primary" onClick={() => saveEdit(item._id)}>Save</Button>
                           <Button size="sm" variant="secondary" onClick={() => setEditId(null)}>Cancel</Button>
                         </>
-                      ) : (
+                      ) : canDelete ? (
                         <button
                           type="button"
                           className={styles.deleteBtn}
@@ -297,7 +305,7 @@ export function WarehouseInventoryProductsPage() {
                         >
                           <Trash2 size={14} />
                         </button>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 );

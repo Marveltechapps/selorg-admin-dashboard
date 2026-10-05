@@ -1,6 +1,8 @@
 const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
 const TOKEN_KEY = "selorg-admin-token";
 const SESSION_KEY = "selorg-admin-session";
+/** Why the last session ended (role changed, account deactivated, expired), shown once on the login page. */
+export const AUTH_NOTICE_KEY = "selorg-auth-notice";
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -31,10 +33,13 @@ async function handleResponse<T>(res: Response, isAuthEndpoint = false): Promise
       // Expired or revoked token: drop the persisted session too, or the console would boot
       // back into the previous user's role and permissions after the redirect.
       localStorage.removeItem(SESSION_KEY);
+      const reason = (data as { error?: { message?: unknown } })?.error?.message;
+      const notice = typeof reason === "string" && reason ? reason : "Your session has expired. Please sign in again.";
       if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+        sessionStorage.setItem(AUTH_NOTICE_KEY, notice);
         window.location.href = "/login";
       }
-      const authError = new Error("Your session has expired. Please sign in again.");
+      const authError = new Error(notice);
       (authError as Error & { code?: string }).code = "AUTH_REQUIRED";
       throw authError;
     }

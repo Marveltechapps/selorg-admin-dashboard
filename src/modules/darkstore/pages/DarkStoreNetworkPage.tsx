@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, MapPin, Clock, Warehouse } from "lucide-react";
 import { useStoreRecords, useCreateStore, useUpdateStore, useDeleteStore } from "@/modules/darkstore/hooks/useStores";
 import type { DarkStoreRecord, DarkStoreInput } from "@/modules/darkstore/hooks/useStores";
 import { api } from "@/lib/apiClient";
+import { usePermission } from "@/hooks/usePermission";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -35,6 +36,10 @@ export function DarkStoreNetworkPage() {
   const createStore = useCreateStore();
   const updateStore = useUpdateStore();
   const deleteStore = useDeleteStore();
+  const { can } = usePermission();
+  const canCreate = can("ds-overview", "create") || can("stores", "create");
+  const canEdit = can("ds-overview", "edit") || can("stores", "edit");
+  const canDelete = can("ds-overview", "delete") || can("stores", "delete");
 
   const { data: warehouseRes } = useQuery({
     queryKey: ["warehouses-for-select"],
@@ -129,9 +134,11 @@ export function DarkStoreNetworkPage() {
           <h2 className={styles.title}>Dark Store Network</h2>
           <p className={styles.subtitle}>Manage dark store locations and their assigned warehouses.</p>
         </div>
-        <Button size="sm" variant="primary" onClick={openCreate}>
-          <Plus size={14} /> Add Dark Store
-        </Button>
+        {canCreate && (
+          <Button size="sm" variant="primary" onClick={openCreate}>
+            <Plus size={14} /> Add Dark Store
+          </Button>
+        )}
       </div>
 
       <div className={styles.countRow}>
@@ -189,17 +196,21 @@ export function DarkStoreNetworkPage() {
                 </div>
 
                 <div className={styles.cardFooter}>
-                  <button type="button" className={styles.iconBtn} onClick={() => openEdit(ds)} title="Edit">
-                    <Pencil size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-                    onClick={() => { if (confirm(`Delete "${ds.name}"?`)) deleteStore.mutate(ds._id); }}
-                    title="Delete"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  {canEdit && (
+                    <button type="button" className={styles.iconBtn} onClick={() => openEdit(ds)} title="Edit">
+                      <Pencil size={13} />
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                      onClick={() => { if (confirm(`Delete "${ds.name}"?`)) deleteStore.mutate(ds._id); }}
+                      title="Delete"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
                 </div>
               </Card>
             );
