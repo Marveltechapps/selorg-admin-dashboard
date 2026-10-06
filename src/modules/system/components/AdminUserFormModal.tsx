@@ -5,6 +5,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useSendUserOtp, useVerifyUserOtp } from "@/modules/system/hooks/useUsers";
+import { useRbacRoles } from "@/modules/roles/hooks/useRoles";
 import { stallAdminApi } from "@/modules/stallManager/api";
 import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
 import type { AdminUserInput } from "@/services/system/usersService";
@@ -16,17 +17,8 @@ interface Props {
   isLoading: boolean;
 }
 
-const ROLES: { value: string; label: string }[] = [
-  { value: "admin", label: "Admin" },
-  { value: "darkstore", label: "Dark Store Manager" },
-  { value: "warehouse", label: "Warehouse Manager" },
-  { value: "finance", label: "Finance" },
-  { value: "rider", label: "Rider" },
-  { value: "vendor", label: "Vendor" },
-  { value: "production", label: "Production" },
-  { value: "merch", label: "Merch" },
-  { value: "stall_manager", label: "Stall Manager" },
-];
+const MIN_PASSWORD = 8;
+const STALL_MANAGER = "stall_manager";
 
 type Step = "details" | "otp";
 
@@ -40,21 +32,18 @@ const selectStyle = {
   fontSize: "0.875rem",
 } as const;
 
-function needsDarkStore(role: string) {
-  return role === "darkstore" || role === "stall_manager";
-}
-
-function needsWarehouse(role: string) {
-  return role === "warehouse";
-}
-
 export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: Props) {
   const [step, setStep] = useState<Step>("details");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [department, setDepartment] = useState("");
-  const [role, setRole] = useState("admin");
+  const [role, setRole] = useState("");
+  const rbacRoles = useRbacRoles();
+  const roleOptions = rbacRoles.data ?? [];
+  const scopeOf = (key: string) => roleOptions.find((r) => r.key === key)?.scope;
+  const needsDarkStore = (key: string) => scopeOf(key) === "darkstore" || scopeOf(key) === "stall";
+  const needsWarehouse = (key: string) => scopeOf(key) === "warehouse";
   const [locationCode, setLocationCode] = useState("");
   const [stallId, setStallId] = useState("");
   const [otp, setOtp] = useState("");
@@ -82,7 +71,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
   const areaStalls = useQuery({
     queryKey: ["user-form-stalls"],
     queryFn: stallAdminApi.stalls,
-    enabled: open && role === "stall_manager" && Boolean(locationCode),
+    enabled: open && role === STALL_MANAGER && Boolean(locationCode),
     staleTime: 60_000,
   });
   const selectedStore = (darkStores.data ?? []).find((store) => store.code === locationCode);
@@ -95,7 +84,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
   useEffect(() => {
     if (open) {
       setStep("details");
-      setName(""); setEmail(""); setPassword(""); setDepartment(""); setRole("admin"); setLocationCode(""); setStallId("");
+      setName(""); setEmail(""); setPassword(""); setDepartment(""); setRole(""); setLocationCode(""); setStallId("");
       setOtp(""); setVerificationRequestId(""); setSentTo(""); setError("");
     }
   }, [open]);
@@ -104,12 +93,13 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
     e.preventDefault();
     if (!name.trim()) { setError("Name is required"); return; }
     if (!email.trim()) { setError("Email is required"); return; }
-    if (password.length < 6) { setError("Password must be at least 6 characters"); return; }
+    if (password.length < MIN_PASSWORD) { setError(`Password must be at least ${MIN_PASSWORD} characters`); return; }
+    if (!role) { setError("Choose a role"); return; }
     if ((needsDarkStore(role) || needsWarehouse(role)) && !locationCode) {
       setError(needsWarehouse(role) ? "Choose the warehouse this user will manage" : "Choose the dark store this user will manage");
       return;
     }
-    if (role === "stall_manager" && !stallId) {
+    if (role === STALL_MANAGER && !stallId) {
       setError("Choose the container stall this stall manager will manage");
       return;
     }
@@ -134,7 +124,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
     setError("");
     verifyOtp.mutate({ email: email.trim().toLowerCase(), otp, verificationRequestId }, {
       onSuccess: (res) => {
-        const departmentValue = department.trim() || (role === "stall_manager" ? "Container Stalls" : "");
+        const departmentValue = department.trim() || (role === STALL_MANAGER ? "Container Stalls" : "");
         Promise.resolve(
           onSubmit({
             name: name.trim(),
@@ -144,7 +134,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
             roleId: role,
             emailVerifiedToken: res.emailVerifiedToken,
             ...(locationCode ? { assignedStores: [locationCode], primaryStoreId: locationCode } : {}),
-            ...(role === "stall_manager" && stallId ? { stallId } : {}),
+            ...(role === STALL_MANAGER && stallId ? { stallId } : {}),
           }),
         ).catch((err) => setError((err as Error).message));
       },
@@ -206,7 +196,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
           </div>
           <div>
             <FieldLabel>Temporary password *</FieldLabel>
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min. 6 characters" minLength={6} required />
+            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={`Min. ${MIN_PASSWORD} characters`} minLength={MIN_PASSWORD} required />
           </div>
           <div>
             <FieldLabel>Department</FieldLabel>
@@ -222,9 +212,14 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
                 setStallId("");
               }}
               style={selectStyle}
+              required
             >
-              {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              <option value="">{rbacRoles.isLoading ? "Loading roles…" : "Choose a role"}</option>
+              {roleOptions.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
             </select>
+            {rbacRoles.isError ? (
+              <div style={{ marginTop: 6, fontSize: "0.78rem", color: "var(--red-tx, #dc2626)" }}>Couldn't load roles.</div>
+            ) : null}
           </div>
           {needsDarkStore(role) ? (
             <div>
@@ -247,7 +242,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
               </select>
             </div>
           ) : null}
-          {role === "stall_manager" && locationCode ? (
+          {role === STALL_MANAGER && locationCode ? (
             <div>
               <FieldLabel>Container stall *</FieldLabel>
               <select value={stallId} onChange={(e) => setStallId(e.target.value)} style={selectStyle} required>

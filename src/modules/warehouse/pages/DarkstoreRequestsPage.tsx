@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle, XCircle, Package, Truck, ChevronDown, RefreshCw } from "lucide-react";
 import {
   useWDTransferRequests,
@@ -13,12 +13,14 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Tabs } from "@/components/ui/Tabs";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
 import { usePermission } from "@/hooks/usePermission";
-import type { Tone } from "@/types/common";
+import type { KpiStat, Tone } from "@/types/common";
 import type { WDTransferRequest, WDTransferItem } from "@/types/warehouse";
 import styles from "./DarkstoreRequestsPage.module.css";
 
@@ -40,7 +42,8 @@ function currentStep(status: WDTransferRequest["status"]): number {
     case "packed": return 4;
     case "dispatched": return 5;
     case "completed": return 6;
-    case "rejected": return 0;
+    case "rejected":
+    case "cancelled": return 0;
     default: return 1;
   }
 }
@@ -62,9 +65,16 @@ const TAB_FILTERS: Record<string, WDTransferRequest["status"][]> = {
   "In transit": ["dispatched"],
   "Completed": ["completed"],
   "Rejected": ["rejected"],
+  "Cancelled by store": ["cancelled"],
 };
 
 // ── Accept dialog ──────────────────────────────────────────────────────────────
+
+function qtyError(value: number, max: number, label: string): string | null {
+  if (!Number.isInteger(value) || value < 0) return `${label} must be a whole number of 0 or more`;
+  if (value > max) return `${label} can't exceed ${max}`;
+  return null;
+}
 
 function AcceptDialog({
   request,
@@ -76,19 +86,29 @@ function AcceptDialog({
   request: WDTransferRequest;
   open: boolean;
   onClose: () => void;
-  onConfirm: (items: Array<{ sku: string; approved_qty: number }>) => void;
+  onConfirm: (items: Array<{ sku: string; approved_qty: number }>, note?: string) => void;
   loading: boolean;
 }) {
   const [qtys, setQtys] = useState<Record<string, number>>(
     Object.fromEntries(request.items.map((i) => [i.sku, i.requested_qty])),
   );
+  const [note, setNote] = useState("");
+  const lines = request.items.map((i) => ({ sku: i.sku, requested: i.requested_qty, approved: qtys[i.sku] ?? i.requested_qty }));
+  const lineError = lines.map((l) => qtyError(l.approved, l.requested, `Approved qty for ${l.sku}`)).find(Boolean);
+  const totalRequested = lines.reduce((s, l) => s + l.requested, 0);
+  const totalApproved = lines.reduce((s, l) => s + (Number.isFinite(l.approved) ? l.approved : 0), 0);
+  const partial = totalApproved < totalRequested;
+  const error =
+    lineError ??
+    (totalApproved === 0 ? "Approve at least one unit, or reject the request instead." : null) ??
+    (partial && note.trim().length < 3 ? "Add a note explaining why quantities were reduced." : null);
 
   return (
     <Dialog
       open={open}
       onOpenChange={(v) => !v && onClose()}
-      title={`Accept Request — ${request.transfer_id}`}
-      description="Review and approve quantities. Modify if needed."
+      title={`${partial ? "Partially Approve" : "Approve"} Request — ${request.transfer_id}`}
+      description={`${request.dark_store_id} requested ${totalRequested} units. Reduce quantities to partially approve.`}
       footer={
         <>
           <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
@@ -96,9 +116,10 @@ function AcceptDialog({
             size="sm"
             variant="primary"
             isLoading={loading}
-            onClick={() => onConfirm(request.items.map((i) => ({ sku: i.sku, approved_qty: qtys[i.sku] ?? i.requested_qty })))}
+            disabled={!!error}
+            onClick={() => onConfirm(lines.map((l) => ({ sku: l.sku, approved_qty: l.approved })), note.trim() || undefined)}
           >
-            <CheckCircle size={13} /> Confirm Accept
+            <CheckCircle size={13} /> {partial ? `Approve ${totalApproved} of ${totalRequested}` : "Confirm Approve"}
           </Button>
         </>
       }
@@ -123,6 +144,7 @@ function AcceptDialog({
                   type="number"
                   min={0}
                   max={item.requested_qty}
+                  aria-label={`Approved quantity for ${item.sku}`}
                   value={qtys[item.sku] ?? item.requested_qty}
                   onChange={(e) => setQtys((p) => ({ ...p, [item.sku]: Number(e.target.value) }))}
                   style={{ width: 64, fontSize: 12, padding: "3px 6px", border: "1px solid var(--border)", borderRadius: 4, textAlign: "right" }}
@@ -132,7 +154,60 @@ function AcceptDialog({
           ))}
         </tbody>
       </table>
+      <label className={styles.dialogField}>
+        <span>Note to store {partial ? "*" : "(optional)"}</span>
+        <textarea
+          className={styles.dialogTextarea}
+          rows={2}
+          maxLength={300}
+          value={note}
+          placeholder={partial ? "e.g. Only 6 units in stock; balance next run" : "Optional note for the dark store"}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+      {error && <p className={styles.dialogError}>{error}</p>}
     </Dialog>
+  );
+}
+
+function RejectDialog({
+  request,
+  onClose,
+  onConfirm,
+  loading,
+}: {
+  request: WDTransferRequest;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+  loading: boolean;
+}) {
+  const [reason, setReason] = useState("");
+  const valid = reason.trim().length >= 3;
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(v) => { if (!v) onClose(); }}
+      title={`Reject ${request.transfer_id}?`}
+      description={`${request.dark_store_id} will see this request as rejected along with your reason. This can't be undone.`}
+      confirmLabel="Reject Request"
+      tone="danger"
+      isLoading={loading}
+      confirmDisabled={!valid}
+      onConfirm={() => onConfirm(reason.trim())}
+    >
+      <label className={styles.dialogField}>
+        <span>Reason *</span>
+        <textarea
+          className={styles.dialogTextarea}
+          rows={3}
+          maxLength={300}
+          value={reason}
+          placeholder="e.g. SKU discontinued at warehouse; raise a new request next week"
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </label>
+      {!valid && reason.length > 0 && <p className={styles.dialogError}>Reason must be at least 3 characters.</p>}
+    </ConfirmDialog>
   );
 }
 
@@ -154,6 +229,10 @@ function PackDialog({
   const [qtys, setQtys] = useState<Record<string, number>>(
     Object.fromEntries(request.items.map((i) => [i.sku, i.approved_qty])),
   );
+  const lines = request.items.map((i) => ({ sku: i.sku, approved: i.approved_qty, packed: qtys[i.sku] ?? i.approved_qty }));
+  const error =
+    lines.map((l) => qtyError(l.packed, l.approved, `Packed qty for ${l.sku}`)).find(Boolean) ??
+    (lines.reduce((s, l) => s + l.packed, 0) === 0 ? "Pack at least one unit." : null);
 
   return (
     <Dialog
@@ -168,7 +247,8 @@ function PackDialog({
             size="sm"
             variant="primary"
             isLoading={loading}
-            onClick={() => onConfirm(request.items.map((i) => ({ sku: i.sku, packed_qty: qtys[i.sku] ?? i.approved_qty })))}
+            disabled={!!error}
+            onClick={() => onConfirm(lines.map((l) => ({ sku: l.sku, packed_qty: l.packed })))}
           >
             <Package size={13} /> Confirm Packed
           </Button>
@@ -195,6 +275,7 @@ function PackDialog({
                   type="number"
                   min={0}
                   max={item.approved_qty}
+                  aria-label={`Packed quantity for ${item.sku}`}
                   value={qtys[item.sku] ?? item.approved_qty}
                   onChange={(e) => setQtys((p) => ({ ...p, [item.sku]: Number(e.target.value) }))}
                   style={{ width: 64, fontSize: 12, padding: "3px 6px", border: "1px solid var(--border)", borderRadius: 4, textAlign: "right" }}
@@ -204,6 +285,7 @@ function PackDialog({
           ))}
         </tbody>
       </table>
+      {error && <p className={styles.dialogError}>{error}</p>}
     </Dialog>
   );
 }
@@ -224,6 +306,18 @@ function DispatchDialog({
   loading: boolean;
 }) {
   const [form, setForm] = useState({ driver_name: "", driver_phone: "", vehicle_no: "" });
+  const [touched, setTouched] = useState(false);
+  const totalUnits = request.items.reduce((s, i) => s + i.packed_qty, 0);
+  const error =
+    form.driver_name.trim().length < 2 ? "Enter the driver's name."
+      : !/^(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/.test(form.driver_phone.trim()) ? "Enter a valid 10-digit Indian mobile number."
+        : !/^[A-Z]{2}[\s-]?\d{1,2}[\s-]?[A-Z]{0,3}[\s-]?\d{1,4}$/i.test(form.vehicle_no.trim()) ? "Enter a valid vehicle number, e.g. TN 01 AB 1234."
+          : null;
+  const submit = () => {
+    setTouched(true);
+    if (error) return;
+    onConfirm({ driver_name: form.driver_name.trim(), driver_phone: form.driver_phone.trim(), vehicle_no: form.vehicle_no.trim().toUpperCase() });
+  };
 
   const field = (label: string, key: keyof typeof form, placeholder: string) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -246,19 +340,21 @@ function DispatchDialog({
       footer={
         <>
           <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button size="sm" variant="primary" isLoading={loading} onClick={() => onConfirm(form)}>
+          <Button size="sm" variant="primary" isLoading={loading} disabled={touched && !!error} onClick={submit}>
             <Truck size={13} /> Confirm Dispatch
           </Button>
         </>
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {field("Driver Name", "driver_name", "e.g. Ramesh Kumar")}
-        {field("Driver Phone", "driver_phone", "e.g. +91 98765 43210")}
-        {field("Vehicle No.", "vehicle_no", "e.g. TN 01 AB 1234")}
+        {field("Driver Name *", "driver_name", "e.g. Ramesh Kumar")}
+        {field("Driver Phone *", "driver_phone", "e.g. +91 98765 43210")}
+        {field("Vehicle No. *", "vehicle_no", "e.g. TN 01 AB 1234")}
         <div style={{ background: "var(--soft)", borderRadius: 8, padding: 10, fontSize: 12, color: "var(--mu)" }}>
-          <strong>{request.items.length}</strong> SKU(s) · <strong>{request.items.reduce((s, i) => s + i.packed_qty, 0)}</strong> units packed
+          <strong>{request.items.length}</strong> SKU(s) · <strong>{totalUnits}</strong> units packed. Dispatching deducts these units
+          from warehouse stock and locks the request from further edits.
         </div>
+        {touched && error && <p className={styles.dialogError}>{error}</p>}
       </div>
     </Dialog>
   );
@@ -268,7 +364,7 @@ function DispatchDialog({
 
 function FlowTracker({ status }: { status: WDTransferRequest["status"] }) {
   const active = currentStep(status);
-  const rejected = status === "rejected";
+  const rejected = status === "rejected" || status === "cancelled";
 
   return (
     <div className={styles.flowTracker}>
@@ -321,7 +417,7 @@ function DetailModal({
     <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
       {request.status === "pending" && onAccept && (
         <Button size="sm" variant="primary" isLoading={acceptLoading} onClick={onAccept}>
-          <CheckCircle size={12} /> Accept
+          <CheckCircle size={12} /> Approve
         </Button>
       )}
       {request.status === "accepted" && onPack && (
@@ -399,6 +495,7 @@ function DetailModal({
         <ActionTimeline logs={logs} isLoading={logsLoading} />
       )}
 
+      {request.reject_reason && <div className={styles.rejectReason}>Rejected: {request.reject_reason}</div>}
       {request.notes && <div className={styles.notes}>Note: {request.notes}</div>}
     </Dialog>
   );
@@ -450,13 +547,19 @@ function RequestRow({
                 <span>Dispatched {new Date(request.dispatch_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
               </>
             )}
+            {request.status === "rejected" && request.reject_reason && (
+              <>
+                <span>·</span>
+                <span className={styles.rejectInline} title={request.reject_reason}>Reason: {request.reject_reason}</span>
+              </>
+            )}
           </div>
           <div className={styles.rowActions}>
             {request.status === "pending" && (
               <>
                 {onAccept && (
                   <Button size="sm" variant="primary" isLoading={acceptLoading} onClick={(e) => { e.stopPropagation(); onAccept(request); }}>
-                    <CheckCircle size={12} /> Accept
+                    <CheckCircle size={12} /> Approve
                   </Button>
                 )}
                 {onReject && (
@@ -515,11 +618,29 @@ export function DarkstoreRequestsPage() {
   const [acceptTarget, setAcceptTarget] = useState<WDTransferRequest | null>(null);
   const [packTarget, setPackTarget] = useState<WDTransferRequest | null>(null);
   const [dispatchTarget, setDispatchTarget] = useState<WDTransferRequest | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<WDTransferRequest | null>(null);
+
+  const kpis = useMemo((): KpiStat[] => {
+    const count = (...s: WDTransferRequest["status"][]) => requests.filter((r) => s.includes(r.status)).length;
+    const pending = count("pending");
+    const today = new Date().toDateString();
+    const approvedToday = requests.filter(
+      (r) => ["accepted", "packed", "dispatched", "completed"].includes(r.status) && new Date(r.updatedAt).toDateString() === today,
+    ).length;
+    return [
+      { label: "Pending approval", value: String(pending), color: pending ? "var(--amber-tx)" : undefined },
+      { label: "Approved today", value: String(approvedToday) },
+      { label: "To pack / dispatch", value: String(count("accepted", "packed")), color: count("accepted", "packed") ? "var(--blue-tx)" : undefined },
+      { label: "In transit", value: String(count("dispatched")) },
+      { label: "Rejected", value: String(count("rejected")), color: count("rejected") ? "var(--red-tx)" : undefined },
+    ];
+  }, [requests]);
 
   if (isLoading) return <CardSkeleton />;
   if (isError) return <ErrorState message="Couldn't load requests." onRetry={refetch} />;
 
   const filtered = requests.filter((r) => (TAB_FILTERS[tab] ?? []).includes(r.status));
+  const failed = (what: string) => (err: Error) => pushToast(`Couldn't ${what}: ${err.message}`, "error");
 
   return (
     <div className={styles.page}>
@@ -541,6 +662,8 @@ export function DarkstoreRequestsPage() {
         </div>
       </Card>
 
+      <KpiStrip kpis={kpis} moduleId="wh-approvals" />
+
       <div className={styles.toolbar}>
         <Tabs
           value={tab}
@@ -561,12 +684,7 @@ export function DarkstoreRequestsPage() {
               key={r.transfer_id}
               request={r}
               onAccept={canApprove ? (req) => setAcceptTarget(req) : undefined}
-              onReject={canReject ? (req) =>
-                reject.mutate(
-                  { id: req.transfer_id },
-                  { onSuccess: () => pushToast(`${req.transfer_id} rejected`, "success"), onError: () => pushToast("Failed to reject", "error") },
-                )
-              : undefined}
+              onReject={canReject ? (req) => setRejectTarget(req) : undefined}
               onPack={canFulfil ? (req) => setPackTarget(req) : undefined}
               onDispatch={canFulfil ? (req) => setDispatchTarget(req) : undefined}
               acceptLoading={accept.isPending}
@@ -584,12 +702,39 @@ export function DarkstoreRequestsPage() {
           open={!!acceptTarget}
           onClose={() => setAcceptTarget(null)}
           loading={accept.isPending}
-          onConfirm={(items) =>
+          onConfirm={(items, note) =>
             accept.mutate(
-              { id: acceptTarget.transfer_id, items },
+              { id: acceptTarget.transfer_id, items, note },
               {
-                onSuccess: () => { pushToast(`${acceptTarget.transfer_id} accepted`, "success"); setAcceptTarget(null); },
-                onError: () => pushToast("Failed to accept", "error"),
+                onSuccess: (res) => {
+                  const approved = res.items.reduce((s, i) => s + i.approved_qty, 0);
+                  const requested = res.items.reduce((s, i) => s + i.requested_qty, 0);
+                  pushToast(
+                    approved < requested
+                      ? `${res.transfer_id} partially approved: ${approved} of ${requested} units`
+                      : `${res.transfer_id} approved (${approved} units)`,
+                    "success",
+                  );
+                  setAcceptTarget(null);
+                },
+                onError: failed("approve"),
+              },
+            )
+          }
+        />
+      )}
+
+      {rejectTarget && (
+        <RejectDialog
+          request={rejectTarget}
+          onClose={() => setRejectTarget(null)}
+          loading={reject.isPending}
+          onConfirm={(reason) =>
+            reject.mutate(
+              { id: rejectTarget.transfer_id, reason },
+              {
+                onSuccess: () => { pushToast(`${rejectTarget.transfer_id} rejected`, "success"); setRejectTarget(null); },
+                onError: failed("reject"),
               },
             )
           }
@@ -607,7 +752,7 @@ export function DarkstoreRequestsPage() {
               { id: packTarget.transfer_id, items },
               {
                 onSuccess: () => { pushToast(`${packTarget.transfer_id} marked as packed`, "success"); setPackTarget(null); },
-                onError: () => pushToast("Failed to pack", "error"),
+                onError: failed("pack"),
               },
             )
           }
@@ -624,8 +769,12 @@ export function DarkstoreRequestsPage() {
             dispatch.mutate(
               { id: dispatchTarget.transfer_id, details },
               {
-                onSuccess: () => { pushToast(`${dispatchTarget.transfer_id} dispatched`, "success"); setDispatchTarget(null); },
-                onError: () => pushToast("Failed to dispatch", "error"),
+                onSuccess: (res) => {
+                  const units = res.items.reduce((s, i) => s + i.packed_qty, 0);
+                  pushToast(`${res.transfer_id} dispatched: ${units} units deducted from warehouse stock`, "success");
+                  setDispatchTarget(null);
+                },
+                onError: failed("dispatch"),
               },
             )
           }

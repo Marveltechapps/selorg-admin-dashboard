@@ -31,6 +31,20 @@ export const mockEarningRuleService: EarningRuleService = {
     return newRule;
   },
 
+  async update(id, input) {
+    await mockDelay(220);
+    let updated: EarningRule | undefined;
+    table.update((rows) =>
+      rows.map((r) => {
+        if (r.id !== id) return r;
+        updated = { ...r, ...input, version: `v${(Number(r.version.replace(/\D/g, "")) || 1) + 1}` };
+        return updated;
+      })
+    );
+    if (!updated) throw new MockApiError(`Rule ${id} not found`);
+    return updated;
+  },
+
   async remove(id) {
     await mockDelay(180);
     table.update((rows) => rows.filter((rule) => rule.id !== id));

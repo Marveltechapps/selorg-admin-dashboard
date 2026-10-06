@@ -9,8 +9,8 @@ export interface WDTransferService {
   listIncoming(params?: { status?: string }): Promise<WDTransferRequest[]>;
   getById(id: string): Promise<WDTransferRequest>;
   fetchLogs(id: string, side: "warehouse" | "darkstore", storeId?: string): Promise<WDTransferLog[]>;
-  accept(id: string, items?: Array<{ sku: string; approved_qty: number }>): Promise<WDTransferRequest>;
-  reject(id: string, notes?: string): Promise<WDTransferRequest>;
+  accept(id: string, items?: Array<{ sku: string; approved_qty: number }>, note?: string): Promise<WDTransferRequest>;
+  reject(id: string, reason: string): Promise<WDTransferRequest>;
   pack(id: string, items?: Array<{ sku: string; packed_qty: number }>): Promise<WDTransferRequest>;
   dispatch(id: string, details?: { driver_name?: string; driver_phone?: string; vehicle_no?: string; notes?: string }): Promise<WDTransferRequest>;
 
@@ -22,6 +22,11 @@ export interface WDTransferService {
     storeId?: string;
   }): Promise<WDTransferRequest>;
   listMyRequests(storeId: string, params?: { status?: string }): Promise<WDTransferRequest[]>;
+  update(id: string, storeId: string, patch: {
+    items?: Array<{ product_id?: string; product_name?: string; sku: string; requested_qty: number }>;
+    notes?: string;
+  }): Promise<WDTransferRequest>;
+  cancel(id: string, storeId: string, reason: string): Promise<WDTransferRequest>;
   receive(id: string, storeId: string, items?: Array<{ sku: string; received_qty: number }>): Promise<WDTransferRequest>;
 }
 
@@ -64,13 +69,13 @@ export const wdTransferService: WDTransferService = {
     return toLogs(res);
   },
 
-  async accept(id, items) {
-    const res = await api.post<unknown>(`${WH_BASE}/${id}/accept`, { items });
+  async accept(id, items, note) {
+    const res = await api.post<unknown>(`${WH_BASE}/${id}/accept`, { items, note: note || undefined });
     return toOne(res);
   },
 
-  async reject(id, notes) {
-    const res = await api.post<unknown>(`${WH_BASE}/${id}/reject`, { notes });
+  async reject(id, reason) {
+    const res = await api.post<unknown>(`${WH_BASE}/${id}/reject`, { reason });
     return toOne(res);
   },
 
@@ -95,6 +100,16 @@ export const wdTransferService: WDTransferService = {
   async listMyRequests(storeId, params) {
     const res = await api.get<unknown>(`${DS_BASE}?storeId=${storeId}`, params);
     return toArray(res);
+  },
+
+  async update(id, storeId, patch) {
+    const res = await api.patch<unknown>(`${DS_BASE}/${id}?storeId=${storeId}`, patch);
+    return toOne(res);
+  },
+
+  async cancel(id, storeId, reason) {
+    const res = await api.post<unknown>(`${DS_BASE}/${id}/cancel?storeId=${storeId}`, { reason });
+    return toOne(res);
   },
 
   async receive(id, storeId, items) {

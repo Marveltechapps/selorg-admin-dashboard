@@ -1,12 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { promotionsService } from "@/services/catalog";
-import type { PromoKind } from "@/types/promotions";
+import type { PromoKind, CampaignAction } from "@/types/promotions";
 import type { CreateCouponInput } from "@/services/catalog/promotionsService";
 
 const COUPONS_KEY = ["promotions-coupons"];
 const PROMOTIONS_KEY = ["promotions-promotions"];
 const BANNERS_KEY = ["promotions-banners"];
 const ANALYTICS_KEY = ["promotions-analytics"];
+const STATS_KEY = ["promotions-stats"];
+
+function refreshCampaigns(queryClient: QueryClient, kind: PromoKind = "coupon") {
+  queryClient.invalidateQueries({ queryKey: kind === "coupon" ? COUPONS_KEY : PROMOTIONS_KEY });
+  queryClient.invalidateQueries({ queryKey: STATS_KEY });
+}
 
 export function useCoupons() {
   return useQuery({ queryKey: COUPONS_KEY, queryFn: () => promotionsService.listCoupons() });
@@ -25,16 +31,15 @@ export function usePromoAnalytics() {
 }
 
 export function usePromoStats() {
-  return useQuery({ queryKey: ["promotions-stats"], queryFn: () => promotionsService.listStats() });
+  return useQuery({ queryKey: STATS_KEY, queryFn: () => promotionsService.listStats() });
 }
 
 export function useSetCampaignStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ kind, code, action }: { kind: PromoKind; code: string; action: "pause" | "activate" }) =>
+    mutationFn: ({ kind, code, action }: { kind: PromoKind; code: string; action: CampaignAction }) =>
       promotionsService.setCampaignStatus(kind, code, action),
-    onSuccess: (_, vars) =>
-      queryClient.invalidateQueries({ queryKey: vars.kind === "coupon" ? COUPONS_KEY : PROMOTIONS_KEY }),
+    onSuccess: (_, vars) => refreshCampaigns(queryClient, vars.kind),
   });
 }
 
@@ -42,7 +47,16 @@ export function useDeleteCoupon() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => promotionsService.deleteCoupon(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: COUPONS_KEY }),
+    onSuccess: () => refreshCampaigns(queryClient),
+  });
+}
+
+export function useUpdateCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Omit<CreateCouponInput, "code"> }) =>
+      promotionsService.updateCoupon(id, input),
+    onSuccess: () => refreshCampaigns(queryClient),
   });
 }
 
@@ -50,6 +64,6 @@ export function useCreateCoupon() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateCouponInput) => promotionsService.createCoupon(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: COUPONS_KEY }),
+    onSuccess: () => refreshCampaigns(queryClient),
   });
 }

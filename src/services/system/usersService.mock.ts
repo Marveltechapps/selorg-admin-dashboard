@@ -57,6 +57,40 @@ export const mockUsersService: UsersService = {
     return newUser;
   },
 
+  async update(id, input) {
+    await mockDelay(200);
+    let updated: SystemUser | undefined;
+    table.update((rows) =>
+      rows.map((u) => {
+        if (u.id !== id) return u;
+        updated = { ...u, name: input.name, department: input.department };
+        return updated;
+      })
+    );
+    if (!updated) throw new MockApiError(`User ${id} not found`);
+    return updated;
+  },
+
+  async assignRole(id, roleKey) {
+    await mockDelay(200);
+    let updated: SystemUser | undefined;
+    table.update((rows) =>
+      rows.map((u) => {
+        if (u.id !== id) return u;
+        updated = { ...u, role: roleKey };
+        return updated;
+      })
+    );
+    if (!updated) throw new MockApiError(`User ${id} not found`);
+    return updated;
+  },
+
+  async resetPassword(id) {
+    await mockDelay(200);
+    if (!table.all().some((u) => u.id === id)) throw new MockApiError(`User ${id} not found`);
+    return { emailSent: true };
+  },
+
   async sendOtp(email: string): Promise<OtpSentResult> {
     await mockDelay(200);
     return {

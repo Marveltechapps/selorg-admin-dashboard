@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
@@ -116,6 +117,7 @@ export function CustomerDetailPage() {
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [ticketOpen, setTicketOpen] = useState(false);
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketOrder, setTicketOrder] = useState("");
   const [ticketDescription, setTicketDescription] = useState("");
@@ -161,7 +163,11 @@ export function CustomerDetailPage() {
     setStatus.mutate(
       { id: customer!.id, status: next },
       {
-        onSuccess: () => pushToast(`${customer!.name} ${isBlocked ? "unblocked" : "blocked"}`, "success"),
+        onSuccess: () => {
+          pushToast(`${customer!.name} ${isBlocked ? "unblocked" : "blocked"}`, "success");
+          setBlockConfirmOpen(false);
+          risk.refetch();
+        },
         onError: (e) => pushToast((e as Error).message, "error"),
       }
     );
@@ -222,7 +228,7 @@ export function CustomerDetailPage() {
           {canEdit ? <Button size="sm" onClick={() => setShowCreditForm((v) => !v)}>Adjust wallet</Button> : null}
           {canEdit ? <Button size="sm" onClick={() => setTicketOpen(true)}>Raise ticket</Button> : null}
           {canEdit ? (
-            <Button size="sm" variant={isBlocked ? "primary" : "danger"} isLoading={setStatus.isPending} onClick={toggleBlock}>
+            <Button size="sm" variant={isBlocked ? "primary" : "danger"} onClick={() => setBlockConfirmOpen(true)}>
               {isBlocked ? "Unblock customer" : "Block customer"}
             </Button>
           ) : null}
@@ -388,6 +394,21 @@ export function CustomerDetailPage() {
           </label>
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={blockConfirmOpen}
+        onOpenChange={setBlockConfirmOpen}
+        title={`${isBlocked ? "Unblock" : "Block"} ${customer.name || "this customer"}?`}
+        description={
+          isBlocked
+            ? "They can sign in and place orders again."
+            : "They are signed out of the app, can't sign in, and can't place orders until unblocked."
+        }
+        confirmLabel={isBlocked ? "Unblock" : "Block"}
+        tone={isBlocked ? "primary" : "danger"}
+        isLoading={setStatus.isPending}
+        onConfirm={toggleBlock}
+      />
     </div>
   );
 }

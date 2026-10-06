@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -16,9 +16,10 @@ interface OrderActionDialogProps {
   onClose: () => void;
   onSubmit: (values: Record<string, string>) => void;
   isSubmitting?: boolean;
+  title?: string;
 }
 
-export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting }: OrderActionDialogProps) {
+export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting, title }: OrderActionDialogProps) {
   const fields = useMemo(() => (action ? ORDER_ACTION_FORMS[action] : []), [action]);
   const people = useQuery({
     queryKey: ["order-action-people", action],
@@ -53,18 +54,21 @@ export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting }: O
     defaultValues: Object.fromEntries(fields.map((f) => [f.id, ""])),
   });
 
+  useEffect(() => {
+    if (action) reset(Object.fromEntries(fields.map((f) => [f.id, ""])));
+  }, [action, fields, reset]);
+
   if (!action) return null;
 
   function submit(values: Record<string, string>) {
     onSubmit(values);
-    reset();
   }
 
   return (
     <Dialog
       open={Boolean(action)}
       onOpenChange={(open) => !open && onClose()}
-      title={action}
+      title={title ?? action}
       description={
         action === "Add internal note" || action === "Cancel order"
           ? "This is written to the order record."

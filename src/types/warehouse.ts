@@ -104,7 +104,7 @@ export interface WDTransferItem {
 export interface WDTransferLog {
   _id: string;
   transfer_id: string;
-  action: "created" | "accepted" | "rejected" | "packed" | "dispatched" | "received" | "completed";
+  action: "created" | "updated" | "accepted" | "rejected" | "packed" | "dispatched" | "received" | "completed" | "cancelled";
   performed_by: string;
   note?: string;
   createdAt: string;
@@ -116,10 +116,15 @@ export interface WDTransferRequest {
   transfer_id: string;
   warehouse_id: string;
   dark_store_id: string;
-  status: "pending" | "accepted" | "rejected" | "packed" | "dispatched" | "completed";
+  status: "pending" | "accepted" | "rejected" | "packed" | "dispatched" | "completed" | "cancelled";
   items: WDTransferItem[];
   requested_by: string;
   accepted_by?: string;
+  rejected_by?: string;
+  reject_reason?: string;
+  cancelled_by?: string;
+  cancel_reason?: string;
+  stock_deducted?: boolean;
   dispatch_date?: string;
   driver_name?: string;
   driver_phone?: string;

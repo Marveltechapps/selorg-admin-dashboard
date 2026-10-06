@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useDarkStoreOrders,
   useDarkStoreOrderKpis,
@@ -16,6 +17,9 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { usePermission } from "@/hooks/usePermission";
+import { useUiStore } from "@/store/uiStore";
+import { useOrderAction } from "@/modules/orders/hooks/useOrders";
+import { OrderActionDialog } from "@/modules/orders/components/OrderActionDialog";
 import type { KpiStat } from "@/types/common";
 import type { Tone } from "@/types/common";
 import styles from "./DarkStoreOrdersPage.module.css";
@@ -167,24 +171,61 @@ function OrderDetailModal({
   const hhdOrder = detail?.order;
 
   const { can } = usePermission();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const qc = useQueryClient();
+  const riderAction = useOrderAction();
+  const [riderDialogOpen, setRiderDialogOpen] = useState(false);
   const canAssign = can("ds-orders", "assign") || can("orders", "assign");
   const isUnassigned = !isLoading && !picker;
-  const canReassign = canAssign && !isLoading && !!picker && !["completed", "handed_off"].includes(order.status);
+  const orderClosed =
+    ["completed", "handed_off"].includes(order.status) ||
+    ["on-the-way", "arrived", "delivered", "cancelled"].includes(customerOrder?.status ?? "");
+  const canAssignRider = canAssign && !isLoading && !!customerOrder && !orderClosed && rider?.riderStage !== "picked_up";
+  const canReassign = canAssign && !isLoading && !!picker && !orderClosed;
   // Only use order.picker_name as fallback if it's a real name (not the "—" placeholder)
   const pickerName = picker?.name || (order.picker_name !== "—" ? order.picker_name : null);
   const pickerPhone = picker?.mobile || (order.picker_mobile !== "—" ? order.picker_mobile : null);
 
   const assignmentBusy = assignMut.isPending || autoMut.isPending;
-  const assignmentDone = assignMut.isSuccess || autoMut.isSuccess;
+
+  const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
 
   function handleAssign(pickerId: string) {
-    assignMut.mutate(pickerId);
-    setAssignOpen(false);
-    setReassignMode(false);
+    const name = pickerOptions.find((p) => p._id === pickerId)?.name ?? "Picker";
+    assignMut.mutate(pickerId, {
+      onSuccess: () => {
+        pushToast(`${name} assigned to ${orderId}`, "success");
+        setAssignOpen(false);
+        setReassignMode(false);
+      },
+      onError: (err) => pushToast(`Couldn't assign a picker: ${errorText(err)}`, "error"),
+    });
   }
   function handleAutoAssign() {
-    autoMut.mutate();
-    setReassignMode(false);
+    autoMut.mutate(undefined, {
+      onSuccess: (res) => {
+        const name = (res as { pickerName?: string } | undefined)?.pickerName ?? "On-shift picker";
+        pushToast(`${name} assigned to ${orderId}`, "success");
+        setAssignOpen(false);
+        setReassignMode(false);
+      },
+      onError: (err) => pushToast(`Couldn't auto-assign: ${errorText(err)}`, "error"),
+    });
+  }
+  function handleAssignRider(values: Record<string, string>) {
+    if (!customerOrder) return;
+    riderAction.mutate(
+      { orderId: customerOrder.orderNumber, action: "Reassign rider", values },
+      {
+        onSuccess: () => {
+          pushToast(`Rider assigned to ${customerOrder.orderNumber}`, "success");
+          setRiderDialogOpen(false);
+          qc.invalidateQueries({ queryKey: ["ds-orders", storeId] });
+          qc.invalidateQueries({ queryKey: ["ds-order-detail", storeId, orderId] });
+        },
+        onError: (err) => pushToast(`Couldn't assign a rider: ${errorText(err)}`, "error"),
+      },
+    );
   }
 
   const addr = customerOrder?.deliveryAddress;
@@ -246,7 +287,7 @@ function OrderDetailModal({
               <div className={styles.card}>
                 <div className={styles.cardTitleRow}>
                   <SectionTitle>Picker & Device</SectionTitle>
-                  {canReassign && !reassignMode && !assignmentDone && (
+                  {canReassign && !reassignMode && (
                     <button className={styles.reassignBtn} onClick={() => setReassignMode(true)}>
                       Reassign
                     </button>
@@ -258,16 +299,7 @@ function OrderDetailModal({
                   )}
                 </div>
 
-                {assignmentDone ? (
-                  <div className={styles.assignSuccessRow}>
-                    <span className={styles.assignSuccessDot} />
-                    {assignMut.isSuccess
-                      ? (assignMut.data as { action?: string } | undefined)?.action === 'reassigned'
-                        ? "Picker reassigned successfully"
-                        : "Picker assigned — order is now Received"
-                      : "Auto-assigned — order is now Received"}
-                  </div>
-                ) : reassignMode ? (
+                {reassignMode ? (
                   /* ── Reassign panel ── */
                   <div className={styles.reassignPanel}>
                     <div className={styles.reassignCurrent}>
@@ -311,7 +343,7 @@ function OrderDetailModal({
                   <div className={styles.noPickerState}>
                     <div className={styles.noPickerIcon}>👤</div>
                     <div className={styles.noPickerText}>No picker assigned yet</div>
-                    {isUnassigned && canAssign && (
+                    {isUnassigned && canAssign && !orderClosed && (
                       <div className={styles.assignActions}>
                         <button className={styles.autoAssignBtn} disabled={assignmentBusy} onClick={handleAutoAssign}>
                           {autoMut.isPending ? "Assigning…" : "⚡ Auto Assign"}
@@ -358,7 +390,14 @@ function OrderDetailModal({
 
               {/* ── Rider / Dispatch ── always shown so ops can see who (if anyone) is coming ── */}
               <div className={styles.card}>
-                <SectionTitle>Rider / Dispatch</SectionTitle>
+                <div className={styles.cardTitleRow}>
+                  <SectionTitle>Rider / Dispatch</SectionTitle>
+                  {canAssignRider && (
+                    <button className={styles.reassignBtn} onClick={() => setRiderDialogOpen(true)}>
+                      {rider ? "Reassign rider" : "Assign rider"}
+                    </button>
+                  )}
+                </div>
                 {rider ? (
                   <>
                     <div className={styles.customerRow}>
@@ -522,6 +561,14 @@ function OrderDetailModal({
             </>
           )}
         </div>
+        {/* Inside .modal so portal clicks don't bubble to the overlay's close handler. */}
+        <OrderActionDialog
+          action={riderDialogOpen ? "Reassign rider" : null}
+          title={`${rider ? "Reassign" : "Assign"} rider · ${customerOrder?.orderNumber ?? orderId}`}
+          onClose={() => setRiderDialogOpen(false)}
+          onSubmit={handleAssignRider}
+          isSubmitting={riderAction.isPending}
+        />
       </div>
     </div>
   );
@@ -659,8 +706,8 @@ export function DarkStoreOrdersPage() {
                     <td className={styles.orderNum}>{o.orderNumber || o.orderId || o._id.slice(-8)}</td>
                     <td>
                       <div className={styles.customer}>
-                        <span>{o.customer_name || "—"}</span>
-                        {o.customer_phone && <span className={styles.phone}>{o.customer_phone}</span>}
+                        <span>{o.picker_name && o.picker_name !== "—" ? o.picker_name : "Not assigned"}</span>
+                        {o.picker_mobile && <span className={styles.phone}>{o.picker_mobile}</span>}
                       </div>
                     </td>
                     <td>

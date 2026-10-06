@@ -13,6 +13,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useUiStore } from "@/store/uiStore";
 import styles from "./DarkStoreUsersPage.module.css";
 
 const ROLES: { value: DarkStoreRole; label: string }[] = [
@@ -55,6 +57,9 @@ export function DarkStoreUsersPage() {
   const [form, setForm] = useState<CreateDarkStoreStaffPayload>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [filterStoreId, setFilterStoreId] = useState("");
+  const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null);
+  const pushToast = useUiStore((s) => s.pushToast);
+  const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
 
   const { data: storeRecords = [] } = useStoreRecords();
 
@@ -73,8 +78,9 @@ export function DarkStoreUsersPage() {
 
   const createMutation = useMutation({
     mutationFn: darkStoreUsersService.create,
-    onSuccess: () => {
+    onSuccess: (_res, payload) => {
       queryClient.invalidateQueries({ queryKey: ["darkstore-users"] });
+      pushToast(`${payload.name.trim()} added`, "success");
       setShowForm(false);
       setForm(EMPTY_FORM);
       setFormError(null);
@@ -83,14 +89,23 @@ export function DarkStoreUsersPage() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+    mutationFn: ({ id, isActive }: { id: string; name: string; isActive: boolean }) =>
       darkStoreUsersService.update(id, { isActive }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["darkstore-users"] }),
+    onSuccess: (_res, { name, isActive }) => {
+      queryClient.invalidateQueries({ queryKey: ["darkstore-users"] });
+      pushToast(`${name} ${isActive ? "activated" : "deactivated"}`, "success");
+    },
+    onError: (err) => pushToast(`Couldn't update status: ${errorText(err)}`, "error"),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: darkStoreUsersService.remove,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["darkstore-users"] }),
+    mutationFn: ({ id }: { id: string; name: string }) => darkStoreUsersService.remove(id),
+    onSuccess: (_res, { name }) => {
+      queryClient.invalidateQueries({ queryKey: ["darkstore-users"] });
+      pushToast(`${name} removed`, "success");
+      setPendingRemove(null);
+    },
+    onError: (err) => pushToast(`Couldn't remove: ${errorText(err)}`, "error"),
   });
 
   function set<K extends keyof CreateDarkStoreStaffPayload>(key: K, val: CreateDarkStoreStaffPayload[K]) {
@@ -188,8 +203,8 @@ export function DarkStoreUsersPage() {
                     <button
                       type="button"
                       className={styles.toggleBtn}
-                      disabled={!canEdit}
-                      onClick={() => toggleMutation.mutate({ id: item._id, isActive: !item.isActive })}
+                      disabled={!canEdit || toggleMutation.isPending}
+                      onClick={() => toggleMutation.mutate({ id: item._id, name: item.name, isActive: !item.isActive })}
                       title={canEdit ? (item.isActive ? "Click to deactivate" : "Click to activate") : undefined}
                     >
                       <Badge label={item.isActive ? "Active" : "Inactive"} tone={item.isActive ? "green" : "grey"} />
@@ -200,7 +215,7 @@ export function DarkStoreUsersPage() {
                       <button
                         type="button"
                         className={styles.deleteBtn}
-                        onClick={() => { if (confirm(`Remove ${item.name}?`)) deleteMutation.mutate(item._id); }}
+                        onClick={() => setPendingRemove({ id: item._id, name: item.name })}
                         title="Remove"
                       >
                         <Trash2 size={14} />
@@ -342,6 +357,17 @@ export function DarkStoreUsersPage() {
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingRemove}
+        onOpenChange={(open) => { if (!open) setPendingRemove(null); }}
+        title={`Remove ${pendingRemove?.name ?? "staff member"}?`}
+        description="They lose access to this dark store. This can't be undone."
+        confirmLabel="Remove"
+        tone="danger"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => pendingRemove && deleteMutation.mutate(pendingRemove)}
+      />
     </div>
   );
 }

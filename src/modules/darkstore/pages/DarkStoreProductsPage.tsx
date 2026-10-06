@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useUiStore } from "@/store/uiStore";
 import styles from "./DarkStoreProductsPage.module.css";
 
 interface RawProduct {
@@ -44,6 +46,9 @@ export function DarkStoreProductsPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editQty, setEditQty] = useState(0);
   const [editThreshold, setEditThreshold] = useState(5);
+  const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null);
+  const pushToast = useUiStore((s) => s.pushToast);
+  const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
 
   const { data: storeRecords = [] } = useStoreRecords();
 
@@ -92,8 +97,16 @@ export function DarkStoreProductsPage() {
   const items = inventoryData?.items ?? [];
   const total = inventoryData?.total ?? 0;
 
-  // Already-added product IDs for this store (exclude from picker)
-  const addedProductIds = new Set(items.map((i) => String(i.productId)));
+  const { data: formStoreInventory } = useQuery({
+    queryKey: ["ds-inventory", form.storeId],
+    queryFn: () => darkStoreInventoryService.list(form.storeId),
+    enabled: showForm && !!form.storeId,
+    staleTime: 30_000,
+  });
+  const addedProductIds = useMemo(
+    () => new Set((formStoreInventory?.items ?? []).map((i) => String(i.productId))),
+    [formStoreInventory],
+  );
 
   // Filter catalog by search, exclude already-added
   const filteredProducts = useMemo(() => {
@@ -112,9 +125,13 @@ export function DarkStoreProductsPage() {
 
   const addMutation = useMutation({
     mutationFn: darkStoreInventoryService.add,
-    onSuccess: () => {
+    onSuccess: (_res, payload) => {
       queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
       queryClient.invalidateQueries({ queryKey: ["ds-inventory-all-counts"] });
+      const name = allProducts.find((p) => String(p._id ?? p.id) === payload.productId)?.name ?? "Product";
+      const store = storeRecords.find((s) => s._id === payload.storeId)?.name ?? "store";
+      pushToast(`${name} added to ${store}`, "success");
+      if (payload.storeId !== selectedStoreId) setSelectedStoreId(payload.storeId);
       setShowForm(false);
       setForm(EMPTY_FORM);
       setProductSearch("");
@@ -124,26 +141,35 @@ export function DarkStoreProductsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof darkStoreInventoryService.update>[1] }) =>
+    mutationFn: ({ id, patch }: { id: string; name: string; patch: Parameters<typeof darkStoreInventoryService.update>[1] }) =>
       darkStoreInventoryService.update(id, patch),
-    onSuccess: () => {
+    onSuccess: (_res, { name }) => {
       queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
+      pushToast(`${name} stock updated`, "success");
       setEditId(null);
     },
+    onError: (err) => pushToast(`Couldn't update stock: ${errorText(err)}`, "error"),
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, isAvailable }: { id: string; isAvailable: boolean }) =>
+    mutationFn: ({ id, isAvailable }: { id: string; name: string; isAvailable: boolean }) =>
       darkStoreInventoryService.update(id, { isAvailable }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["ds-inventory"] }),
+    onSuccess: (_res, { name, isAvailable }) => {
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
+      pushToast(`${name} ${isAvailable ? "available" : "unavailable"} for ordering`, "success");
+    },
+    onError: (err) => pushToast(`Couldn't change availability: ${errorText(err)}`, "error"),
   });
 
   const removeMutation = useMutation({
-    mutationFn: darkStoreInventoryService.remove,
-    onSuccess: () => {
+    mutationFn: ({ id }: { id: string; name: string }) => darkStoreInventoryService.remove(id),
+    onSuccess: (_res, { name }) => {
       queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
       queryClient.invalidateQueries({ queryKey: ["ds-inventory-all-counts"] });
+      pushToast(`${name} removed from this store`, "success");
+      setPendingRemove(null);
     },
+    onError: (err) => pushToast(`Couldn't remove: ${errorText(err)}`, "error"),
   });
 
   function openForm() {
@@ -167,8 +193,8 @@ export function DarkStoreProductsPage() {
     setEditThreshold(threshold);
   }
 
-  function saveEdit(id: string) {
-    updateMutation.mutate({ id, patch: { quantity: editQty, lowStockThreshold: editThreshold } });
+  function saveEdit(id: string, name: string) {
+    updateMutation.mutate({ id, name, patch: { quantity: editQty, lowStockThreshold: editThreshold } });
   }
 
   return (
@@ -273,9 +299,9 @@ export function DarkStoreProductsPage() {
                     </td>
                     <td className={styles.skuCell}>{p?.sku ?? "—"}</td>
                     <td className={styles.priceCell}>
-                      {p?.mrp != null ? `₹${p.mrp}` : "—"}
-                      {p?.price != null && p.price !== p.mrp && (
-                        <span className={styles.sellingPrice}> · ₹{p.price}</span>
+                      {p?.price != null ? `₹${p.price}` : p?.mrp ? `₹${p.mrp}` : "—"}
+                      {p?.price != null && !!p.mrp && p.mrp > p.price && (
+                        <s className={styles.sellingPrice}> ₹{p.mrp}</s>
                       )}
                     </td>
                     <td>
@@ -317,8 +343,8 @@ export function DarkStoreProductsPage() {
                       <button
                         type="button"
                         className={styles.toggleBtn}
-                        disabled={!canEdit}
-                        onClick={() => toggleMutation.mutate({ id: item._id, isAvailable: !item.isAvailable })}
+                        disabled={!canEdit || toggleMutation.isPending}
+                        onClick={() => toggleMutation.mutate({ id: item._id, name: p?.name ?? "Product", isAvailable: !item.isAvailable })}
                       >
                         <Badge label={item.isAvailable ? "Yes" : "No"} tone={item.isAvailable ? "green" : "grey"} />
                       </button>
@@ -326,14 +352,23 @@ export function DarkStoreProductsPage() {
                     <td className={styles.actionCell}>
                       {isEditing ? (
                         <>
-                          <Button size="sm" variant="primary" onClick={() => saveEdit(item._id)}>Save</Button>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            isLoading={updateMutation.isPending}
+                            disabled={editQty < item.reservedQty}
+                            title={editQty < item.reservedQty ? `At least ${item.reservedQty} reserved by open orders` : undefined}
+                            onClick={() => saveEdit(item._id, p?.name ?? "Product")}
+                          >
+                            Save
+                          </Button>
                           <Button size="sm" variant="secondary" onClick={() => setEditId(null)}>Cancel</Button>
                         </>
                       ) : canDelete ? (
                         <button
                           type="button"
                           className={styles.deleteBtn}
-                          onClick={() => { if (confirm(`Remove "${p?.name ?? "product"}" from this store?`)) removeMutation.mutate(item._id); }}
+                          onClick={() => setPendingRemove({ id: item._id, name: p?.name ?? "Product" })}
                           title="Remove"
                         >
                           <Trash2 size={14} />
@@ -455,6 +490,17 @@ export function DarkStoreProductsPage() {
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingRemove}
+        onOpenChange={(open) => { if (!open) setPendingRemove(null); }}
+        title={`Remove ${pendingRemove?.name ?? "product"} from this store?`}
+        description="Customers served by this store can no longer order it. Products with stock reserved by open orders can't be removed."
+        confirmLabel="Remove"
+        tone="danger"
+        isLoading={removeMutation.isPending}
+        onConfirm={() => pendingRemove && removeMutation.mutate(pendingRemove)}
+      />
     </div>
   );
 }

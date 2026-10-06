@@ -14,6 +14,7 @@ type RawCategory = {
   updatedAt?: string;
   updated?: string;
   status?: Category["status"];
+  description?: string;
   imageUrl?: string;
   thumbnailUrl?: string;
   cardImageUrl?: string;
@@ -32,6 +33,7 @@ function normalize(raw: RawCategory): Category {
       label: isActive ? "Active" : "Disabled",
       tone: isActive ? "green" : "grey",
     },
+    description: raw.description ?? "",
     imageUrl: raw.imageUrl || raw.cardImageUrl || raw.thumbnailUrl || "",
     thumbnailUrl: raw.thumbnailUrl || raw.imageUrl || raw.cardImageUrl || "",
   };

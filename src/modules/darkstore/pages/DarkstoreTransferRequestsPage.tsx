@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, CheckCircle, RefreshCw, ChevronDown, AlertTriangle, Search } from "lucide-react";
+import { Plus, Trash2, CheckCircle, RefreshCw, ChevronDown, Search, Pencil, XCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
@@ -7,8 +7,12 @@ import {
   useDarkstoreWDRequests,
   useCreateWDTransferRequest,
   useReceiveWDTransfer,
+  useUpdateWDTransferRequest,
+  useCancelWDTransferRequest,
   useDarkstoreWDTransferLogs,
 } from "@/modules/darkstore/hooks/useWDTransferRequests";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ReceiveShipmentDialog } from "@/modules/darkstore/components/ReceiveShipmentDialog";
 import { ActionTimeline } from "@/components/ui/ActionTimeline";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -57,6 +61,7 @@ function statusTone(status: string): Tone {
     case "dispatched": return "amber";
     case "completed": return "green";
     case "rejected": return "red";
+    case "cancelled": return "grey";
     default: return "grey";
   }
 }
@@ -66,7 +71,17 @@ const TAB_FILTERS: Record<string, WDTransferRequest["status"][]> = {
   "Awaiting Receipt": ["dispatched"],
   "Completed": ["completed"],
   "Rejected": ["rejected"],
+  "Cancelled": ["cancelled"],
 };
+
+const canEdit = (r: WDTransferRequest) => r.status === "pending";
+const canCancel = (r: WDTransferRequest) => r.status === "pending" || r.status === "accepted";
+
+interface RequestActions {
+  onReceive?: (r: WDTransferRequest) => void;
+  onEdit?: (r: WDTransferRequest) => void;
+  onCancel?: (r: WDTransferRequest) => void;
+}
 
 // ── New request form ───────────────────────────────────────────────────────────
 
@@ -197,20 +212,33 @@ function newRow(): NewItem {
   return { id: Math.random().toString(36).slice(2), productId: "", sku: "", product_name: "", requested_qty: 1 };
 }
 
-function NewRequestDialog({
+function rowsFrom(request: WDTransferRequest): NewItem[] {
+  return request.items.map((i) => ({
+    id: Math.random().toString(36).slice(2),
+    productId: i.product_id ?? "",
+    sku: i.sku,
+    product_name: i.product_name,
+    requested_qty: i.requested_qty,
+  }));
+}
+
+function RequestFormDialog({
   open,
+  initial,
   onClose,
   onSubmit,
   loading,
 }: {
   open: boolean;
+  initial?: WDTransferRequest;
   onClose: () => void;
   onSubmit: (warehouseId: string, items: NewItem[], notes: string) => void;
   loading: boolean;
 }) {
-  const [warehouseId, setWarehouseId] = useState("");
-  const [notes, setNotes] = useState("");
-  const [rows, setRows] = useState<NewItem[]>([newRow()]);
+  const editing = !!initial;
+  const [warehouseId, setWarehouseId] = useState(initial?.warehouse_id ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [rows, setRows] = useState<NewItem[]>(initial ? rowsFrom(initial) : [newRow()]);
 
   // Fetch all warehouses
   const { data: warehouseRes } = useQuery({
@@ -247,7 +275,9 @@ function NewRequestDialog({
   }
 
   function handleClose() {
-    setWarehouseId(""); setNotes(""); setRows([newRow()]);
+    setWarehouseId(initial?.warehouse_id ?? "");
+    setNotes(initial?.notes ?? "");
+    setRows(initial ? rowsFrom(initial) : [newRow()]);
     onClose();
   }
 
@@ -257,17 +287,19 @@ function NewRequestDialog({
     <Dialog
       open={open}
       onOpenChange={(v) => !v && handleClose()}
-      title="New Transfer Request"
-      description="Select a warehouse, add rows and search products to fill each line."
+      title={editing ? `Edit ${initial.transfer_id}` : "New Transfer Request"}
+      description={editing
+        ? "Change products, quantities or notes. You can edit until the warehouse accepts the request."
+        : "Select a warehouse, add rows and search products to fill each line."}
       footer={
         <>
-          <Button size="sm" variant="ghost" onClick={handleClose}>Cancel</Button>
+          <Button size="sm" variant="ghost" onClick={handleClose}>{editing ? "Discard" : "Cancel"}</Button>
           <Button
             size="sm" variant="primary" isLoading={loading}
             disabled={!warehouseId || validRows.length === 0}
             onClick={() => onSubmit(warehouseId, validRows, notes)}
           >
-            <Plus size={13} /> Submit Request ({validRows.length})
+            {editing ? <>Save Changes ({validRows.length})</> : <><Plus size={13} /> Submit Request ({validRows.length})</>}
           </Button>
         </>
       }
@@ -280,7 +312,9 @@ function NewRequestDialog({
           <select
             value={warehouseId}
             onChange={(e) => { setWarehouseId(e.target.value); setRows([newRow()]); }}
-            style={{ ...inp, fontSize: 13, padding: "7px 10px", cursor: "pointer" }}
+            disabled={editing}
+            title={editing ? "The warehouse can't be changed. Cancel this request and raise a new one instead." : undefined}
+            style={{ ...inp, fontSize: 13, padding: "7px 10px", cursor: editing ? "not-allowed" : "pointer" }}
           >
             <option value="">— Select a warehouse —</option>
             {warehouseList.map((w) => (
@@ -351,112 +385,6 @@ function NewRequestDialog({
   );
 }
 
-// ── Receive dialog (Step 5) ────────────────────────────────────────────────────
-
-function ReceiveDialog({
-  request,
-  open,
-  onClose,
-  onConfirm,
-  loading,
-}: {
-  request: WDTransferRequest;
-  open: boolean;
-  onClose: () => void;
-  onConfirm: (items: Array<{ sku: string; received_qty: number }>) => void;
-  loading: boolean;
-}) {
-  const [qtys, setQtys] = useState<Record<string, number>>(
-    Object.fromEntries(request.items.map((i) => [i.sku, i.packed_qty])),
-  );
-
-  const hasMismatch = request.items.some((i) => (qtys[i.sku] ?? i.packed_qty) !== i.packed_qty);
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => !v && onClose()}
-      title={`Receive & Verify — ${request.transfer_id}`}
-      description="Check each item against packed quantities. Modify received qty if there's a mismatch."
-      footer={
-        <>
-          <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button
-            size="sm"
-            variant="primary"
-            isLoading={loading}
-            onClick={() => onConfirm(request.items.map((i) => ({ sku: i.sku, received_qty: qtys[i.sku] ?? i.packed_qty })))}
-          >
-            <CheckCircle size={13} /> Confirm Receipt &amp; Update Stock
-          </Button>
-        </>
-      }
-    >
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {request.driver_name && (
-          <div style={{ background: "var(--soft)", borderRadius: 8, padding: "8px 12px", fontSize: 12, display: "flex", gap: 12, flexWrap: "wrap" }}>
-            {request.driver_name && <span>Driver: <strong>{request.driver_name}</strong></span>}
-            {request.driver_phone && <span>{request.driver_phone}</span>}
-            {request.vehicle_no && <span>Vehicle: <strong>{request.vehicle_no}</strong></span>}
-          </div>
-        )}
-
-        {hasMismatch && (
-          <div style={{ background: "#fef3c7", border: "1px solid #f59e0b", borderRadius: 8, padding: "8px 12px", fontSize: 12, display: "flex", gap: 8, alignItems: "center", color: "#92400e" }}>
-            <AlertTriangle size={14} />
-            Quantity mismatch detected — stock update will use your verified quantities.
-          </div>
-        )}
-
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-          <thead>
-            <tr style={{ borderBottom: "1px solid var(--border)" }}>
-              <th style={{ textAlign: "left", padding: "6px 8px", fontWeight: 700 }}>SKU</th>
-              <th style={{ textAlign: "left", padding: "6px 8px", fontWeight: 700 }}>Product</th>
-              <th style={{ textAlign: "right", padding: "6px 8px", fontWeight: 700 }}>Packed</th>
-              <th style={{ textAlign: "right", padding: "6px 8px", fontWeight: 700 }}>Received Qty</th>
-            </tr>
-          </thead>
-          <tbody>
-            {request.items.map((item) => {
-              const received = qtys[item.sku] ?? item.packed_qty;
-              const mismatch = received !== item.packed_qty;
-              return (
-                <tr key={item.sku} style={{ borderBottom: "1px solid var(--border-soft)" }}>
-                  <td style={{ padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11 }}>{item.sku}</td>
-                  <td style={{ padding: "6px 8px" }}>{item.product_name || "—"}</td>
-                  <td style={{ padding: "6px 8px", textAlign: "right", color: "var(--mu)" }}>{item.packed_qty}</td>
-                  <td style={{ padding: "6px 8px", textAlign: "right" }}>
-                    <input
-                      type="number"
-                      min={0}
-                      value={received}
-                      onChange={(e) => setQtys((p) => ({ ...p, [item.sku]: Number(e.target.value) }))}
-                      style={{
-                        width: 64,
-                        fontSize: 12,
-                        padding: "3px 6px",
-                        border: `1px solid ${mismatch ? "#f59e0b" : "var(--border)"}`,
-                        borderRadius: 4,
-                        textAlign: "right",
-                        background: mismatch ? "#fef3c7" : "inherit",
-                      }}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-
-        <div style={{ background: "var(--soft)", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "var(--mu)" }}>
-          After confirmation: <strong>Warehouse stock will decrease</strong> and <strong>your store stock will increase</strong> by the verified quantities.
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
 // ── Detail modal ───────────────────────────────────────────────────────────────
 
 function DetailModal({
@@ -466,13 +394,14 @@ function DetailModal({
   open,
   onClose,
   onReceive,
-}: {
+  onEdit,
+  onCancel,
+}: RequestActions & {
   request: WDTransferRequest;
   storeId: string;
   warehouses: WarehouseOption[];
   open: boolean;
   onClose: () => void;
-  onReceive?: (r: WDTransferRequest) => void;
 }) {
   const [detailTab, setDetailTab] = useState<"items" | "log">("items");
   const { data: logs = [], isLoading: logsLoading } = useDarkstoreWDTransferLogs(request.transfer_id, storeId, detailTab === "log");
@@ -505,6 +434,16 @@ function DetailModal({
           </span>
           <div style={{ display: "flex", gap: 8 }}>
             <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
+            {canCancel(request) && onCancel && (
+              <Button size="sm" variant="danger" onClick={() => { onClose(); onCancel(request); }}>
+                <XCircle size={12} /> Cancel Request
+              </Button>
+            )}
+            {canEdit(request) && onEdit && (
+              <Button size="sm" variant="secondary" onClick={() => { onClose(); onEdit(request); }}>
+                <Pencil size={12} /> Edit
+              </Button>
+            )}
             {request.status === "dispatched" && onReceive && (
               <Button size="sm" variant="primary" onClick={() => { onClose(); onReceive(request); }}>
                 <CheckCircle size={12} /> Receive &amp; Verify
@@ -521,6 +460,11 @@ function DetailModal({
           <Badge label={request.status.charAt(0).toUpperCase() + request.status.slice(1)} tone={statusTone(request.status)} />
           {request.status === "rejected" && request.notes && (
             <span style={{ fontSize: 12, color: "#dc2626" }}>Reason: {request.notes}</span>
+          )}
+          {request.status === "cancelled" && (
+            <span style={{ fontSize: 12, color: "var(--mu)" }}>
+              Cancelled{request.cancelled_by ? ` by ${request.cancelled_by}` : ""}{request.cancel_reason ? ` — ${request.cancel_reason}` : ""}
+            </span>
           )}
         </div>
 
@@ -641,11 +585,12 @@ function RequestRow({
   storeId,
   warehouses,
   onReceive,
-}: {
+  onEdit,
+  onCancel,
+}: RequestActions & {
   request: WDTransferRequest;
   storeId: string;
   warehouses: WarehouseOption[];
-  onReceive?: (r: WDTransferRequest) => void;
 }) {
   const [showDetail, setShowDetail] = useState(false);
   const step = currentStep(request.status);
@@ -665,6 +610,16 @@ function RequestRow({
             {request.driver_name && <span>· {request.driver_name}</span>}
           </div>
           <div className={styles.rowActions}>
+            {canEdit(request) && onEdit && (
+              <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); onEdit(request); }}>
+                <Pencil size={12} /> Edit
+              </Button>
+            )}
+            {canCancel(request) && onCancel && (
+              <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); onCancel(request); }}>
+                <XCircle size={12} /> Cancel
+              </Button>
+            )}
             {request.status === "dispatched" && onReceive && (
               <Button size="sm" variant="primary" onClick={(e) => { e.stopPropagation(); onReceive(request); }}>
                 <CheckCircle size={12} /> Receive &amp; Verify
@@ -701,6 +656,8 @@ function RequestRow({
           open={showDetail}
           onClose={() => setShowDetail(false)}
           onReceive={onReceive}
+          onEdit={onEdit}
+          onCancel={onCancel}
         />
       )}
     </>
@@ -719,9 +676,15 @@ export function DarkstoreTransferRequestsPage() {
   const { data: requests = [], isLoading, isError, refetch } = useDarkstoreWDRequests(storeId);
   const createRequest = useCreateWDTransferRequest(storeId);
   const receiveTransfer = useReceiveWDTransfer(storeId);
+  const updateRequest = useUpdateWDTransferRequest(storeId);
+  const cancelRequest = useCancelWDTransferRequest(storeId);
   const pushToast = useUiStore((s) => s.pushToast);
   const { can } = usePermission();
   const canCreate = can("ds-request", "create");
+  const canEditRequests = can("ds-request", "edit");
+  const canCancelRequests = can("ds-request", "cancel");
+  const canReceive = can("ds-receive", "approve");
+  const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
 
   const { data: warehouseRes } = useQuery({
     queryKey: ["warehouses-for-select"],
@@ -735,6 +698,28 @@ export function DarkstoreTransferRequestsPage() {
   const [tab, setTab] = useState("Active");
   const [showNewForm, setShowNewForm] = useState(false);
   const [receiveTarget, setReceiveTarget] = useState<WDTransferRequest | null>(null);
+  const [editTarget, setEditTarget] = useState<WDTransferRequest | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<WDTransferRequest | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+
+  function toPayload(items: NewItem[]) {
+    return items.map((i) => ({
+      product_id: i.productId || undefined,
+      sku: i.sku.trim(),
+      product_name: i.product_name,
+      requested_qty: i.requested_qty,
+    }));
+  }
+
+  function duplicateSku(items: NewItem[]) {
+    const seen = new Set<string>();
+    for (const i of items) {
+      const sku = i.sku.trim().toUpperCase();
+      if (seen.has(sku)) return i.sku.trim();
+      seen.add(sku);
+    }
+    return null;
+  }
 
   if (isLoading) return <CardSkeleton />;
   if (isError) return <ErrorState message="Couldn't load transfer requests." onRetry={refetch} />;
@@ -806,31 +791,102 @@ export function DarkstoreTransferRequestsPage() {
           </div>
         ) : (
           filtered.map((r) => (
-            <RequestRow key={r.transfer_id} request={r} storeId={storeId} warehouses={warehouses} onReceive={canCreate ? (req) => setReceiveTarget(req) : undefined} />
+            <RequestRow
+              key={r.transfer_id}
+              request={r}
+              storeId={storeId}
+              warehouses={warehouses}
+              onReceive={canReceive ? (req) => setReceiveTarget(req) : undefined}
+              onEdit={canEditRequests ? (req) => setEditTarget(req) : undefined}
+              onCancel={canCancelRequests ? (req) => { setCancelReason(""); setCancelTarget(req); } : undefined}
+            />
           ))
         )}
       </div>
 
-      <NewRequestDialog
+      <RequestFormDialog
         open={showNewForm}
         onClose={() => setShowNewForm(false)}
         loading={createRequest.isPending}
         onSubmit={(warehouseId, items, notes) => {
-          if (!warehouseId.trim()) { pushToast("Warehouse ID is required", "error"); return; }
+          if (!warehouseId.trim()) { pushToast("Select a warehouse", "error"); return; }
           const validItems = items.filter((i) => i.sku.trim());
           if (validItems.length === 0) { pushToast("Add at least one item with a SKU", "error"); return; }
+          const dup = duplicateSku(validItems);
+          if (dup) { pushToast(`${dup} is listed twice. Combine it into one row.`, "error"); return; }
           createRequest.mutate(
-            { warehouse_id: warehouseId, items: validItems.map((i) => ({ product_id: i.productId || undefined, sku: i.sku, product_name: i.product_name, requested_qty: i.requested_qty })), notes: notes || undefined },
+            { warehouse_id: warehouseId, items: toPayload(validItems), notes: notes.trim() || undefined },
             {
-              onSuccess: () => { pushToast("Transfer request submitted to warehouse", "success"); setShowNewForm(false); },
-              onError: () => pushToast("Failed to create request", "error"),
+              onSuccess: (created) => { pushToast(`${created.transfer_id} sent to the warehouse`, "success"); setShowNewForm(false); },
+              onError: (err) => pushToast(`Couldn't create the request: ${errorText(err)}`, "error"),
             },
           );
         }}
       />
 
+      {editTarget && (
+        <RequestFormDialog
+          key={editTarget.transfer_id}
+          open
+          initial={editTarget}
+          onClose={() => setEditTarget(null)}
+          loading={updateRequest.isPending}
+          onSubmit={(_warehouseId, items, notes) => {
+            const validItems = items.filter((i) => i.sku.trim());
+            if (validItems.length === 0) { pushToast("Keep at least one item, or cancel the request instead", "error"); return; }
+            const dup = duplicateSku(validItems);
+            if (dup) { pushToast(`${dup} is listed twice. Combine it into one row.`, "error"); return; }
+            updateRequest.mutate(
+              { id: editTarget.transfer_id, items: toPayload(validItems), notes: notes.trim() },
+              {
+                onSuccess: () => { pushToast(`${editTarget.transfer_id} updated`, "success"); setEditTarget(null); },
+                onError: (err) => pushToast(`Couldn't update the request: ${errorText(err)}`, "error"),
+              },
+            );
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={!!cancelTarget}
+        onOpenChange={(v) => { if (!v) setCancelTarget(null); }}
+        title={`Cancel ${cancelTarget?.transfer_id ?? "request"}?`}
+        description={cancelTarget?.status === "accepted"
+          ? "The warehouse has already accepted this request. Cancelling stops them from packing it."
+          : "The warehouse will no longer see this request. This can't be undone."}
+        confirmLabel="Cancel Request"
+        cancelLabel="Keep Request"
+        tone="danger"
+        isLoading={cancelRequest.isPending}
+        confirmDisabled={cancelReason.trim().length < 3}
+        onConfirm={() => {
+          if (!cancelTarget) return;
+          const target = cancelTarget;
+          cancelRequest.mutate(
+            { id: target.transfer_id, reason: cancelReason.trim() },
+            {
+              onSuccess: () => { pushToast(`${target.transfer_id} cancelled`, "success"); setCancelTarget(null); },
+              onError: (err) => pushToast(`Couldn't cancel: ${errorText(err)}`, "error"),
+            },
+          );
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <label htmlFor="wd-cancel-reason" style={{ fontSize: 11, fontWeight: 700, color: "var(--mu)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Reason</label>
+          <textarea
+            id="wd-cancel-reason"
+            rows={2}
+            maxLength={300}
+            placeholder="e.g. Raised by mistake, stock arrived from another source…"
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            style={{ ...inp, resize: "vertical" }}
+          />
+        </div>
+      </ConfirmDialog>
+
       {receiveTarget && (
-        <ReceiveDialog
+        <ReceiveShipmentDialog
           request={receiveTarget}
           open={!!receiveTarget}
           onClose={() => setReceiveTarget(null)}
@@ -843,7 +899,7 @@ export function DarkstoreTransferRequestsPage() {
                   pushToast(`${receiveTarget.transfer_id} received — warehouse stock decreased, store stock increased`, "success");
                   setReceiveTarget(null);
                 },
-                onError: () => pushToast("Failed to confirm receipt", "error"),
+                onError: (err) => pushToast(`Couldn't confirm receipt: ${errorText(err)}`, "error"),
               },
             )
           }

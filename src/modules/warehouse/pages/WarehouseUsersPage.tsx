@@ -6,6 +6,7 @@ import { usePermission } from "@/hooks/usePermission";
 import {
   warehouseUsersService,
   type CreateWarehouseUserPayload,
+  type WarehouseUserMapping,
   type WarehouseRole,
   type WarehouseShift,
 } from "@/services/warehouseUsers/warehouseUsersService";
@@ -13,6 +14,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useUiStore } from "@/store/uiStore";
 import styles from "./WarehouseUsersPage.module.css";
 
 interface WarehouseOption { _id: string; name: string; code: string; type?: string; }
@@ -61,6 +64,8 @@ export function WarehouseUsersPage() {
   const [filterWarehouse, setFilterWarehouse] = useState("");
   const [userSearch, setUserSearch] = useState("");
   const [userDropOpen, setUserDropOpen] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<WarehouseUserMapping | null>(null);
+  const pushToast = useUiStore((s) => s.pushToast);
 
   const { data: warehouseRes } = useQuery({
     queryKey: ["warehouses-for-select"],
@@ -105,8 +110,11 @@ export function WarehouseUsersPage() {
 
   const createMutation = useMutation({
     mutationFn: warehouseUsersService.create,
-    onSuccess: () => {
+    onSuccess: (_res, input) => {
       queryClient.invalidateQueries({ queryKey: ["warehouse-users"] });
+      queryClient.invalidateQueries({ queryKey: ["warehouse-users-check"] });
+      const wh = warehouseList.find((w) => w._id === input.warehouseId);
+      pushToast(`${input.name} added to ${wh ? `${wh.name} (${wh.code})` : "the warehouse"}`, "success");
       setShowForm(false);
       setForm(EMPTY_FORM);
       setUserSearch("");
@@ -116,14 +124,24 @@ export function WarehouseUsersPage() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: boolean }) =>
-      warehouseUsersService.update(id, { status }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["warehouse-users"] }),
+    mutationFn: ({ item, status }: { item: WarehouseUserMapping; status: boolean }) =>
+      warehouseUsersService.update(item._id, { status }),
+    onSuccess: (_res, { item, status }) => {
+      queryClient.invalidateQueries({ queryKey: ["warehouse-users"] });
+      pushToast(`${item.name} ${status ? "activated" : "deactivated"}`, "success");
+    },
+    onError: (err: Error) => pushToast(`Couldn't change status: ${err.message}`, "error"),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: warehouseUsersService.remove,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["warehouse-users"] }),
+    mutationFn: (item: WarehouseUserMapping) => warehouseUsersService.remove(item._id),
+    onSuccess: (_res, item) => {
+      queryClient.invalidateQueries({ queryKey: ["warehouse-users"] });
+      queryClient.invalidateQueries({ queryKey: ["warehouse-users-check"] });
+      pushToast(`${item.name} removed`, "success");
+      setPendingRemove(null);
+    },
+    onError: (err: Error) => pushToast(`Couldn't remove: ${err.message}`, "error"),
   });
 
   function set<K extends keyof CreateWarehouseUserPayload>(key: K, val: CreateWarehouseUserPayload[K]) {
@@ -144,14 +162,16 @@ export function WarehouseUsersPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.warehouseId) { setFormError("Select a warehouse."); return; }
-    if (!form.name.trim()) { setFormError("Full name is required."); return; }
+    if (form.name.trim().length < 2) { setFormError("Full name is required."); return; }
     if (!form.email.trim()) { setFormError("Email is required."); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { setFormError("Enter a valid email."); return; }
+    const phone = (form.phone ?? "").trim();
+    if (phone && !/^(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/.test(phone)) { setFormError("Enter a valid 10-digit Indian mobile number."); return; }
     if (form.role === "manager" && warehouseHasManager) {
       setFormError("This warehouse already has a manager. Only one manager is allowed per warehouse."); return;
     }
     setFormError(null);
-    const payload = { ...form, userId: form.userId || undefined };
+    const payload = { ...form, name: form.name.trim(), email: form.email.trim(), phone, userId: form.userId || undefined };
     createMutation.mutate(payload);
   }
 
@@ -241,7 +261,7 @@ export function WarehouseUsersPage() {
                       type="button"
                       className={styles.toggleBtn}
                       disabled={!canEdit}
-                      onClick={() => toggleMutation.mutate({ id: item._id, status: !item.status })}
+                      onClick={() => toggleMutation.mutate({ item, status: !item.status })}
                       title={canEdit ? (item.status ? "Click to deactivate" : "Click to activate") : undefined}
                     >
                       <Badge label={item.status ? "Active" : "Inactive"} tone={item.status ? "green" : "grey"} />
@@ -252,7 +272,7 @@ export function WarehouseUsersPage() {
                       <button
                         type="button"
                         className={styles.deleteBtn}
-                        onClick={() => { if (confirm(`Remove ${item.name}?`)) deleteMutation.mutate(item._id); }}
+                        onClick={() => setPendingRemove(item)}
                         title="Remove"
                       >
                         <Trash2 size={14} />
@@ -439,6 +459,17 @@ export function WarehouseUsersPage() {
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingRemove}
+        onOpenChange={(open) => { if (!open) setPendingRemove(null); }}
+        title={`Remove ${pendingRemove?.name ?? "staff member"}?`}
+        description={`They will no longer be assigned to ${pendingRemove?.warehouseName ?? "this warehouse"}.`}
+        confirmLabel="Remove"
+        tone="danger"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => { if (pendingRemove) deleteMutation.mutate(pendingRemove); }}
+      />
     </div>
   );
 }

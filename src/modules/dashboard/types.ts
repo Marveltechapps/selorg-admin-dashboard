@@ -25,6 +25,7 @@ export interface DashboardAlert {
   color: string;
   ago: string;
   linkTo: string;
+  severity?: "critical" | "warning" | "info";
 }
 
 export interface StoreOpsRow {

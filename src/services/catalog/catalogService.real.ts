@@ -136,6 +136,7 @@ export const realCatalogService: CatalogService = {
     const res = await fetch(`${API_BASE}/api/v1/admin/products/bulk-upload`, {
       method: "POST",
       headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",
       body: form,
     });
     const data = await res.json().catch(() => ({}));

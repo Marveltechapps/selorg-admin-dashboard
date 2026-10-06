@@ -25,11 +25,26 @@ export interface OtpVerifiedResult {
   email: string;
 }
 
+export interface AdminUserUpdate {
+  name: string;
+  department: string;
+}
+
+export interface PasswordResetResult {
+  emailSent: boolean;
+  /** Only returned when the reset was not emailed. */
+  newPassword?: string;
+}
+
 export interface UsersService {
   list(): Promise<SystemUser[]>;
   setActive(id: string, active: boolean): Promise<SystemUser>;
   remove(id: string): Promise<void>;
   create(input: AdminUserInput): Promise<SystemUser>;
+  update(id: string, input: AdminUserUpdate): Promise<SystemUser>;
+  /** `roleKey` is a registry key such as `catalog_manager`. */
+  assignRole(id: string, roleKey: string): Promise<SystemUser>;
+  resetPassword(id: string): Promise<PasswordResetResult>;
   sendOtp(email: string, name?: string): Promise<OtpSentResult>;
   verifyOtp(email: string, otp: string, verificationRequestId: string): Promise<OtpVerifiedResult>;
 }

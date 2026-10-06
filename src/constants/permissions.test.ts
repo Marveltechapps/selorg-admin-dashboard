@@ -87,9 +87,11 @@ describe("role grants (from selorg-service defaults)", () => {
     }
   });
 
-  it("gives Super Admin every page", () => {
-    expect(new Set(navIds("super_admin"))).toEqual(new Set(allNavIds));
+  it("gives Super Admin every page except other users' own workspaces", () => {
+    const ownWorkspaceIds = NAV_GROUPS.filter((g) => g.ownWorkspace).flatMap((g) => g.items.map((i) => i.id));
+    expect(new Set(navIds("super_admin"))).toEqual(new Set(allNavIds.filter((id) => !ownWorkspaceIds.includes(id))));
     expect(visibleNavGroups(grants("super_admin"), globalScope).some((g) => g.label === "My store")).toBe(false);
+    expect(moduleVisible(grants("super_admin"), globalScope, "stall-home")).toBe(false);
     expect(hasPermission(grants("super_admin"), "roles", "edit")).toBe(true);
     expect(hasPermission(grants("super_admin"), "settings", "delete")).toBe(true);
   });

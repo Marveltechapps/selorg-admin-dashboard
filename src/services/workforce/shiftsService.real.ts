@@ -1,6 +1,6 @@
 import { api } from "@/lib/apiClient";
 import type { ShiftTemplate } from "@/types/workforce";
-import type { ShiftsService, ShiftTemplatePatch } from "./shiftsService";
+import type { ShiftsService, ShiftTemplateImpact, ShiftTemplatePatch } from "./shiftsService";
 
 function extract(res: unknown): any[] {
   if (Array.isArray(res)) return res;
@@ -15,12 +15,8 @@ function extractOne(res: unknown): any {
 
 export const realShiftsService: ShiftsService = {
   async list(): Promise<ShiftTemplate[]> {
-    try {
-      const res = await api.get<unknown>("/api/v1/admin/config/shift-templates");
-      return extract(res) as ShiftTemplate[];
-    } catch {
-      return [];
-    }
+    const res = await api.get<unknown>("/api/v1/admin/config/shift-templates");
+    return extract(res) as ShiftTemplate[];
   },
 
   async create(input) {
@@ -41,6 +37,11 @@ export const realShiftsService: ShiftsService = {
   async duplicate(id: string): Promise<ShiftTemplate> {
     const res = await api.post<unknown>(`/api/v1/admin/config/shift-templates/${id}/duplicate`, {});
     return extractOne(res) as ShiftTemplate;
+  },
+
+  async impact(id: string): Promise<ShiftTemplateImpact> {
+    const res = await api.get<unknown>(`/api/v1/admin/config/shift-templates/${id}/impact`);
+    return extractOne(res) as ShiftTemplateImpact;
   },
 
   async remove(id: string): Promise<void> {

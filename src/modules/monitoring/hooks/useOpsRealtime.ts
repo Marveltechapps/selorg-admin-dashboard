@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getSocket } from "@/lib/socket";
+import { useSessionStore } from "@/store/sessionStore";
+import { useUiStore } from "@/store/uiStore";
 
 type Listener = () => void;
 
@@ -38,10 +40,17 @@ export function useOpsRealtime(): void {
 
     const onConnect = () => setLive(true);
     const onDisconnect = () => setLive(false);
-    const onUpdate = (payload: { scope?: string }) => {
+    const onUpdate = (payload: { scope?: string; event?: string; ownerId?: string; byId?: string; by?: string; order?: string }) => {
       const scope = payload?.scope;
+      const me = useSessionStore.getState().user?.id;
+      if (scope === "exceptions" && payload.event === "assigned" && me && payload.ownerId === me && payload.byId !== me) {
+        useUiStore.getState().pushToast(`${payload.by ?? "An admin"} assigned you the exception on ${payload.order ?? "an order"}`, "info");
+      }
       if (!scope || scope === "exceptions" || scope === "all") {
         void queryClient.invalidateQueries({ queryKey: ["monitoring-exceptions"] });
+      }
+      if (scope === "stall-network") {
+        void queryClient.invalidateQueries({ queryKey: ["stall-network"] });
       }
       if (!scope || scope === "scanner" || scope === "all") {
         void queryClient.invalidateQueries({ queryKey: ["scanner-live"] });

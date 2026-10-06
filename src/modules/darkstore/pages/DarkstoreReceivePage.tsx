@@ -1,99 +1,21 @@
 import { useState } from "react";
-import { CheckCircle, RefreshCw, AlertTriangle, ChevronDown, ChevronUp, PackageCheck, ArrowRight } from "lucide-react";
+import { CheckCircle, RefreshCw, ChevronDown, ChevronUp, PackageCheck, ArrowRight } from "lucide-react";
 import { useDarkstoreWDRequests, useReceiveWDTransfer, useDarkstoreWDTransferLogs } from "@/modules/darkstore/hooks/useWDTransferRequests";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
+import { ReceiveShipmentDialog } from "@/modules/darkstore/components/ReceiveShipmentDialog";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { ActionTimeline } from "@/components/ui/ActionTimeline";
 import { useUiStore } from "@/store/uiStore";
+import { usePermission } from "@/hooks/usePermission";
 import type { WDTransferRequest } from "@/types/warehouse";
-
-// ── Receive dialog ─────────────────────────────────────────────────────────────
-
-function ReceiveDialog({
-  request, open, onClose, onConfirm, loading,
-}: {
-  request: WDTransferRequest; open: boolean; onClose: () => void;
-  onConfirm: (items: Array<{ sku: string; received_qty: number }>) => void; loading: boolean;
-}) {
-  const [qtys, setQtys] = useState<Record<string, number>>(
-    Object.fromEntries(request.items.map((i) => [i.sku, i.packed_qty])),
-  );
-  const hasMismatch = request.items.some((i) => (qtys[i.sku] ?? i.packed_qty) !== i.packed_qty);
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => !v && onClose()}
-      title={`Receive & Verify — ${request.transfer_id}`}
-      description="Check each item against packed quantities. Edit received qty if there's a shortfall or damage."
-      footer={
-        <>
-          <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button size="sm" variant="primary" isLoading={loading}
-            onClick={() => onConfirm(request.items.map((i) => ({ sku: i.sku, received_qty: qtys[i.sku] ?? i.packed_qty })))}>
-            <CheckCircle size={13} /> Confirm Receipt &amp; Update Stock
-          </Button>
-        </>
-      }
-    >
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {request.driver_name && (
-          <div style={{ background: "var(--soft)", borderRadius: 8, padding: "8px 12px", fontSize: 12, display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <span>Driver: <strong>{request.driver_name}</strong></span>
-            {request.driver_phone && <span>{request.driver_phone}</span>}
-            {request.vehicle_no && <span>Vehicle: <strong>{request.vehicle_no}</strong></span>}
-            {request.dispatch_date && <span>Dispatched: {new Date(request.dispatch_date).toLocaleString()}</span>}
-          </div>
-        )}
-        {hasMismatch && (
-          <div style={{ background: "#fef3c7", border: "1px solid #f59e0b", borderRadius: 8, padding: "8px 12px", fontSize: 12, display: "flex", gap: 8, alignItems: "center", color: "#92400e" }}>
-            <AlertTriangle size={14} /> Quantity mismatch — stock will update using your verified quantities.
-          </div>
-        )}
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
-          <thead>
-            <tr style={{ borderBottom: "1px solid var(--border)" }}>
-              {["SKU", "Product", "Packed", "Received Qty"].map((h, i) => (
-                <th key={h} style={{ textAlign: i < 2 ? "left" : "right", padding: "6px 8px", fontWeight: 700 }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {request.items.map((item) => {
-              const received = qtys[item.sku] ?? item.packed_qty;
-              const mismatch = received !== item.packed_qty;
-              return (
-                <tr key={item.sku} style={{ borderBottom: "1px solid var(--border-soft)" }}>
-                  <td style={{ padding: "6px 8px", fontFamily: "var(--font-mono)", fontSize: 11 }}>{item.sku}</td>
-                  <td style={{ padding: "6px 8px" }}>{item.product_name || "—"}</td>
-                  <td style={{ padding: "6px 8px", textAlign: "right", color: "var(--mu)" }}>{item.packed_qty}</td>
-                  <td style={{ padding: "6px 8px", textAlign: "right" }}>
-                    <input type="number" min={0} value={received}
-                      onChange={(e) => setQtys((p) => ({ ...p, [item.sku]: Number(e.target.value) }))}
-                      style={{ width: 64, fontSize: 12, padding: "3px 6px", border: `1px solid ${mismatch ? "#f59e0b" : "var(--border)"}`, borderRadius: 4, textAlign: "right", background: mismatch ? "#fef3c7" : "inherit" }}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: "8px 12px", fontSize: 12, color: "#166534" }}>
-          ✅ After confirmation: warehouse stock decreases and your store stock increases automatically.
-        </div>
-      </div>
-    </Dialog>
-  );
-}
 
 // ── Awaiting receipt card ──────────────────────────────────────────────────────
 
-function AwaitingCard({ request, storeId, onReceive }: { request: WDTransferRequest; storeId: string; onReceive: (r: WDTransferRequest) => void }) {
+function AwaitingCard({ request, storeId, onReceive }: { request: WDTransferRequest; storeId: string; onReceive?: (r: WDTransferRequest) => void }) {
   const [showLog, setShowLog] = useState(false);
   const { data: logs = [], isLoading: logsLoading } = useDarkstoreWDTransferLogs(request.transfer_id, storeId, showLog);
   const totalPacked = request.items.reduce((s, i) => s + i.packed_qty, 0);
@@ -113,9 +35,11 @@ function AwaitingCard({ request, storeId, onReceive }: { request: WDTransferRequ
             {request.vehicle_no && <span>Vehicle: {request.vehicle_no}</span>}
           </div>
         </div>
-        <Button size="sm" variant="primary" onClick={() => onReceive(request)}>
-          <CheckCircle size={12} /> Receive &amp; Verify
-        </Button>
+        {onReceive && (
+          <Button size="sm" variant="primary" onClick={() => onReceive(request)}>
+            <CheckCircle size={12} /> Receive &amp; Verify
+          </Button>
+        )}
       </div>
 
       <div style={{ borderTop: "1px solid var(--border)", padding: "8px 16px" }}>
@@ -169,7 +93,7 @@ function ReceivedCard({ request }: { request: WDTransferRequest }) {
             <Badge label="Stock Updated" tone="green" />
           </div>
           <div style={{ fontSize: 12, color: "var(--mu)", display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <span>{request.items.length} SKU(s) · {totalReceived} units moved to store</span>
+            <span>{request.items.length} SKU(s) · {totalReceived} unit{totalReceived === 1 ? "" : "s"} moved to store</span>
             <span>Received {receivedAt}</span>
             {request.driver_name && <span>Driver: {request.driver_name}</span>}
           </div>
@@ -177,7 +101,7 @@ function ReceivedCard({ request }: { request: WDTransferRequest }) {
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 700, color: "#16a34a" }}>
             <PackageCheck size={13} />
-            {totalReceived} units added to Store Products
+            {totalReceived} unit{totalReceived === 1 ? "" : "s"} added to Store Products
           </div>
           {expanded ? <ChevronUp size={14} style={{ color: "var(--mu)" }} /> : <ChevronDown size={14} style={{ color: "var(--mu)" }} />}
         </div>
@@ -239,6 +163,9 @@ export function DarkstoreReceivePage() {
 
   const receiveTransfer = useReceiveWDTransfer(storeId);
   const pushToast = useUiStore((s) => s.pushToast);
+  const { can } = usePermission();
+  const canReceive = can("ds-receive", "approve");
+  const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
   const [receiveTarget, setReceiveTarget] = useState<WDTransferRequest | null>(null);
 
   const isLoading = loadingDispatched || loadingCompleted;
@@ -310,7 +237,7 @@ export function DarkstoreReceivePage() {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {dispatched.map((r) => (
-              <AwaitingCard key={r.transfer_id} request={r} storeId={storeId} onReceive={(req) => setReceiveTarget(req)} />
+              <AwaitingCard key={r.transfer_id} request={r} storeId={storeId} onReceive={canReceive ? (req) => setReceiveTarget(req) : undefined} />
             ))}
           </div>
         )
@@ -329,25 +256,29 @@ export function DarkstoreReceivePage() {
       )}
 
       {receiveTarget && (
-        <ReceiveDialog
+        <ReceiveShipmentDialog
           request={receiveTarget}
           open={!!receiveTarget}
           onClose={() => setReceiveTarget(null)}
           loading={receiveTransfer.isPending}
-          onConfirm={(items) =>
+          onConfirm={(items) => {
+            const id = receiveTarget.transfer_id;
+            const units = items.reduce((s, i) => s + i.received_qty, 0);
             receiveTransfer.mutate(
-              { id: receiveTarget.transfer_id, items },
+              { id, items },
               {
                 onSuccess: () => {
-                  pushToast(`${receiveTarget.transfer_id} received — stock added to store`, "success");
+                  pushToast(`${id} received — ${units} unit${units === 1 ? "" : "s"} added to store stock`, "success");
                   setReceiveTarget(null);
-                  void refetchDispatched();
-                  void refetchCompleted();
+                  setTab("received");
                 },
-                onError: () => pushToast("Failed to confirm receipt", "error"),
+                onError: (err) => {
+                  pushToast(`Couldn't confirm receipt: ${errorText(err)}`, "error");
+                  void refetchDispatched();
+                },
               },
-            )
-          }
+            );
+          }}
         />
       )}
     </div>

@@ -124,21 +124,28 @@ export function useStagingRackReport(darkStoreId?: string) {
   });
 }
 
+function invalidateRacks(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["staging-racks"] });
+  qc.invalidateQueries({ queryKey: ["staging-racks-report"] });
+}
+
 export function useCreateStagingRack() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: StagingRackInput) =>
       api.post<{ data: StagingRackRecord }>("/api/v1/admin/staging-racks", input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["staging-racks"] }),
+    onSuccess: () => invalidateRacks(qc),
   });
 }
+
+export type StagingRackPatch = Partial<Pick<StagingRackRecord, "name" | "zone" | "bagSlots" | "status">>;
 
 export function useUpdateStagingRack() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: Partial<Pick<StagingRackRecord, "name" | "zone" | "bagSlots" | "status">> }) =>
+    mutationFn: ({ id, patch }: { id: string; patch: StagingRackPatch }) =>
       api.put<{ data: StagingRackRecord }>(`/api/v1/admin/staging-racks/${id}`, patch),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["staging-racks"] }),
+    onSuccess: () => invalidateRacks(qc),
   });
 }
 
@@ -147,7 +154,7 @@ export function useMarkLabelPrinted() {
   return useMutation({
     mutationFn: (id: string) =>
       api.patch<{ data: StagingRackRecord }>(`/api/v1/admin/staging-racks/${id}/print-label`, {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["staging-racks"] }),
+    onSuccess: () => invalidateRacks(qc),
   });
 }
 
@@ -155,8 +162,15 @@ export function useDeleteStagingRack() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.delete<{ success: boolean }>(`/api/v1/admin/staging-racks/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["staging-racks"] }),
+    onSuccess: () => invalidateRacks(qc),
   });
+}
+
+/** Racks 001–100 are the store's standard dispatch pool; the API recreates them, so they can't be deleted. */
+export function isDispatchPoolRack(rackIdentifier: string): boolean {
+  if (!/^\d{3}$/.test(rackIdentifier)) return false;
+  const n = Number(rackIdentifier);
+  return n >= 1 && n <= 100;
 }
 
 export function useRackStoreSummaries() {

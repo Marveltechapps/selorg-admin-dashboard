@@ -8,6 +8,7 @@ import {
   usePromoStats,
   useSetCampaignStatus,
   useCreateCoupon,
+  useUpdateCoupon,
   useDeleteCoupon,
 } from "@/modules/catalog/hooks/usePromotions";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -22,7 +23,7 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import type { PromoCard, PromoKind } from "@/types/promotions";
+import type { CouponFormValues, PromoCard, PromoKind } from "@/types/promotions";
 import type { WorkspaceCell, WorkspaceRow } from "@/types/common";
 import styles from "./PromotionsPage.module.css";
 
@@ -58,6 +59,8 @@ function CampaignGrid({
   pendingCode,
   onToggle,
   onDelete,
+  onEdit,
+  onEnd,
 }: {
   kind: PromoKind;
   cards: PromoCard[];
@@ -65,6 +68,8 @@ function CampaignGrid({
   pendingCode: string | undefined;
   onToggle: (card: PromoCard) => void;
   onDelete?: (card: PromoCard) => void;
+  onEdit?: (card: PromoCard) => void;
+  onEnd?: (card: PromoCard) => void;
 }) {
   if (cards.length === 0) {
     return <EmptyState title={`No ${kind === "coupon" ? "coupons" : "promotions"} yet`} />;
@@ -127,6 +132,16 @@ function CampaignGrid({
                     {isLive ? "Pause" : "Activate"}
                   </Button>
                 ) : null}
+                {kind === "coupon" && card.id && card.form && onEdit ? (
+                  <Button size="sm" variant="secondary" onClick={() => onEdit(card)}>
+                    Edit
+                  </Button>
+                ) : null}
+                {canToggle && kind === "coupon" && onEnd ? (
+                  <Button size="sm" variant="secondary" onClick={() => onEnd(card)}>
+                    End
+                  </Button>
+                ) : null}
                 {kind === "coupon" && card.id && onDelete ? (
                   <Button size="sm" variant="danger" onClick={() => onDelete(card)}>
                     Delete
@@ -141,40 +156,52 @@ function CampaignGrid({
   );
 }
 
-function CreateCouponModal({
+function CouponFormModal({
+  initial,
   onClose,
-  onCreate,
+  onSubmit,
   isLoading,
 }: {
+  initial?: CouponFormValues;
   onClose: () => void;
-  onCreate: (data: { code: string; name: string; discountType: "percent" | "flat" | "free_delivery"; discountValue: number; minOrderAmount: number; validFrom: string; validTo: string }) => void;
+  onSubmit: (data: CouponFormValues) => void;
   isLoading: boolean;
 }) {
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [discountType, setDiscountType] = useState<"percent" | "flat" | "free_delivery">("percent");
-  const [discountValue, setDiscountValue] = useState("");
-  const [minOrder, setMinOrder] = useState("");
-  const [validFrom, setValidFrom] = useState("");
-  const [validTo, setValidTo] = useState("");
+  const isEdit = Boolean(initial);
+  const [code, setCode] = useState(initial?.code ?? "");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [discountType, setDiscountType] = useState<CouponFormValues["discountType"]>(initial?.discountType ?? "percent");
+  const [discountValue, setDiscountValue] = useState(initial ? String(initial.discountValue) : "");
+  const [minOrder, setMinOrder] = useState(initial?.minOrderAmount ? String(initial.minOrderAmount) : "");
+  const [validFrom, setValidFrom] = useState(initial?.validFrom ?? "");
+  const [validTo, setValidTo] = useState(initial?.validTo ?? "");
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!code.trim() || !discountValue) return;
-    onCreate({ code: code.trim().toUpperCase(), name: name.trim(), discountType, discountValue: Number(discountValue), minOrderAmount: Number(minOrder) || 0, validFrom, validTo });
+    const isFreeDelivery = discountType === "free_delivery";
+    if (!code.trim() || (!isFreeDelivery && !discountValue)) return;
+    onSubmit({
+      code: code.trim().toUpperCase(),
+      name: name.trim(),
+      discountType,
+      discountValue: isFreeDelivery ? 0 : Number(discountValue),
+      minOrderAmount: Number(minOrder) || 0,
+      validFrom,
+      validTo,
+    });
   }
 
   return (
     <div className={styles.modalOverlay} onClick={onClose}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <div className={styles.modalHeader}>
-          <span className={styles.modalTitle}>New coupon</span>
+          <span className={styles.modalTitle}>{isEdit ? `Edit coupon — ${initial?.code}` : "New coupon"}</span>
           <button type="button" className={styles.modalClose} onClick={onClose}><X size={16} /></button>
         </div>
         <form onSubmit={submit} className={styles.modalForm}>
           <div className={styles.formRow}>
             <label className={styles.formLabel}>Code *</label>
-            <input className={styles.formInput} placeholder="e.g. SAVE20" value={code} onChange={e => setCode(e.target.value.toUpperCase())} required />
+            <input className={styles.formInput} placeholder="e.g. SAVE20" value={code} onChange={e => setCode(e.target.value.toUpperCase())} required readOnly={isEdit} />
           </div>
           <div className={styles.formRow}>
             <label className={styles.formLabel}>Name</label>
@@ -210,7 +237,7 @@ function CreateCouponModal({
           </div>
           <div className={styles.modalActions}>
             <Button size="sm" type="button" onClick={onClose}>Cancel</Button>
-            <Button size="sm" variant="primary" type="submit" isLoading={isLoading}>Create coupon</Button>
+            <Button size="sm" variant="primary" type="submit" isLoading={isLoading}>{isEdit ? "Save changes" : "Create coupon"}</Button>
           </div>
         </form>
       </div>
@@ -225,6 +252,9 @@ export function PromotionsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<PromoCard | null>(null);
   const deleteCoupon = useDeleteCoupon();
+  const [editing, setEditing] = useState<PromoCard | null>(null);
+  const [pendingEnd, setPendingEnd] = useState<PromoCard | null>(null);
+  const updateCoupon = useUpdateCoupon();
 
   const { data: stats } = usePromoStats();
   const { data: coupons, isLoading: couponsLoading, isError: couponsError, refetch: refetchCoupons } = useCoupons();
@@ -302,6 +332,8 @@ export function PromotionsPage() {
             pendingCode={pendingCode}
             onToggle={toggle}
             onDelete={setPendingDelete}
+            onEdit={setEditing}
+            onEnd={setPendingEnd}
           />
         )
       ) : null}
@@ -356,13 +388,29 @@ export function PromotionsPage() {
       ) : null}
 
       {showCreate && (
-        <CreateCouponModal
+        <CouponFormModal
           isLoading={createCoupon.isPending}
           onClose={() => setShowCreate(false)}
-          onCreate={(data) => {
+          onSubmit={(data) => {
             createCoupon.mutate(data, {
               onSuccess: () => { pushToast("Coupon created", "success"); setShowCreate(false); setTab("Coupons"); },
               onError: (err) => pushToast((err as Error).message || "Couldn't create coupon", "error"),
+            });
+          }}
+        />
+      )}
+
+      {editing?.id && editing.form && (
+        <CouponFormModal
+          key={editing.id}
+          initial={editing.form}
+          isLoading={updateCoupon.isPending}
+          onClose={() => setEditing(null)}
+          onSubmit={({ code: _code, ...input }: CouponFormValues) => {
+            if (!editing.id) return;
+            updateCoupon.mutate({ id: editing.id, input }, {
+              onSuccess: () => { pushToast(`${editing.code} updated`, "success"); setEditing(null); },
+              onError: (err) => pushToast((err as Error).message || "Couldn't update coupon", "error"),
             });
           }}
         />
@@ -421,6 +469,28 @@ export function PromotionsPage() {
             },
             onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't delete this coupon", "error"),
           });
+        }}
+      />
+      <ConfirmDialog
+        open={pendingEnd !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingEnd(null);
+        }}
+        title={`End campaign ${pendingEnd?.code ?? ""}?`}
+        description="Customers can no longer redeem it. The campaign is marked Expired and can't be reactivated."
+        confirmLabel="End campaign"
+        tone="danger"
+        isLoading={setStatus.isPending}
+        onConfirm={() => {
+          if (!pendingEnd) return;
+          const card = pendingEnd;
+          setStatus.mutate(
+            { kind: card.kind, code: card.id ?? card.code, action: "end" },
+            {
+              onSuccess: () => { pushToast(`${card.code} ended`, "success"); setPendingEnd(null); },
+              onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't end this campaign", "error"),
+            },
+          );
         }}
       />
     </div>

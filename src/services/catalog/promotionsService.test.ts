@@ -1,5 +1,24 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockPromotionsService } from "@/services/catalog/promotionsService.mock";
+
+vi.mock("@/services/catalog/promotionsSeed", () => {
+  const card = (kind: "coupon" | "promotion", code: string, label: string, tone: "green" | "amber") => ({
+    kind,
+    code,
+    type: "Flat",
+    scope: "All",
+    value: "₹50",
+    minOrder: "₹199",
+    usage: "0",
+    window: "Oct 1 – Oct 31",
+    status: { label, tone },
+  });
+  return {
+    SEED_COUPONS: [card("coupon", "LIVE50", "Live", "green"), card("coupon", "SOON50", "Scheduled", "amber")],
+    SEED_PROMOTIONS: [card("promotion", "PROMO-LIVE", "Live", "green")],
+    SEED_BANNERS: [],
+  };
+});
 
 describe("mockPromotionsService", () => {
   beforeEach(() => {

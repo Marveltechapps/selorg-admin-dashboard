@@ -18,6 +18,21 @@ export interface PromoCard {
   usage: string;
   window: string;
   status: Badge;
+  /** Raw values used to prefill the edit form (real coupons only). */
+  form?: CouponFormValues;
+}
+
+export type CampaignAction = "pause" | "activate" | "end";
+
+export interface CouponFormValues {
+  code: string;
+  name: string;
+  discountType: "percent" | "flat" | "free_delivery";
+  discountValue: number;
+  minOrderAmount: number;
+  /** yyyy-mm-dd, or "" when unset */
+  validFrom: string;
+  validTo: string;
 }
 
 /** A banner in the "Banners" tab — rendered as a simpler card row (name, slot, views, window,

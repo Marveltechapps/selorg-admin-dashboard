@@ -3,6 +3,8 @@ import styles from "./ActionTimeline.module.css";
 
 const ACTION_ICON: Record<string, string> = {
   created: "🛒",
+  updated: "✏️",
+  cancelled: "🚫",
   accepted: "✅",
   rejected: "❌",
   packed: "📦",

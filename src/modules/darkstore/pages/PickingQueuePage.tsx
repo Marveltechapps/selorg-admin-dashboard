@@ -1,21 +1,22 @@
 import { useState, useMemo } from "react";
-import { usePickingOrders, useReassignPicker } from "@/modules/darkstore/hooks/usePicking";
+import { usePickingOrders } from "@/modules/darkstore/hooks/usePicking";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { usePermission } from "@/hooks/usePermission";
-import { useUiStore } from "@/store/uiStore";
 import type { PickingOrder } from "@/types/darkstore";
 import type { KpiStat } from "@/types/common";
 import styles from "./PickingQueuePage.module.css";
 
-const TABS = ["Picking queue", "Packing", "Picker performance", "Exceptions"];
+const TABS = ["Picking queue", "Picked", "Picker performance", "Exceptions"];
+
+function localDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDay(new Date());
 }
 
 function progressColor(pct: number): string {
@@ -24,20 +25,9 @@ function progressColor(pct: number): string {
   return "var(--red-tx)";
 }
 
-function ProgressCard({
-  order,
-  canAssign,
-  onReassign,
-  isPending,
-  availablePickers,
-}: {
-  order: PickingOrder;
-  canAssign: boolean;
-  onReassign?: (id: string, picker: string) => void;
-  isPending?: boolean;
-  availablePickers?: string[];
-}) {
+function ProgressCard({ order }: { order: PickingOrder }) {
   const pct = order.items > 0 ? Math.round((order.picked / order.items) * 100) : 0;
+  const remaining = order.items - order.picked;
   return (
     <Card className={styles.progressCard}>
       <div className={styles.cardTop}>
@@ -46,7 +36,8 @@ function ProgressCard({
       </div>
       <div className={styles.cardMeta}>{order.store}</div>
       <div className={styles.cardMeta}>
-        {order.picker !== "—" ? order.picker : "Unassigned"} · Started {order.started} · {order.elapsed} elapsed
+        {order.picker !== "—" ? order.picker : "Unassigned"}
+        {order.stage === "Pending pick" ? "" : ` · Started ${order.started} · ${order.elapsed}`}
       </div>
 
       <div className={styles.barRow}>
@@ -57,26 +48,15 @@ function ProgressCard({
           {order.picked} / {order.items}
         </span>
       </div>
-      <div className={styles.remaining} data-done={order.items - order.picked <= 0}>
-        {order.items - order.picked > 0
-          ? `${order.items - order.picked} item(s) still to pick`
-          : "All items picked"}
+      <div className={styles.remaining} data-done={order.stage === "Picked" && remaining <= 0}>
+        {order.stage === "Pending pick"
+          ? "Waiting on the handheld"
+          : order.stage === "Picked"
+            ? remaining > 0
+              ? `Completed ${remaining} item(s) short`
+              : "All items picked"
+            : `${remaining} item(s) still to pick`}
       </div>
-
-      {canAssign && onReassign ? (
-        <div className={styles.cardActions}>
-          <Button
-            size="sm"
-            isLoading={isPending}
-            onClick={() => {
-              const others = (availablePickers ?? []).filter((p) => p !== order.picker);
-              onReassign(order.id, others[0] ?? order.picker);
-            }}
-          >
-            Reassign picker
-          </Button>
-        </div>
-      ) : null}
     </Card>
   );
 }
@@ -88,11 +68,7 @@ export function PickingQueuePage() {
   const [statusFilter, setStatusFilter] = useState("All");
 
   const { data: orders, isLoading, isError, refetch } = usePickingOrders(date);
-  const reassign = useReassignPicker();
-  const { can } = usePermission();
-  const pushToast = useUiStore((s) => s.pushToast);
   const [tab, setTab] = useState(TABS[0] ?? "Picking queue");
-  const [reassigningId, setReassigningId] = useState<string | undefined>(undefined);
 
   const allOrders = orders ?? [];
 
@@ -109,7 +85,7 @@ export function PickingQueuePage() {
   const filtered = useMemo(() => {
     return allOrders.filter((o) => {
       // Client-side date guard in case the API doesn't honour the date param
-      if (o.createdAt && o.createdAt.slice(0, 10) !== date) return false;
+      if (o.createdAt && localDay(new Date(o.createdAt)) !== date) return false;
       if (storeFilter !== "All" && o.store !== storeFilter) return false;
       if (pickerFilter !== "All" && o.picker !== pickerFilter) return false;
       if (statusFilter !== "All" && o.status.label !== statusFilter) return false;
@@ -118,13 +94,11 @@ export function PickingQueuePage() {
   }, [allOrders, date, storeFilter, pickerFilter, statusFilter]);
 
   const kpis = useMemo((): KpiStat[] => {
-    const pendingPicking = filtered.filter((o) => o.tab === "Picking queue").length;
-    const pendingPacking = filtered.filter((o) => o.tab === "Packing").length;
-    const ready = filtered.filter((o) => o.status.label === "Ready").length;
+    const count = (stage: PickingOrder["stage"]) => String(filtered.filter((o) => o.stage === stage).length);
     return [
-      { label: "Pending picking", value: String(pendingPicking) },
-      { label: "Pending packing", value: String(pendingPacking) },
-      { label: "Ready", value: String(ready) },
+      { label: "Pending pick", value: count("Pending pick") },
+      { label: "In picking", value: count("In picking") },
+      { label: "Picked", value: count("Picked") },
     ];
   }, [filtered]);
 
@@ -154,24 +128,8 @@ export function PickingQueuePage() {
   if (isLoading) return <CardSkeleton />;
   if (isError || !orders) return <ErrorState message="Couldn't load the picking queue." onRetry={() => refetch()} />;
 
-  const canAssign = can("picking", "assign");
-
-  function handleReassign(id: string, picker: string) {
-    setReassigningId(id);
-    reassign.mutate(
-      { id, picker },
-      {
-        onSuccess: () => {
-          pushToast(`${id} reassigned to ${picker}`, "success");
-          setReassigningId(undefined);
-        },
-        onError: () => setReassigningId(undefined),
-      }
-    );
-  }
-
   const queueOrders = filtered.filter((o) => o.tab === "Picking queue");
-  const packingOrders = filtered.filter((o) => o.tab === "Packing");
+  const pickedOrders = filtered.filter((o) => o.tab === "Picked");
   const exceptionOrders = filtered.filter((o) => o.tab === "Exceptions");
 
   return (
@@ -231,24 +189,17 @@ export function PickingQueuePage() {
         ) : (
           <div className={styles.cardGrid}>
             {queueOrders.map((order) => (
-              <ProgressCard
-                key={order.id}
-                order={order}
-                canAssign={canAssign}
-                onReassign={handleReassign}
-                isPending={reassign.isPending && reassigningId === order.id}
-                availablePickers={pickers.filter((p) => p !== "All")}
-              />
+              <ProgressCard key={order.id} order={order} />
             ))}
           </div>
         )
-      ) : tab === "Packing" ? (
-        packingOrders.length === 0 ? (
-          <EmptyState title="Nothing in packing right now" />
+      ) : tab === "Picked" ? (
+        pickedOrders.length === 0 ? (
+          <EmptyState title="No picked orders yet" />
         ) : (
           <div className={styles.cardGrid}>
-            {packingOrders.map((order) => (
-              <ProgressCard key={order.id} order={order} canAssign={false} />
+            {pickedOrders.map((order) => (
+              <ProgressCard key={order.id} order={order} />
             ))}
           </div>
         )

@@ -6,25 +6,12 @@ describe("mockPickingService", () => {
     localStorage.clear();
   });
 
-  it("reassigns a picker on a queued order", async () => {
+  it("derives a picking stage that matches each order's progress", async () => {
     const orders = await mockPickingService.list();
-    const target = orders.find((o) => o.tab === "Picking queue")!;
-
-    const updated = await mockPickingService.reassignPicker(target.id, "Anita S.");
-    expect(updated.picker).toBe("Anita S.");
-  });
-
-  it("moves a pending order to assigned once it has a picker", async () => {
-    const orders = await mockPickingService.list();
-    const pending = orders.find((o) => o.status.label === "Pending")!;
-    expect(pending).toBeDefined();
-
-    const updated = await mockPickingService.reassignPicker(pending.id, "Suresh P.");
-    expect(updated.status.label).toBe("Assigned");
-    expect(updated.status.tone).toBe("blue");
-  });
-
-  it("throws for an unknown order id", async () => {
-    await expect(mockPickingService.reassignPicker("SEL-000000", "Ravi M.")).rejects.toThrow();
+    expect(orders.length).toBeGreaterThan(0);
+    for (const o of orders) {
+      if (o.tab === "Picked") expect(o.stage).toBe("Picked");
+      if (o.stage === "Pending pick") expect(o.picked).toBe(0);
+    }
   });
 });

@@ -36,6 +36,15 @@ export function useAssignAgent(kind: SupportWorkerKind) {
   });
 }
 
+export function useSupportAgents(kind: SupportWorkerKind, enabled: boolean) {
+  return useQuery({
+    queryKey: ["support-agents", kind],
+    queryFn: () => supportTicketService.listAgents(kind),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 export function useSetTicketStatus(kind: SupportWorkerKind) {
   const queryClient = useQueryClient();
   return useMutation({

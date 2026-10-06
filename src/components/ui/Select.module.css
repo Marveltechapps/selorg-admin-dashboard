@@ -34,6 +34,12 @@
   overflow: hidden;
   z-index: 200;
   min-width: var(--radix-select-trigger-width);
+  max-height: min(320px, var(--radix-select-content-available-height));
+}
+
+.viewport {
+  max-height: inherit;
+  overflow-y: auto;
 }
 
 .item {

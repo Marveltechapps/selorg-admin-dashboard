@@ -1,6 +1,17 @@
 import { api } from "@/lib/apiClient";
-import type { PickingOrder } from "@/types/darkstore";
+import type { Badge } from "@/types/common";
+import type { PickingOrder, PickingStage } from "@/types/darkstore";
 import type { PickingService } from "./pickingService";
+
+interface RawPickTicket {
+  status?: string;
+  pickerName?: string | null;
+  assignedAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  units?: number;
+  scannedUnits?: number;
+}
 
 interface RawAdminOrder {
   _id?: string;
@@ -9,91 +20,88 @@ interface RawAdminOrder {
   status?: string;
   storeId?: string;
   store_id?: string;
-  customer_name?: string;
-  pickerAssignment?: { pickerName?: string };
-  assignee?: { name?: string };
-  pickingData?: { startTime?: string; missingItems?: unknown[] };
-  items?: unknown[];
+  store_code?: string;
+  pickTicket?: RawPickTicket;
+  items?: Array<{ quantity?: number }>;
   createdAt?: string;
   [key: string]: unknown;
 }
 
-function elapsedSince(iso?: string): string {
-  if (!iso) return "—";
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+const PICKED_TICKET_STATUSES = new Set(["completed", "photo_verified", "rack_assigned", "handed_off"]);
+const IN_PICKING_TICKET_STATUSES = new Set(["bag_scanned", "picking"]);
+const SLOW_PICK_MINUTES = 20;
+
+function minutesSince(iso?: string | null, until?: string | null): number | null {
+  if (!iso) return null;
+  const end = until ? new Date(until).getTime() : Date.now();
+  return Math.max(0, Math.round((end - new Date(iso).getTime()) / 60000));
+}
+
+function formatDuration(mins: number | null): string {
+  if (mins === null) return "—";
   if (mins < 60) return `${mins}m`;
   return `${Math.floor(mins / 60)}h ${mins % 60}m`;
 }
 
-function formatTime(iso?: string): string {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
-  } catch {
-    return "—";
-  }
+function formatTime(iso?: string | null): string {
+  if (!iso) return "Not started";
+  return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-function toPickingTab(status?: string): PickingOrder["tab"] {
-  const s = (status ?? "").toLowerCase();
-  if (s === "getting-packed") return "Packing";
-  if (s === "pending" || s === "confirmed") return "Picking queue";
-  return "Picking queue";
+function stageOf(ticket?: RawPickTicket): PickingStage {
+  const s = (ticket?.status ?? "").toLowerCase();
+  if (PICKED_TICKET_STATUSES.has(s)) return "Picked";
+  if (IN_PICKING_TICKET_STATUSES.has(s)) return "In picking";
+  return "Pending pick";
 }
 
-function toPickingBadge(status?: string): PickingOrder["status"] {
-  const s = (status ?? "").toLowerCase();
-  if (s === "getting-packed") return { label: "Packing", tone: "amber" };
-  if (s === "confirmed") return { label: "Assigned", tone: "green" };
-  return { label: "Pending", tone: "amber" };
+function badgeOf(stage: PickingStage, ticket?: RawPickTicket): Badge {
+  if (stage === "Picked") return { label: "Picked", tone: "green" };
+  if (stage === "In picking") return { label: "In picking", tone: "blue" };
+  if (ticket?.pickerName) return { label: "Accepted", tone: "blue" };
+  return { label: "Waiting for picker", tone: "amber" };
 }
 
 function normalizeToPickingOrder(raw: RawAdminOrder): PickingOrder {
-  const id = raw.orderNumber ?? raw.order_id ?? String(raw._id ?? "");
-  const store = String(raw.storeId ?? raw.store_id ?? "—");
-  const picker =
-    raw.pickerAssignment?.pickerName ??
-    (raw.assignee as { name?: string } | undefined)?.name ??
-    "—";
-  const totalItems = Array.isArray(raw.items) ? raw.items.length : 0;
-  const missingCount = Array.isArray((raw.pickingData as { missingItems?: unknown[] } | undefined)?.missingItems)
-    ? ((raw.pickingData as { missingItems?: unknown[] }).missingItems ?? []).length
-    : 0;
-  const pickedItems = Math.max(0, totalItems - missingCount);
-  const startTime = (raw.pickingData as { startTime?: string } | undefined)?.startTime ?? raw.createdAt;
+  const ticket = raw.pickTicket;
+  const stage = stageOf(ticket);
+  const orderUnits = (raw.items ?? []).reduce((sum, i) => sum + (Number(i.quantity) || 1), 0);
+  const items = ticket?.units || orderUnits;
+  const picked = stage === "Pending pick" ? 0 : Math.min(items, ticket?.scannedUnits ?? 0);
+  const pickMinutes = minutesSince(ticket?.startedAt, ticket?.completedAt);
+  const isShort = stage === "Picked" && picked < items;
+  const isSlow = stage === "In picking" && (pickMinutes ?? 0) > SLOW_PICK_MINUTES;
 
   return {
-    id,
-    store,
-    picker,
-    items: totalItems,
-    picked: pickedItems,
-    started: formatTime(startTime),
-    elapsed: elapsedSince(startTime),
-    status: toPickingBadge(raw.status),
-    tab: toPickingTab(raw.status),
+    id: raw.orderNumber ?? raw.order_id ?? String(raw._id ?? ""),
+    store: raw.store_code || String(raw.storeId ?? raw.store_id ?? "—"),
+    picker: ticket?.pickerName || "—",
+    items,
+    picked,
+    started: formatTime(ticket?.startedAt),
+    elapsed: formatDuration(pickMinutes),
+    status: isShort ? { label: "Short pick", tone: "red" } : isSlow ? { label: "Slow pick", tone: "red" } : badgeOf(stage, ticket),
+    stage,
+    tab: isShort || isSlow ? "Exceptions" : stage === "Picked" ? "Picked" : "Picking queue",
     createdAt: raw.createdAt,
   };
+}
+
+function rows(res: { data?: RawAdminOrder[] } | RawAdminOrder[]): RawAdminOrder[] {
+  return Array.isArray(res) ? res : res.data ?? [];
 }
 
 export const realPickingService: PickingService = {
   async list(date?: string): Promise<PickingOrder[]> {
     const dateParam = date ? `&date=${date}` : "";
-    const [picking, packing] = await Promise.all([
-      api.get<{ data?: RawAdminOrder[] } | RawAdminOrder[]>(`/api/v1/admin/orders?status=confirmed&limit=100${dateParam}`).catch(() => [] as RawAdminOrder[]),
-      api.get<{ data?: RawAdminOrder[] } | RawAdminOrder[]>(`/api/v1/admin/orders?status=getting-packed&limit=100${dateParam}`).catch(() => [] as RawAdminOrder[]),
-    ]);
-
-    const pickingRaw = Array.isArray(picking) ? picking : (picking as { data?: RawAdminOrder[] }).data ?? [];
-    const packingRaw = Array.isArray(packing) ? packing : (packing as { data?: RawAdminOrder[] }).data ?? [];
-
-    return [...pickingRaw, ...packingRaw].map(normalizeToPickingOrder);
-  },
-
-  async reassignPicker(id: string, picker: string): Promise<PickingOrder> {
-    await api.post<unknown>(`/api/v1/admin/orders/${id}/reassign-picker`, { picker }).catch(() => null);
-    const res = await api.get<{ data?: RawAdminOrder } | RawAdminOrder>(`/api/v1/admin/orders/${id}`);
-    const raw = (res as { data?: RawAdminOrder }).data ?? (res as RawAdminOrder);
-    return normalizeToPickingOrder({ ...raw, pickerAssignment: { pickerName: picker } });
+    const statuses = ["confirmed", "getting-packed"];
+    const pages = await Promise.all(
+      statuses.map((s) =>
+        api
+          .get<{ data?: RawAdminOrder[] } | RawAdminOrder[]>(`/api/v1/admin/orders?status=${s}&limit=100${dateParam}`)
+          .then(rows),
+      ),
+    );
+    return pages.flat().map(normalizeToPickingOrder);
   },
 };

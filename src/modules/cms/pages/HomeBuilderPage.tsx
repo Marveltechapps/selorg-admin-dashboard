@@ -13,6 +13,7 @@ import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
@@ -38,7 +39,7 @@ const PALETTE = [
 ];
 
 const DETAIL_ACTIONS = [
-  "Upload banner",
+  "Edit",
   "Move up",
   "Move down",
   "Enable section",
@@ -58,6 +59,11 @@ function previewKind(component: string): "hero" | "scroll" | "strip" | "categori
   if (/product|collection/i.test(component)) return "products";
   if (/announcement|^text$/i.test(component)) return "text";
   return "block";
+}
+
+function isBannerComponent(component: string) {
+  const kind = previewKind(component);
+  return kind === "hero" || kind === "scroll" || kind === "strip";
 }
 
 function rupee(value: number) {
@@ -183,6 +189,8 @@ export function HomeBuilderPage() {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ViewMode>("workspace");
   const [composer, setComposer] = useState<{ component: string; section?: HomeSection } | null>(null);
+  const [pendingRemoveSection, setPendingRemoveSection] = useState<HomeSection | null>(null);
+  const [pendingRemoveSlide, setPendingRemoveSlide] = useState<{ section: HomeSection; bannerId: string; title: string } | null>(null);
   const setEnabled = useSetSectionEnabled();
   const moveSection = useMoveSection();
   const createSection = useCreateHomeSection();
@@ -251,7 +259,7 @@ export function HomeBuilderPage() {
       setSurface((current) => (current === "Web app home" ? "Customer app home" : "Web app home"));
       return;
     }
-    if (label === "Upload banner") {
+    if (label === "Edit") {
       setComposer({ component: section.component, section });
       return;
     }
@@ -277,12 +285,7 @@ export function HomeBuilderPage() {
       );
       return;
     }
-    if (label === "Remove section") {
-      removeSection.mutate(section.id, {
-        onSuccess: () => pushToast(`${section.section} removed from both homes`, "success"),
-        onError: fail,
-      });
-    }
+    if (label === "Remove section") setPendingRemoveSection(section);
   }
 
   return (
@@ -543,15 +546,7 @@ export function HomeBuilderPage() {
                       <button
                         type="button"
                         className={styles.slideRemove}
-                        onClick={() =>
-                          removeSlide.mutate(
-                            { sectionId: selected.id, bannerId: slide.id },
-                            {
-                              onSuccess: () => pushToast("Banner removed from both homes", "success"),
-                              onError: fail,
-                            },
-                          )
-                        }
+                        onClick={() => setPendingRemoveSlide({ section: selected, bannerId: slide.id, title: slide.title })}
                       >
                         Remove
                       </button>
@@ -571,7 +566,7 @@ export function HomeBuilderPage() {
                     data-primary={/publish|approve/i.test(label)}
                     onClick={() => runDetailAction(label, selected)}
                   >
-                    {label}
+                    {label === "Edit" ? (isBannerComponent(selected.component) ? "Edit banner" : "Edit section") : label}
                   </button>
                 ))}
               </div>
@@ -590,6 +585,55 @@ export function HomeBuilderPage() {
         }}
         pending={createSection.isPending || updateSection.isPending}
         onSubmit={publish}
+      />
+
+      <ConfirmDialog
+        open={pendingRemoveSection !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoveSection(null);
+        }}
+        title={`Remove ${pendingRemoveSection?.section ?? "section"}?`}
+        description="This takes the section off the customer app home and the web home immediately."
+        confirmLabel="Remove section"
+        tone="danger"
+        isLoading={removeSection.isPending}
+        onConfirm={() => {
+          const section = pendingRemoveSection;
+          if (!section) return;
+          removeSection.mutate(section.id, {
+            onSuccess: () => {
+              pushToast(`${section.section} removed from both homes`, "success");
+              setPendingRemoveSection(null);
+            },
+            onError: fail,
+          });
+        }}
+      />
+
+      <ConfirmDialog
+        open={pendingRemoveSlide !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoveSlide(null);
+        }}
+        title={`Remove banner ${pendingRemoveSlide?.title ?? ""}?`}
+        description={`This removes the banner from ${pendingRemoveSlide?.section.section ?? "the section"} on both homes immediately.`}
+        confirmLabel="Remove banner"
+        tone="danger"
+        isLoading={removeSlide.isPending}
+        onConfirm={() => {
+          const target = pendingRemoveSlide;
+          if (!target) return;
+          removeSlide.mutate(
+            { sectionId: target.section.id, bannerId: target.bannerId },
+            {
+              onSuccess: () => {
+                pushToast("Banner removed from both homes", "success");
+                setPendingRemoveSlide(null);
+              },
+              onError: fail,
+            },
+          );
+        }}
       />
     </div>
   );

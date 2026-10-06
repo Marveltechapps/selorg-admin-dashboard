@@ -42,6 +42,10 @@ function moduleLocationType(moduleId: ModuleId): LocationType | undefined {
   return parent ? moduleLocationType(parent) : undefined;
 }
 
+function isOwnWorkspace(moduleId: ModuleId): boolean {
+  return NAV_GROUPS.some((g) => g.ownWorkspace && g.items.some((i) => i.id === moduleId));
+}
+
 /**
  * Granted *and* inside the user's location class. A location-scoped account never sees the
  * other class's pages even if a role edit grants them; the API refuses that data anyway.
@@ -52,6 +56,7 @@ export function moduleVisible(
   moduleId: ModuleId,
 ): boolean {
   if (!hasPermission(permissions, moduleId, "view")) return false;
+  if (isOwnWorkspace(moduleId) && !hasGrant(permissions?.filter((p) => p !== "*"), moduleId, "view")) return false;
   const needed = moduleLocationType(moduleId);
   if (!needed || permissions?.includes("*")) return true;
   if (!scope) return false;

@@ -64,6 +64,11 @@ export const mockShiftsService: ShiftsService = {
     return copy;
   },
 
+  async impact() {
+    await mockDelay(120);
+    return { upcomingSlots: 0, bookedPickers: 0, inProgress: 0 };
+  },
+
   async remove(id) {
     await mockDelay(220);
     table.update((rows) => rows.filter((t) => t.id !== id));

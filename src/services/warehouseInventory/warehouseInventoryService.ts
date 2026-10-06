@@ -34,9 +34,8 @@ export interface AddWarehouseInventoryPayload {
 const BASE = "/api/v1/admin/store-warehouse/warehouse-inventory";
 
 export const warehouseInventoryService = {
-  async list(warehouseId?: string): Promise<{ items: WarehouseInventoryItem[]; total: number }> {
-    const params = warehouseId ? `?warehouseId=${encodeURIComponent(warehouseId)}` : "";
-    return api.get<{ items: WarehouseInventoryItem[]; total: number }>(BASE + params);
+  async list(warehouseId?: string, limit = 200): Promise<{ items: WarehouseInventoryItem[]; total: number }> {
+    return api.get<{ items: WarehouseInventoryItem[]; total: number }>(BASE, { warehouseId, limit });
   },
 
   async add(payload: AddWarehouseInventoryPayload): Promise<WarehouseInventoryItem> {

@@ -21,8 +21,8 @@ export function useWDTransferRequests(status?: string) {
 export function useAcceptWDTransfer() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, items }: { id: string; items?: Array<{ sku: string; approved_qty: number }> }) =>
-      wdTransferService.accept(id, items),
+    mutationFn: ({ id, items, note }: { id: string; items?: Array<{ sku: string; approved_qty: number }>; note?: string }) =>
+      wdTransferService.accept(id, items, note),
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   });
 }
@@ -30,7 +30,7 @@ export function useAcceptWDTransfer() {
 export function useRejectWDTransfer() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, notes }: { id: string; notes?: string }) => wdTransferService.reject(id, notes),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => wdTransferService.reject(id, reason),
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   });
 }

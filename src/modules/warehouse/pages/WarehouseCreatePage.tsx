@@ -10,7 +10,9 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { usePermission } from "@/hooks/usePermission";
+import { useUiStore } from "@/store/uiStore";
 import styles from "./WarehouseCreatePage.module.css";
 
 const EMPTY_FORM: WarehouseInput = {
@@ -31,6 +33,23 @@ const EMPTY_FORM: WarehouseInput = {
   max_orders_per_hour: 50,
 };
 
+function validateWarehouse(f: WarehouseInput): string | null {
+  if (f.name.trim().length < 2) return "Name must be at least 2 characters.";
+  if (!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(f.code.trim())) return "Code can use letters, numbers and hyphens (2-20 characters).";
+  if (f.address.trim().length < 5) return "Address is required.";
+  if (f.city.trim().length < 2) return "City is required.";
+  if (f.state.trim().length < 2) return "State is required.";
+  if (!/^[1-9]\d{5}$/.test(f.pincode.trim())) return "Enter a valid 6-digit pincode.";
+  if (!f.latitude || f.latitude < -90 || f.latitude > 90) return "Latitude must be between -90 and 90.";
+  if (!f.longitude || f.longitude < -180 || f.longitude > 180) return "Longitude must be between -180 and 180.";
+  if (!(f.service_radius_km >= 1 && f.service_radius_km <= 100)) return "Service radius must be 1-100 km.";
+  if (!f.open_time || !f.close_time || f.open_time >= f.close_time) return "Close time must be after open time.";
+  if (!Number.isInteger(f.max_orders_per_day) || f.max_orders_per_day < 1) return "Max orders per day must be a whole number of at least 1.";
+  if (!Number.isInteger(f.max_orders_per_hour) || f.max_orders_per_hour < 1) return "Max orders per hour must be a whole number of at least 1.";
+  if (f.max_orders_per_hour > f.max_orders_per_day) return "Orders per hour cannot exceed orders per day.";
+  return null;
+}
+
 export function WarehouseCreatePage() {
   const queryClient = useQueryClient();
   const { can } = usePermission();
@@ -41,6 +60,8 @@ export function WarehouseCreatePage() {
   const [editTarget, setEditTarget] = useState<Warehouse | null>(null);
   const [form, setForm] = useState<WarehouseInput>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Warehouse | null>(null);
+  const pushToast = useUiStore((s) => s.pushToast);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["warehouses-list"],
@@ -52,8 +73,10 @@ export function WarehouseCreatePage() {
 
   const createMutation = useMutation({
     mutationFn: warehouseCreateService.create,
-    onSuccess: () => {
+    onSuccess: (_res, input) => {
       queryClient.invalidateQueries({ queryKey: ["warehouses-list"] });
+      queryClient.invalidateQueries({ queryKey: ["warehouses-for-select"] });
+      pushToast(`Warehouse ${input.name} (${input.code}) created`, "success");
       closeForm();
     },
     onError: (err: Error) => setFormError(err.message ?? "Failed to create warehouse."),
@@ -62,16 +85,24 @@ export function WarehouseCreatePage() {
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Partial<WarehouseInput> }) =>
       warehouseCreateService.update(id, payload),
-    onSuccess: () => {
+    onSuccess: (_res, { payload }) => {
       queryClient.invalidateQueries({ queryKey: ["warehouses-list"] });
+      queryClient.invalidateQueries({ queryKey: ["warehouses-for-select"] });
+      pushToast(`${payload.name ?? "Warehouse"} updated`, "success");
       closeForm();
     },
     onError: (err: Error) => setFormError(err.message ?? "Failed to update warehouse."),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: warehouseCreateService.remove,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["warehouses-list"] }),
+    mutationFn: (wh: Warehouse) => warehouseCreateService.remove(wh._id),
+    onSuccess: (_res, wh) => {
+      queryClient.invalidateQueries({ queryKey: ["warehouses-list"] });
+      queryClient.invalidateQueries({ queryKey: ["warehouses-for-select"] });
+      pushToast(`${wh.name} deleted`, "success");
+      setPendingDelete(null);
+    },
+    onError: (err: Error) => pushToast(`Couldn't delete: ${err.message}`, "error"),
   });
 
   function nextCode(): string {
@@ -126,15 +157,22 @@ export function WarehouseCreatePage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim()) { setFormError("Name is required."); return; }
-    if (!form.code.trim()) { setFormError("Code is required."); return; }
-    if (!form.city.trim()) { setFormError("City is required."); return; }
-    if (!form.latitude || !form.longitude) { setFormError("Latitude and longitude are required."); return; }
+    const error = validateWarehouse(form);
+    if (error) { setFormError(error); return; }
     setFormError(null);
+    const payload: WarehouseInput = {
+      ...form,
+      name: form.name.trim(),
+      code: form.code.trim(),
+      address: form.address.trim(),
+      city: form.city.trim(),
+      state: form.state.trim(),
+      pincode: form.pincode.trim(),
+    };
     if (editTarget) {
-      updateMutation.mutate({ id: editTarget._id, payload: form });
+      updateMutation.mutate({ id: editTarget._id, payload });
     } else {
-      createMutation.mutate(form);
+      createMutation.mutate(payload);
     }
   }
 
@@ -212,7 +250,7 @@ export function WarehouseCreatePage() {
                   <button
                     type="button"
                     className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-                    onClick={() => { if (confirm(`Delete "${wh.name}"?`)) deleteMutation.mutate(wh._id); }}
+                    onClick={() => setPendingDelete(wh)}
                     title="Delete"
                   >
                     <Trash2 size={13} />
@@ -318,6 +356,17 @@ export function WarehouseCreatePage() {
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title={`Delete ${pendingDelete?.name ?? "warehouse"} (${pendingDelete?.code ?? ""})?`}
+        description="Only empty warehouses can be deleted: no stock, staff or open goods requests. Otherwise set it inactive."
+        confirmLabel="Delete Warehouse"
+        tone="danger"
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => { if (pendingDelete) deleteMutation.mutate(pendingDelete); }}
+      />
     </div>
   );
 }

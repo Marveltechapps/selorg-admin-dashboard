@@ -8,6 +8,7 @@ export interface Category {
   sortOrder: number;
   updated: string;
   status: Badge;
+  description?: string;
   imageUrl?: string;
   thumbnailUrl?: string;
 }

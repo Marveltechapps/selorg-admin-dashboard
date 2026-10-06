@@ -8,8 +8,8 @@ import styles from "./FulfilmentChain.module.css";
 /** Order → Products scanned → Picker → Rack → Status — the end-to-end trace called out in
  * the requirements doc §33. */
 export function FulfilmentChain({ order }: { order: Order }) {
-  const scannedCount = order.items.filter((i) => i.missing === 0).length;
-  const hasShort = order.items.some((i) => i.missing > 0);
+  const scannedCount = order.items.filter((i) => i.picked > 0 && i.missing === 0).length;
+  const shortCount = order.items.filter((i) => i.missing > 0).length;
   const racked = order.stage >= 6;
 
   const chain = [
@@ -17,16 +17,29 @@ export function FulfilmentChain({ order }: { order: Order }) {
     {
       label: "Products scanned",
       value: `${scannedCount} / ${order.items.length}`,
-      meta: hasShort ? "1 short quantity" : "All verified",
-      tone: hasShort ? ("amber" as const) : ("green" as const),
+      meta: shortCount > 0
+        ? `${shortCount} short`
+        : scannedCount === 0
+          ? "Not scanned yet"
+          : scannedCount === order.items.length
+            ? "All verified"
+            : "Scanning in progress",
+      tone: shortCount > 0 ? ("amber" as const) : scannedCount === 0 ? ("grey" as const) : ("green" as const),
       icon: ScanBarcode,
       to: "/scan-history",
     },
-    { label: "Picker", value: order.picker, meta: order.store, tone: "green" as const, icon: UserCog, to: "/picker-dir" },
+    {
+      label: "Picker",
+      value: order.picker || "Unassigned",
+      meta: order.store,
+      tone: order.picker ? ("green" as const) : ("grey" as const),
+      icon: UserCog,
+      to: "/picker-dir",
+    },
     {
       label: "Rack",
-      value: racked ? "DS01-R05" : "Not yet racked",
-      meta: racked ? "Staging A · scanned" : "Awaiting rack scan",
+      value: racked ? "Racked" : "Not yet racked",
+      meta: racked ? "Rack scanned" : "Awaiting rack scan",
       tone: racked ? ("green" as const) : ("grey" as const),
       icon: Boxes,
       to: "/racks",

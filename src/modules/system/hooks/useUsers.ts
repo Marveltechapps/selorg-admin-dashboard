@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usersService } from "@/services/system";
-import type { AdminUserInput } from "@/services/system/usersService";
+import type { AdminUserInput, AdminUserUpdate } from "@/services/system/usersService";
 
 const KEY = ["system-users"];
 
@@ -30,6 +30,29 @@ export function useCreateAdminUser() {
     mutationFn: (input: AdminUserInput) => usersService.create(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
+}
+
+export function useUpdateAdminUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: AdminUserUpdate }) => usersService.update(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useAssignUserRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, roleKey }: { id: string; roleKey: string }) => usersService.assignRole(id, roleKey),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      queryClient.invalidateQueries({ queryKey: ["rbac-roles"] });
+    },
+  });
+}
+
+export function useResetUserPassword() {
+  return useMutation({ mutationFn: (id: string) => usersService.resetPassword(id) });
 }
 
 export function useSendUserOtp() {

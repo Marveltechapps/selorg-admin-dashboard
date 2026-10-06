@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Printer, Trash2, ToggleLeft, ToggleRight, Plus, ChevronDown, ChevronUp, Barcode } from "lucide-react";
+import { Printer, Trash2, ToggleLeft, ToggleRight, Plus, ChevronDown, ChevronUp, Barcode, Pencil } from "lucide-react";
 import {
   useRacks,
   useRackStoreSummaries,
@@ -8,8 +8,11 @@ import {
   useUpdateStagingRack,
   useMarkLabelPrinted,
   useDeleteStagingRack,
+  isDispatchPoolRack,
   type StagingRackInput,
+  type StagingRackPatch,
 } from "@/modules/darkstore/hooks/useRacks";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -56,11 +59,13 @@ const EMPTY_FORM: StagingRackInput = {
 
 function RackCard({
   rack,
+  onEdit,
   onToggle,
   onPrint,
   onDelete,
 }: {
   rack: DsRack;
+  onEdit?: () => void;
   onToggle?: () => void;
   onPrint: () => void;
   onDelete?: () => void;
@@ -117,6 +122,11 @@ function RackCard({
         >
           <Printer size={12} />
         </button>
+        {onEdit && (
+          <button type="button" className={styles.actionBtn} onClick={onEdit} title="Edit rack" aria-label="Edit rack">
+            <Pencil size={12} />
+          </button>
+        )}
         {onToggle && (
           <button
             type="button"
@@ -127,12 +137,13 @@ function RackCard({
             {isActive ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
           </button>
         )}
-        {onDelete && (
+        {onDelete && !isDispatchPoolRack(rack.rackIdentifier) && (
           <button
             type="button"
             className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
             onClick={onDelete}
             title="Delete rack"
+            aria-label="Delete rack"
           >
             <Trash2 size={12} />
           </button>
@@ -310,7 +321,11 @@ export function RacksPage() {
   const [form, setForm] = useState<StagingRackInput>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const [editTarget, setEditTarget] = useState<DsRack | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<DsRack | null>(null);
   const [printTarget, setPrintTarget] = useState<DsRack | null>(null);
+  const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
+  const rackLabel = (rack: DsRack) => `${rack.name} (${rack.darkStoreCode}-${rack.rackIdentifier})`;
 
   const visibleRacks = useMemo(() => {
     return apiRacks.filter((rack) => {
@@ -345,35 +360,84 @@ export function RacksPage() {
   }, [apiRacks, inactive]);
 
   function openCreate() {
+    setEditTarget(null);
     setForm({ ...EMPTY_FORM, darkStoreId: storeId });
     setFormError(null);
     setShowCreate(true);
   }
 
-  function handleCreateSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.darkStoreId) { setFormError("Select a dark store."); return; }
-    if (!form.name.trim()) { setFormError("Name is required."); return; }
-    if (!form.zone.trim()) { setFormError("Zone is required."); return; }
-    if (!form.rackIdentifier.trim()) { setFormError("Rack identifier is required."); return; }
+  function openEdit(rack: DsRack) {
+    setEditTarget(rack);
+    setForm({ darkStoreId: rack.darkStoreId, name: rack.name, zone: rack.zone, bagSlots: rack.capacity, rackIdentifier: rack.rackIdentifier });
     setFormError(null);
+    setShowCreate(true);
+  }
+
+  function closeForm() {
+    setShowCreate(false);
+    setEditTarget(null);
+    setForm(EMPTY_FORM);
+  }
+
+  function handleFormSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const name = form.name.trim();
+    const zone = form.zone.trim();
+    const rackIdentifier = form.rackIdentifier.trim().toUpperCase();
+    if (!form.darkStoreId) { setFormError("Select a dark store."); return; }
+    if (name.length < 2) { setFormError("Name must be at least 2 characters."); return; }
+    if (!zone) { setFormError("Zone is required."); return; }
+    if (!Number.isInteger(form.bagSlots) || form.bagSlots < 1 || form.bagSlots > 50) { setFormError("Bag slots must be a whole number from 1 to 50."); return; }
+    if (!editTarget && !/^[A-Z0-9-]{1,12}$/.test(rackIdentifier)) {
+      setFormError("Rack identifier can only use letters, numbers and hyphens (max 12)."); return;
+    }
+    setFormError(null);
+
+    if (editTarget) {
+      const patch: StagingRackPatch = {};
+      if (name !== editTarget.name) patch.name = name;
+      if (zone !== editTarget.zone) patch.zone = zone;
+      if (form.bagSlots !== editTarget.capacity) patch.bagSlots = form.bagSlots;
+      if (Object.keys(patch).length === 0) { closeForm(); return; }
+      const label = rackLabel(editTarget);
+      updateRack.mutate(
+        { id: editTarget.id, patch },
+        {
+          onSuccess: () => { pushToast(`${label} updated`, "success"); closeForm(); },
+          onError: (err) => setFormError(errorText(err)),
+        },
+      );
+      return;
+    }
+
     createRack.mutate(
-      { ...form, name: form.name.trim(), zone: form.zone.trim(), rackIdentifier: form.rackIdentifier.trim().toUpperCase() },
+      { ...form, name, zone, rackIdentifier },
       {
-        onSuccess: () => { setShowCreate(false); setForm(EMPTY_FORM); },
-        onError: (err: Error) => setFormError(err.message),
+        onSuccess: () => {
+          const store = darkStores.find((s) => s._id === form.darkStoreId);
+          pushToast(`Rack ${name} (${store?.code ?? ""}-${rackIdentifier}) created`, "success");
+          closeForm();
+        },
+        onError: (err) => setFormError(errorText(err)),
       }
     );
   }
 
   function handleToggle(rack: DsRack) {
     const nextStatus = rack.statusRaw === "active" ? "inactive" : "active";
-    updateRack.mutate({ id: rack.id, patch: { status: nextStatus } });
+    updateRack.mutate(
+      { id: rack.id, patch: { status: nextStatus } },
+      {
+        onSuccess: () => pushToast(`${rackLabel(rack)} set ${nextStatus}`, "success"),
+        onError: (err) => pushToast(`Couldn't change status: ${errorText(err)}`, "error"),
+      },
+    );
   }
 
   function handleMarkPrinted(rack: DsRack) {
     markPrinted.mutate(rack.id, {
-      onSuccess: () => setPrintTarget(null),
+      onSuccess: () => { pushToast(`Label for ${rackLabel(rack)} marked as printed`, "success"); setPrintTarget(null); },
+      onError: (err) => pushToast(`Couldn't mark the label: ${errorText(err)}`, "error"),
     });
   }
 
@@ -390,9 +454,13 @@ export function RacksPage() {
     }
   }
 
-  function handleDelete(rack: DsRack) {
-    if (!confirm(`Delete rack "${rack.name}" (${rack.rackIdentifier})?`)) return;
-    deleteRack.mutate(rack.id);
+  function confirmDelete() {
+    if (!pendingDelete) return;
+    const rack = pendingDelete;
+    deleteRack.mutate(rack.id, {
+      onSuccess: () => { pushToast(`${rackLabel(rack)} deleted`, "success"); setPendingDelete(null); },
+      onError: (err) => pushToast(`Couldn't delete: ${errorText(err)}`, "error"),
+    });
   }
 
   function renderRackGrid(list: DsRack[]) {
@@ -403,9 +471,10 @@ export function RacksPage() {
           <RackCard
             key={r.id}
             rack={r}
+            onEdit={can("racks", "edit") ? () => openEdit(r) : undefined}
             onToggle={can("racks", "edit") ? () => handleToggle(r) : undefined}
             onPrint={() => setPrintTarget(r)}
-            onDelete={can("racks", "delete") ? () => handleDelete(r) : undefined}
+            onDelete={can("racks", "delete") ? () => setPendingDelete(r) : undefined}
           />
         ))}
       </div>
@@ -495,14 +564,16 @@ export function RacksPage() {
         renderRackGrid(visibleRacks)
       )}
 
-      {/* Create dialog */}
+      {/* Create / edit dialog */}
       <Dialog
         open={showCreate}
-        onOpenChange={(open) => { if (!open) { setShowCreate(false); setForm(EMPTY_FORM); } }}
-        title="New Staging Rack"
-        description="All fields are required."
+        onOpenChange={(open) => { if (!open) closeForm(); }}
+        title={editTarget ? `Edit ${rackLabel(editTarget)}` : "New Staging Rack"}
+        description={editTarget
+          ? "Store and rack identifier are fixed because they are printed on the label."
+          : "All fields are required."}
       >
-        <form className={styles.form} onSubmit={handleCreateSubmit}>
+        <form className={styles.form} onSubmit={handleFormSubmit}>
           <div className={styles.formGrid}>
             <label className={`${styles.label} ${styles.fullWidth}`}>
               Dark Store *
@@ -510,6 +581,7 @@ export function RacksPage() {
                 className={styles.input}
                 value={form.darkStoreId}
                 onChange={(e) => setForm((f) => ({ ...f, darkStoreId: e.target.value }))}
+                disabled={!!editTarget}
                 required
               >
                 <option value="">— Select dark store —</option>
@@ -536,6 +608,8 @@ export function RacksPage() {
                 value={form.rackIdentifier}
                 onChange={(e) => setForm((f) => ({ ...f, rackIdentifier: e.target.value.toUpperCase() }))}
                 placeholder="A1"
+                maxLength={12}
+                disabled={!!editTarget}
                 required
               />
             </label>
@@ -567,13 +641,26 @@ export function RacksPage() {
           {formError && <p className={styles.formError}>{formError}</p>}
 
           <div className={styles.formActions}>
-            <Button type="button" variant="secondary" size="sm" onClick={() => { setShowCreate(false); setForm(EMPTY_FORM); }}>Cancel</Button>
-            <Button type="submit" variant="primary" size="sm" disabled={createRack.isPending}>
-              {createRack.isPending ? "Creating…" : "Create Rack"}
-            </Button>
+            <Button type="button" variant="secondary" size="sm" onClick={closeForm}>Cancel</Button>
+            {editTarget ? (
+              <Button type="submit" variant="primary" size="sm" isLoading={updateRack.isPending}>Save Changes</Button>
+            ) : (
+              <Button type="submit" variant="primary" size="sm" isLoading={createRack.isPending}>Create Rack</Button>
+            )}
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title={`Delete ${pendingDelete ? rackLabel(pendingDelete) : "rack"}?`}
+        description="The rack and its printed barcode stop working immediately. Racks holding bags can't be deleted."
+        confirmLabel="Delete Rack"
+        tone="danger"
+        isLoading={deleteRack.isPending}
+        onConfirm={confirmDelete}
+      />
 
       {/* Print label modal */}
       {printTarget && (

@@ -4,7 +4,6 @@ import { Eye, EyeOff, Plus, Upload, Search, ChevronLeft, ChevronRight, Pencil, P
 import { useCatalogProductsPaged, useSetProductPublished, useCreateProduct, useBulkUpload, useGetProduct, useUpdateProduct, useDeleteProduct } from "@/modules/catalog/hooks/useCatalog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
-import { warehouseInventoryService } from "@/services/warehouseInventory/warehouseInventoryService";
 import { ProductFormModal } from "@/modules/catalog/components/ProductFormModal";
 import { ProductDetailDialog } from "@/modules/catalog/components/ProductDetailDialog";
 import { BarcodeLabel } from "@/components/barcode/BarcodeLabel";
@@ -102,28 +101,12 @@ export function CatalogPage() {
 
   function handleEditProduct(input: AdminProductInput) {
     if (!editProductId) return;
-    const { warehouseStock, ...productFields } = input;
     updateProduct.mutate(
-      { id: editProductId, input: productFields },
+      { id: editProductId, input },
       {
-        onSuccess: async () => {
-          const rows = (warehouseStock ?? []).filter((r) => r.warehouseId);
-          if (rows.length > 0) {
-            try {
-              const whInv = await warehouseInventoryService.list();
-              await Promise.all(
-                rows.map((row) => {
-                  const existing = whInv.items.find(
-                    (i) => String(i.warehouseId) === row.warehouseId && String(i.productId) === editProductId,
-                  );
-                  if (existing) {
-                    return warehouseInventoryService.update(existing._id, { quantity: row.quantity });
-                  }
-                  return warehouseInventoryService.add({ warehouseId: row.warehouseId, productId: editProductId!, quantity: row.quantity });
-                }),
-              );
-              queryClient.invalidateQueries({ queryKey: ["wh-inventory"] });
-            } catch { /* non-fatal */ }
+        onSuccess: () => {
+          if (input.warehouseStock?.some((r) => r.warehouseId)) {
+            queryClient.invalidateQueries({ queryKey: ["wh-inventory"] });
           }
           pushToast(`${input.sku} updated`, "success");
           setEditProductId(null);

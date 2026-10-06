@@ -9,8 +9,10 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
   tone = "primary",
   isLoading,
+  confirmDisabled,
   onConfirm,
   children,
 }: {
@@ -19,8 +21,10 @@ export function ConfirmDialog({
   title: string;
   description?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   tone?: "primary" | "danger";
   isLoading?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   children?: ReactNode;
 }) {
@@ -33,9 +37,9 @@ export function ConfirmDialog({
       footer={
         <>
           <Button size="sm" variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {cancelLabel}
           </Button>
-          <Button size="sm" variant={tone} isLoading={isLoading} onClick={onConfirm}>
+          <Button size="sm" variant={tone} isLoading={isLoading} disabled={confirmDisabled} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>

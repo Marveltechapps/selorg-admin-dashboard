@@ -11,6 +11,7 @@ export interface SystemUser {
   uniqueId?: string;
   name: string;
   role: string;
+  department?: string;
   scope: string;
   email: string;
   moduleCount: string;

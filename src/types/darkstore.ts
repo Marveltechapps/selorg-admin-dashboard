@@ -12,9 +12,13 @@ export interface PickingOrder {
   started: string;
   elapsed: string;
   status: Badge;
-  tab: "Picking queue" | "Packing" | "Exceptions";
+  /** Derived from the handheld pick ticket — the admin page only observes it. */
+  stage: PickingStage;
+  tab: "Picking queue" | "Picked" | "Exceptions";
   createdAt?: string; // ISO date-time from API, used for day-based client-side filtering
 }
+
+export type PickingStage = "Pending pick" | "In picking" | "Picked";
 
 /** A picker's shift stats row — "Picker performance" tab, read-only. */
 export interface PickerPerformance {

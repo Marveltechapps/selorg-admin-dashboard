@@ -63,6 +63,23 @@ export function useAssignCxAgent() {
   });
 }
 
+export function useSetCxTicketPriority() {
+  const invalidate = useInvalidateTickets();
+  return useMutation({
+    mutationFn: ({ id, priority }: { id: string; priority: string }) => cxTicketService.setPriority(id, priority),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSupportAgents(enabled: boolean) {
+  return useQuery({
+    queryKey: ["commerce-support-agents"],
+    queryFn: () => cxTicketService.listAgents(),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useEscalateCxTicket() {
   const invalidate = useInvalidateTickets();
   return useMutation({

@@ -72,7 +72,8 @@ export function OrdersWorkspacePage() {
           pushToast(`${activeAction} applied to ${selectedOrder.id}`, "success");
           setActiveAction(null);
         },
-        onError: () => pushToast(`Couldn't apply ${activeAction}`, "error"),
+        onError: (err) =>
+          pushToast(`Couldn't apply ${activeAction}: ${err instanceof Error ? err.message : "unknown error"}`, "error"),
       }
     );
   }
@@ -139,10 +140,15 @@ export function OrdersWorkspacePage() {
                   store={selectedOrder.store}
                   date={selectedOrder.date}
                   stage={selectedOrder.stage}
+                  rawStatus={selectedOrder.rawStatus}
                   onAdvance={() =>
                     advanceStage.mutate(
                       { orderId: selectedOrder.id, rawStatus: selectedOrder.rawStatus },
-                      { onError: () => pushToast("Couldn't advance the order stage", "error") },
+                      {
+                        onSuccess: (order) => pushToast(`${order.id} moved to ${order.rawStatus}`, "success"),
+                        onError: (err) =>
+                          pushToast(`Couldn't advance the order stage: ${err instanceof Error ? err.message : "unknown error"}`, "error"),
+                      },
                     )
                   }
                   isAdvancing={advanceStage.isPending}

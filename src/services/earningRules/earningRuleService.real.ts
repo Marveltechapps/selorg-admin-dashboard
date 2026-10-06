@@ -10,16 +10,18 @@ function extract(res: unknown): any[] {
 
 export const realEarningRuleService: EarningRuleService = {
   async list(): Promise<EarningRule[]> {
-    try {
-      const res = await api.get<unknown>("/api/v1/admin/config/earning-rules");
-      return extract(res) as EarningRule[];
-    } catch {
-      return [];
-    }
+    const res = await api.get<unknown>("/api/v1/admin/config/earning-rules");
+    return extract(res) as EarningRule[];
   },
 
   async create(input) {
     const res = await api.post<unknown>("/api/v1/admin/config/earning-rules", input);
+    const r = (res as Record<string, unknown>)["data"] ?? res;
+    return r as EarningRule;
+  },
+
+  async update(id, input) {
+    const res = await api.put<unknown>(`/api/v1/admin/config/earning-rules/${id}`, input);
     const r = (res as Record<string, unknown>)["data"] ?? res;
     return r as EarningRule;
   },
@@ -29,8 +31,16 @@ export const realEarningRuleService: EarningRuleService = {
   },
 
   async applyAction(id: string, action: EarningRuleAction): Promise<EarningRule> {
-    const res = await api.put<unknown>(`/api/v1/admin/config/earning-rules/${id}`, { action });
+    const res = await api.post<unknown>(`/api/v1/admin/config/earning-rules/${id}/${ACTION_PATH[action]}`, {});
     const r = (res as Record<string, unknown>)["data"] ?? res;
     return r as EarningRule;
   },
+};
+
+const ACTION_PATH: Record<EarningRuleAction, string> = {
+  "Submit for approval": "submit",
+  "Approve rule": "approve",
+  "Schedule rule": "schedule",
+  "Resolve conflict": "resolve",
+  "Expire rule": "expire",
 };

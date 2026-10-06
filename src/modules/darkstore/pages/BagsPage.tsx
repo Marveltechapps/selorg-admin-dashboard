@@ -27,11 +27,12 @@ function hsdRackCode(raw: string, slot = 1): string {
   return `Rack-${identifier.toUpperCase()}-Slot${slotNo}`;
 }
 
-const TABS = ["Rack awaiting", "Racked", "Exceptions"] as const;
+const TABS = ["Racked", "Free racks", "Exceptions"] as const;
 type BoardTab = (typeof TABS)[number];
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function dash(value: string | undefined): string {
@@ -65,7 +66,7 @@ function rackedBag(rack: DsRack, placement: RackPlacement | null, code: string):
     scanned: 0,
     total: 0,
     rack: code,
-    status: { label: "Occupied", tone: "blue" },
+    status: { label: "Awaiting rider", tone: "blue" },
     tab: "Racked",
   };
 }
@@ -79,10 +80,10 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
-function computeKpis(emptyRacks: number, racked: number, exceptions: number): KpiStat[] {
+function computeKpis(freeRacks: number, awaitingRider: number, exceptions: number): KpiStat[] {
   return [
-    { label: "Awaiting", value: String(emptyRacks) },
-    { label: "Occupied", value: String(racked), color: "var(--blue-tx)" },
+    { label: "Awaiting rider", value: String(awaitingRider), color: "var(--blue-tx)" },
+    { label: "Free racks", value: String(freeRacks) },
     { label: "Exceptions", value: String(exceptions), color: exceptions ? "var(--red-tx)" : undefined },
   ];
 }
@@ -93,7 +94,7 @@ function EmptyRackCard({ rack }: { rack: DsRack }) {
     <Card className={styles.bagCard}>
       <div className={styles.cardTop}>
         <span className={styles.bagId}>{barcode}</span>
-        <Badge label="Awaiting" tone="grey" />
+        <Badge label="Free" tone="grey" />
       </div>
       <div className={styles.cardMeta}>{rack.store} · {rack.darkStoreCode}</div>
       <div className={styles.barcode}>
@@ -114,7 +115,7 @@ function RackedCard({ bag, barcode }: { bag: Bag; barcode: string }) {
     <Card className={styles.bagCard}>
       <div className={styles.cardTop}>
         <span className={styles.bagId}>{barcode || hsdRackCode(bag.rack)}</span>
-        <Badge label="Occupied" tone="blue" />
+        <Badge label="Awaiting rider" tone="blue" />
       </div>
       <div className={styles.cardMeta}>{bag.store !== "—" ? bag.store : "Occupied rack"}</div>
       {barcode ? (
@@ -136,7 +137,7 @@ function RackedCard({ bag, barcode }: { bag: Bag; barcode: string }) {
 export function BagsPage() {
   const [date, setDate] = useState(todayIso());
   const [storeId, setStoreId] = useState("");
-  const [tab, setTab] = useState<BoardTab>("Rack awaiting");
+  const [tab, setTab] = useState<BoardTab>("Racked");
 
   const { data: darkStores = [] } = useStoreRecords();
   const selectedStore = darkStores.find((store) => store._id === storeId);
@@ -188,8 +189,8 @@ export function BagsPage() {
 
   const exceptions = filteredBags.filter((bag) => bag.tab === "Exceptions");
   const counts: Record<BoardTab, number> = {
-    "Rack awaiting": emptyRacks.length,
     Racked: racked.length,
+    "Free racks": emptyRacks.length,
     Exceptions: exceptions.length,
   };
 
@@ -236,11 +237,11 @@ export function BagsPage() {
         ))}
       </div>
 
-      {tab === "Rack awaiting" ? (
+      {tab === "Free racks" ? (
         racksError ? (
           <ErrorState message="Couldn't load racks." onRetry={() => refetchRacks()} />
         ) : emptyRacks.length === 0 ? (
-          <EmptyState title="No awaiting racks" description="Every active rack at this dark store currently has an order on it." />
+          <EmptyState title="No free racks" description="Every active rack at this dark store currently has an order on it." />
         ) : (
           <div className={styles.cardGrid}>
             {emptyRacks.map((rack) => (
@@ -252,7 +253,7 @@ export function BagsPage() {
 
       {tab === "Racked" ? (
         racked.length === 0 ? (
-          <EmptyState title="No occupied racks" description="Orders appear here after a picker scans them onto a rack." />
+          <EmptyState title="No orders awaiting a rider" description="Orders appear here after a picker scans them onto a rack, and leave when the rider collects them." />
         ) : (
           <div className={styles.cardGrid}>
             {racked.map((card) => (

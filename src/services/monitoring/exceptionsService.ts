@@ -1,8 +1,11 @@
-import type { ExceptionCase } from "@/types/monitoring";
+import type { EscalationTarget, ExceptionCase, ExceptionOwner, ExceptionResolution } from "@/types/monitoring";
 
 export interface ExceptionsService {
   list(): Promise<ExceptionCase[]>;
-  /** Assigns or reassigns the owner working an exception — the one real mutation on the triage
-   * board (spec: "Assign to me" / "Reassign owner"). */
-  assignOwner(id: string, owner: string): Promise<ExceptionCase>;
+  /** Exception Centre users an exception can be assigned to. */
+  owners(): Promise<ExceptionOwner[]>;
+  acknowledge(id: string, note?: string): Promise<ExceptionCase>;
+  assignOwner(id: string, ownerId: string): Promise<ExceptionCase>;
+  resolve(id: string, resolution: ExceptionResolution, note: string): Promise<ExceptionCase>;
+  escalate(id: string, escalateTo: EscalationTarget, reason: string): Promise<ExceptionCase>;
 }

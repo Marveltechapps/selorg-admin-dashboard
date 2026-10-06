@@ -62,7 +62,12 @@ async function handleResponse<T>(res: Response, isAuthEndpoint = false): Promise
       (denied as Error & { code?: string; status?: number }).status = 403;
       throw denied;
     }
-    const msg = errBody.message || err?.message || res.statusText || "Request failed";
+    const msg =
+      errBody.message ||
+      err?.message ||
+      (typeof errBody.error === "string" ? errBody.error : "") ||
+      res.statusText ||
+      "Request failed";
     throw new Error(msg);
   }
   const body = data as { success?: boolean; data?: T };

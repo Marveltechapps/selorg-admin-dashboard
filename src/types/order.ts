@@ -14,6 +14,15 @@ export const ORDER_STAGES = [
   "Delivered",
 ] as const;
 
+/** Label for the manual advance button, keyed by the current backend status (`advanceStage` moves one backend step). */
+export const NEXT_STATUS_ACTION: Record<string, string> = {
+  pending: "Confirm order",
+  confirmed: "Mark packing started",
+  "getting-packed": "Mark out for delivery",
+  "on-the-way": "Mark arrived",
+  arrived: "Mark delivered",
+};
+
 export type OrderStatus =
   | "Picking"
   | "Packing"
@@ -118,7 +127,7 @@ export const ORDER_ACTION_FORMS: Record<OrderActionId, ActionFieldDef[]> = {
   "Initiate refund": [
     { id: "scope", label: "Refund type", kind: "select", options: ["Full order refund", "Item refund", "Delivery fee refund", "Goodwill credit"], required: true },
     { id: "amount", label: "Amount (₹)", kind: "text", required: true },
-    { id: "method", label: "Refund to", kind: "select", options: ["Original payment method", "Selorg wallet", "Bank transfer"], required: true },
+    { id: "method", label: "Refund to", kind: "select", options: ["Original payment method", "Selorg wallet"], required: true },
     { id: "reason", label: "Reason", kind: "select", options: ["Missing item", "Damaged item", "Quality issue", "Late delivery", "Order cancelled"], required: true },
     { id: "note", label: "Note", kind: "textarea" },
   ],
@@ -128,8 +137,7 @@ export const ORDER_ACTION_FORMS: Record<OrderActionId, ActionFieldDef[]> = {
   ],
   "Cancel order": [
     { id: "reason", label: "Cancellation reason", kind: "select", options: ["Customer request", "Stock unavailable", "Payment failed", "Address unreachable", "Store closed", "Fraud suspected"], required: true },
-    { id: "refund", label: "Refund", kind: "select", options: ["Refund to original method", "Refund to wallet", "No refund due"], required: true },
-    { id: "notify", label: "Notify customer", kind: "select", options: ["Yes, send notification", "No"], required: true },
+    { id: "refund", label: "Refund (paid orders only)", kind: "select", options: ["No refund due", "Refund to original method", "Refund to wallet"], required: true },
     { id: "note", label: "Note", kind: "textarea", required: true },
   ],
 };

@@ -9,6 +9,9 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useUiStore } from "@/store/uiStore";
+import type { WarehouseInventoryItem } from "@/services/warehouseInventory/warehouseInventoryService";
 import styles from "./WarehouseInventoryProductsPage.module.css";
 
 interface RawProduct {
@@ -43,6 +46,9 @@ export function WarehouseInventoryProductsPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editQty, setEditQty] = useState(0);
   const [editThreshold, setEditThreshold] = useState(5);
+  const [pendingRemove, setPendingRemove] = useState<WarehouseInventoryItem | null>(null);
+  const pushToast = useUiStore((s) => s.pushToast);
+  const productLabel = (item: WarehouseInventoryItem) => item.product?.name ?? item.product?.sku ?? "Product";
 
   const { data: warehouseData } = useQuery({
     queryKey: ["warehouses-list"],
@@ -71,12 +77,16 @@ export function WarehouseInventoryProductsPage() {
   const items = inventoryData?.items ?? [];
   const total = inventoryData?.total ?? 0;
 
-  // Products already in the currently selected warehouse (for the add form exclusion list)
-  const addedProductIdsForWarehouse = useMemo(() => {
-    const whId = form.warehouseId;
-    if (!whId) return new Set<string>();
-    return new Set(items.filter((i) => String(i.warehouseId) === whId).map((i) => String(i.productId)));
-  }, [items, form.warehouseId]);
+  // Products already stocked at the warehouse picked in the add form, whatever the page filter shows.
+  const { data: targetInventory } = useQuery({
+    queryKey: ["wh-inventory", form.warehouseId, "add-form"],
+    queryFn: () => warehouseInventoryService.list(form.warehouseId),
+    enabled: showForm && !!form.warehouseId,
+  });
+  const addedProductIdsForWarehouse = useMemo(
+    () => new Set((targetInventory?.items ?? []).map((i) => String(i.productId))),
+    [targetInventory],
+  );
 
   const available = items.filter((i) => i.isAvailable).length;
   const lowStock = items.filter((i) => i.quantity > 0 && i.quantity <= i.lowStockThreshold).length;
@@ -84,8 +94,12 @@ export function WarehouseInventoryProductsPage() {
 
   const addMutation = useMutation({
     mutationFn: warehouseInventoryService.add,
-    onSuccess: () => {
+    onSuccess: (_res, input) => {
       queryClient.invalidateQueries({ queryKey: ["wh-inventory"] });
+      const product = allProducts.find((p) => String(p._id ?? p.id) === input.productId);
+      const wh = warehouses.find((w) => w._id === input.warehouseId);
+      pushToast(`${product?.name ?? "Product"} added to ${wh?.code ?? "the warehouse"} with ${input.quantity ?? 0} in stock`, "success");
+      if (selectedWarehouseId && selectedWarehouseId !== input.warehouseId) setSelectedWarehouseId(input.warehouseId);
       setShowForm(false);
       setForm(EMPTY_FORM);
       setProductSearch("");
@@ -99,19 +113,30 @@ export function WarehouseInventoryProductsPage() {
       warehouseInventoryService.update(id, patch),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["wh-inventory"] });
+      pushToast("Stock updated", "success");
       setEditId(null);
     },
+    onError: (err: Error) => pushToast(`Couldn't update stock: ${err.message}`, "error"),
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, isAvailable }: { id: string; isAvailable: boolean }) =>
-      warehouseInventoryService.update(id, { isAvailable }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["wh-inventory"] }),
+    mutationFn: ({ item, isAvailable }: { item: WarehouseInventoryItem; isAvailable: boolean }) =>
+      warehouseInventoryService.update(item._id, { isAvailable }),
+    onSuccess: (_res, { item, isAvailable }) => {
+      queryClient.invalidateQueries({ queryKey: ["wh-inventory"] });
+      pushToast(`${productLabel(item)} marked ${isAvailable ? "available" : "unavailable"}`, "success");
+    },
+    onError: (err: Error) => pushToast(`Couldn't change availability: ${err.message}`, "error"),
   });
 
   const removeMutation = useMutation({
-    mutationFn: warehouseInventoryService.remove,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["wh-inventory"] }),
+    mutationFn: (item: WarehouseInventoryItem) => warehouseInventoryService.remove(item._id),
+    onSuccess: (_res, item) => {
+      queryClient.invalidateQueries({ queryKey: ["wh-inventory"] });
+      pushToast(`${productLabel(item)} removed from the warehouse`, "success");
+      setPendingRemove(null);
+    },
+    onError: (err: Error) => pushToast(`Couldn't remove: ${err.message}`, "error"),
   });
 
   function openForm() {
@@ -125,6 +150,10 @@ export function WarehouseInventoryProductsPage() {
     e.preventDefault();
     if (!form.warehouseId) { setFormError("Select a warehouse first."); return; }
     if (!form.productId) { setFormError("Select a product."); return; }
+    if (addedProductIdsForWarehouse.has(form.productId)) { setFormError("That product is already stocked at this warehouse."); return; }
+    const isQty = (n: number | undefined) => Number.isInteger(n ?? 0) && (n ?? 0) >= 0 && (n ?? 0) <= 1_000_000;
+    if (!isQty(form.quantity)) { setFormError("Initial quantity must be a whole number from 0 to 1,000,000."); return; }
+    if (!isQty(form.lowStockThreshold)) { setFormError("Low stock alert must be a whole number, 0 or more."); return; }
     setFormError(null);
     addMutation.mutate(form);
   }
@@ -136,6 +165,10 @@ export function WarehouseInventoryProductsPage() {
   }
 
   function saveEdit(id: string) {
+    if (![editQty, editThreshold].every((n) => Number.isInteger(n) && n >= 0)) {
+      pushToast("Quantity and low stock alert must be whole numbers, 0 or more", "error");
+      return;
+    }
     updateMutation.mutate({ id, patch: { quantity: editQty, lowStockThreshold: editThreshold } });
   }
 
@@ -285,7 +318,7 @@ export function WarehouseInventoryProductsPage() {
                         type="button"
                         className={styles.toggleBtn}
                         disabled={!canEdit}
-                        onClick={() => toggleMutation.mutate({ id: item._id, isAvailable: !item.isAvailable })}
+                        onClick={() => toggleMutation.mutate({ item, isAvailable: !item.isAvailable })}
                       >
                         <Badge label={item.isAvailable ? "Yes" : "No"} tone={item.isAvailable ? "green" : "grey"} />
                       </button>
@@ -300,7 +333,7 @@ export function WarehouseInventoryProductsPage() {
                         <button
                           type="button"
                           className={styles.deleteBtn}
-                          onClick={() => { if (confirm(`Remove "${p?.name ?? "product"}" from this warehouse?`)) removeMutation.mutate(item._id); }}
+                          onClick={() => setPendingRemove(item)}
                           title="Remove"
                         >
                           <Trash2 size={14} />
@@ -331,17 +364,8 @@ export function WarehouseInventoryProductsPage() {
               value={form.warehouseId}
               onChange={(e) => {
                 const newWhId = e.target.value;
-                const alreadyThere = !!form.productId && items.some(
-                  (i) => String(i.warehouseId) === newWhId && String(i.productId) === form.productId,
-                );
-                if (alreadyThere) {
-                  setForm((f) => ({ ...f, warehouseId: newWhId, productId: "" }));
-                  setProductSearch("");
-                  setFormError("That product is already stocked at this warehouse. Please choose a different product.");
-                } else {
-                  setForm((f) => ({ ...f, warehouseId: newWhId }));
-                  setFormError(null);
-                }
+                setForm((f) => ({ ...f, warehouseId: newWhId }));
+                setFormError(null);
               }}
               required
             >
@@ -457,6 +481,17 @@ export function WarehouseInventoryProductsPage() {
           </div>
         </form>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingRemove}
+        onOpenChange={(open) => { if (!open) setPendingRemove(null); }}
+        title={`Remove ${pendingRemove ? productLabel(pendingRemove) : "product"} from ${pendingRemove?.warehouse?.code ?? "this warehouse"}?`}
+        description={`Its stock record (${pendingRemove?.quantity ?? 0} units) is deleted. Products still needed by open goods requests can't be removed.`}
+        confirmLabel="Remove Product"
+        tone="danger"
+        isLoading={removeMutation.isPending}
+        onConfirm={() => { if (pendingRemove) removeMutation.mutate(pendingRemove); }}
+      />
     </div>
   );
 }

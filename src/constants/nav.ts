@@ -123,6 +123,11 @@ export interface NavGroup {
   locationType?: LocationType;
   /** Shown only to accounts scoped to this location class (e.g. a store manager's own staff). */
   scopedTo?: LocationType;
+  /**
+   * The signed-in user's own workspace (e.g. their assigned stall). Needs an explicit grant on the
+   * module; the `*` wildcard alone does not open it, since a super admin has no stall of their own.
+   */
+  ownWorkspace?: boolean;
 }
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -228,6 +233,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "My Stall",
+    ownWorkspace: true,
     items: [
       { id: "stall-home", label: "My Dashboard" },
       { id: "stall-my-records", label: "My Records" },

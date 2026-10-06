@@ -1,4 +1,4 @@
-import { ORDER_STAGES } from "@/types/order";
+import { NEXT_STATUS_ACTION, ORDER_STAGES } from "@/types/order";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useUiStore } from "@/store/uiStore";
@@ -10,6 +10,7 @@ export function OrderStageStepper({
   store,
   date,
   stage,
+  rawStatus,
   onAdvance,
   isAdvancing,
   canAdvance = true,
@@ -19,12 +20,14 @@ export function OrderStageStepper({
   store: string;
   date: string;
   stage: number;
+  rawStatus?: string;
   onAdvance: () => void;
   isAdvancing?: boolean;
   canAdvance?: boolean;
 }) {
   const safeStage = Number.isFinite(stage) ? Math.max(0, Math.min(stage, ORDER_STAGES.length - 1)) : 0;
-  const isComplete = safeStage >= ORDER_STAGES.length - 1;
+  const nextAction = rawStatus ? NEXT_STATUS_ACTION[rawStatus.toLowerCase()] : `Mark ${ORDER_STAGES[safeStage + 1] ?? ""}`;
+  const isComplete = !nextAction || safeStage >= ORDER_STAGES.length - 1;
   const pushToast = useUiStore((s) => s.pushToast);
 
   return (
@@ -40,7 +43,7 @@ export function OrderStageStepper({
           <span className={styles.stageBadge}>{ORDER_STAGES[safeStage]}</span>
           {canAdvance ? (
             <Button variant="primary" size="sm" onClick={onAdvance} isLoading={isAdvancing} disabled={isComplete}>
-              {isComplete ? "Order complete" : `Mark ${ORDER_STAGES[safeStage + 1]}`}
+              {isComplete ? (rawStatus?.toLowerCase() === "cancelled" ? "Order cancelled" : "Order complete") : nextAction}
             </Button>
           ) : null}
           <Button size="sm" onClick={() => pushToast(`Opening full record for ${orderId}`, "info")}>

@@ -45,17 +45,17 @@ function timeLabel(at: unknown): string {
 function normalise(raw: any): SupportTicket {
   const person = String(raw.customerName ?? raw.person ?? "Unknown");
   const notes: any[] = Array.isArray(raw.notes) ? raw.notes : [];
-  const conversation = notes.filter((n) => n.type !== "status_change" && n.type !== "assignment");
-  const thread: TicketMessage[] = conversation.length
-    ? conversation.map((n) => ({
-        from: n.type === "customer_reply" ? person : String(n.authorName ?? "Agent"),
-        text: String(n.content ?? ""),
-        time: timeLabel(n.createdAt),
-        internal: Boolean(n.isInternal) || n.type === "internal_note",
-      }))
-    : raw.description
-      ? [{ from: person, text: String(raw.description), time: timeLabel(raw.createdAt), internal: false }]
-      : [];
+  const isSystem = (n: any) => n.type === "status_change" || n.type === "assignment";
+  const thread: TicketMessage[] = notes.map((n) => ({
+    from: n.type === "customer_reply" ? person : String(n.authorName ?? "Agent"),
+    text: String(n.content ?? ""),
+    time: timeLabel(n.createdAt),
+    internal: Boolean(n.isInternal) || n.type === "internal_note",
+    system: isSystem(n),
+  }));
+  if (raw.description && !notes.some((n) => !isSystem(n))) {
+    thread.unshift({ from: person, text: String(raw.description), time: timeLabel(raw.createdAt), internal: false });
+  }
 
   return {
     id:       String(raw._id ?? raw.id ?? ""),
@@ -95,9 +95,18 @@ export const realSupportTicketService: SupportTicketService = {
     return realSupportTicketService.get(kind, id);
   },
 
-  async assignAgent(kind, id, agent) {
-    await api.post<unknown>(`${BASE}/${id}/assign`, agent ? { agentName: agent } : {});
+  async assignAgent(kind, id, agentId) {
+    await api.post<unknown>(`${BASE}/${id}/assign`, agentId ? { agent: agentId } : {});
     return realSupportTicketService.get(kind, id);
+  },
+
+  async listAgents(kind) {
+    const rows = unwrap(await api.get<unknown>("/api/v1/admin/support/agents", { module: `${kind}-support` }));
+    return (Array.isArray(rows) ? rows : []).map((a) => ({
+      id: String(a.id ?? a._id ?? ""),
+      name: String(a.name ?? ""),
+      email: String(a.email ?? ""),
+    }));
   },
 
   async setStatus(kind, id, status) {

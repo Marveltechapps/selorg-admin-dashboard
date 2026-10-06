@@ -151,8 +151,17 @@ export const realCxTicketService: CxTicketService = {
     return normalise(await api.patch<any>(`/api/v1/admin/support/tickets/${id}`, { status: backendStatus }));
   },
 
-  async assignAgent(id, agent) {
-    return normalise(await api.post<any>(`/api/v1/admin/support/tickets/${id}/assign`, agent ? { agentName: agent } : {}));
+  async assignAgent(id, agentId) {
+    return normalise(await api.post<any>(`/api/v1/admin/support/tickets/${id}/assign`, agentId ? { agent: agentId } : {}));
+  },
+
+  async setPriority(id, priority) {
+    return normalise(await api.patch<any>(`/api/v1/admin/support/tickets/${id}`, { priority }));
+  },
+
+  async listAgents() {
+    const res = await api.get<any>("/api/v1/admin/support/agents");
+    return (Array.isArray(res) ? res : res?.data ?? []) as Array<{ id: string; name: string; email: string }>;
   },
 
   async escalate(id, escalateTo, reason) {

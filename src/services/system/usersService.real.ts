@@ -1,7 +1,14 @@
 import { api } from "@/lib/apiClient";
 import type { Badge } from "@/types/common";
 import type { SystemUser } from "@/types/system";
-import type { UsersService, AdminUserInput, OtpSentResult, OtpVerifiedResult } from "./usersService";
+import type {
+  UsersService,
+  AdminUserInput,
+  AdminUserUpdate,
+  OtpSentResult,
+  OtpVerifiedResult,
+  PasswordResetResult,
+} from "./usersService";
 
 function isDirectoryShape(raw: Record<string, unknown>): boolean {
   return raw.accountStatus === "active" || raw.accountStatus === "invited" || raw.accountStatus === "deactivated";
@@ -30,6 +37,7 @@ function mapUser(raw: Record<string, unknown>): SystemUser {
     uniqueId,
     name: String(raw.name || "—"),
     role,
+    department: typeof raw.department === "string" ? raw.department : "",
     scope: String(raw.accessLevel || raw.department || "—"),
     email: String(raw.email || "—"),
     moduleCount: "—",
@@ -69,6 +77,20 @@ export const realUsersService: UsersService = {
   async create(input: AdminUserInput): Promise<SystemUser> {
     const res = await api.post<unknown>("/api/v1/admin/users", input);
     return mapUser((res ?? {}) as Record<string, unknown>);
+  },
+
+  async update(id: string, input: AdminUserUpdate): Promise<SystemUser> {
+    const res = await api.put<unknown>(`/api/v1/admin/users/${id}`, input);
+    return mapUser((res ?? {}) as Record<string, unknown>);
+  },
+
+  async assignRole(id: string, roleKey: string): Promise<SystemUser> {
+    const res = await api.put<unknown>(`/api/v1/admin/users/${id}/role`, { roleId: roleKey });
+    return mapUser((res ?? {}) as Record<string, unknown>);
+  },
+
+  async resetPassword(id: string): Promise<PasswordResetResult> {
+    return api.put<PasswordResetResult>(`/api/v1/admin/users/${id}/reset-password`, { sendEmail: true });
   },
 
   async sendOtp(email: string, name?: string): Promise<OtpSentResult> {

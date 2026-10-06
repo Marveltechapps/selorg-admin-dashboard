@@ -90,16 +90,20 @@ export const realApprovalService: ApprovalService = {
   },
 
   async decide(kind: WorkerKind, id: string, decision: ApprovalDecision, note: string): Promise<ApprovalApplication> {
+    const optionalNote = note.trim() || undefined;
     if (kind === "rider") {
-      return api.patch<ApprovalApplication>(`/api/v1/admin/rider-applications/${id}/status`, {
-        status: decision === "Approve" ? "approved" : decision === "Reject" ? "rejected" : decision === "Start review" ? "under_review" : "docs_required",
-        note,
+      const base = `/api/v1/admin/rider-applications/${id}`;
+      if (decision === "Approve") return api.post<ApprovalApplication>(`${base}/approve`, { note: optionalNote });
+      if (decision === "Reject") return api.post<ApprovalApplication>(`${base}/reject`, { reason: note.trim() });
+      return api.patch<ApprovalApplication>(`${base}/status`, {
+        status: decision === "Start review" ? "under_review" : "docs_required",
+        note: optionalNote,
       });
     }
-    if (decision === "Approve") return api.put<ApprovalApplication>(`${pickerBase(id)}/approve`, { note });
-    if (decision === "Reject") return api.put<ApprovalApplication>(`${pickerBase(id)}/reject`, { note, reason: note });
+    if (decision === "Approve") return api.put<ApprovalApplication>(`${pickerBase(id)}/approve`, { note: optionalNote });
+    if (decision === "Reject") return api.put<ApprovalApplication>(`${pickerBase(id)}/reject`, { reason: note.trim() });
     const status = decision === "Start review" ? "under_review" : "docs_required";
-    return api.patch<ApprovalApplication>(`${pickerBase(id)}/status`, { status, note });
+    return api.patch<ApprovalApplication>(`${pickerBase(id)}/status`, { status, note: optionalNote });
   },
 
   async assignReviewer(kind: WorkerKind, id: string, reviewer: string): Promise<ApprovalApplication> {

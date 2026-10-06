@@ -1,7 +1,12 @@
 import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_RIDER_TICKETS, SEED_PICKER_TICKETS } from "@/services/support/seed";
-import type { SupportTicket, SupportWorkerKind } from "@/types/supportTicket";
+import type { SupportAgent, SupportTicket, SupportWorkerKind } from "@/types/supportTicket";
 import type { SupportTicketService } from "@/services/support/supportTicketService";
+
+const MOCK_AGENTS: SupportAgent[] = [
+  { id: "agent-arun", name: "Arun K.", email: "arun@selorg.test" },
+  { id: "agent-divya", name: "Divya R.", email: "divya@selorg.test" },
+];
 
 const riderTable = createMockTable<SupportTicket>("selorg.support.rider", SEED_RIDER_TICKETS);
 const pickerTable = createMockTable<SupportTicket>("selorg.support.picker", SEED_PICKER_TICKETS);
@@ -44,13 +49,20 @@ export const mockSupportTicketService: SupportTicketService = {
     return update(kind, id, { thread: [...ticket.thread, message] });
   },
 
-  async assignAgent(kind, id, agent) {
+  async assignAgent(kind, id, agentId) {
     await mockDelay(200);
-    return update(kind, id, { agent });
+    const agent = agentId ? MOCK_AGENTS.find((a) => a.id === agentId) : MOCK_AGENTS[0];
+    if (!agent) throw new MockApiError("That user is not an active agent for this support queue");
+    return update(kind, id, { agent: agent.name });
   },
 
   async setStatus(kind, id, status) {
     await mockDelay(200);
     return update(kind, id, { status });
+  },
+
+  async listAgents() {
+    await mockDelay(120);
+    return MOCK_AGENTS;
   },
 };

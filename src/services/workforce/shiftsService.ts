@@ -11,7 +11,14 @@ export interface CreateShiftTemplateInput {
   scope: string;
 }
 
-export type ShiftTemplatePatch = Partial<Pick<ShiftTemplate, "hours" | "days" | "dates" | "breakTime" | "headcountTarget">>;
+export type ShiftTemplatePatch = Partial<Pick<ShiftTemplate, "name" | "hours" | "days" | "dates" | "breakTime" | "headcountTarget" | "scope">>;
+
+/** What deleting a template cancels in the picker app. */
+export interface ShiftTemplateImpact {
+  upcomingSlots: number;
+  bookedPickers: number;
+  inProgress: number;
+}
 
 export interface ShiftsService {
   list(): Promise<ShiftTemplate[]>;
@@ -20,5 +27,6 @@ export interface ShiftsService {
   activate(id: string): Promise<ShiftTemplate>;
   update(id: string, patch: ShiftTemplatePatch): Promise<ShiftTemplate>;
   duplicate(id: string): Promise<ShiftTemplate>;
+  impact(id: string): Promise<ShiftTemplateImpact>;
   remove(id: string): Promise<void>;
 }

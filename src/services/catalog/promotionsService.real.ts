@@ -1,5 +1,5 @@
 import { api } from "@/lib/apiClient";
-import type { PromoCard, PromoBanner, PromoKind } from "@/types/promotions";
+import type { PromoCard, PromoBanner, PromoKind, CampaignAction, CouponFormValues } from "@/types/promotions";
 import type { WorkspaceRow } from "@/types/common";
 import type { Tone } from "@/types/common";
 import type { PromotionsService, CreateCouponInput, CouponStats } from "./promotionsService";
@@ -23,8 +23,8 @@ interface RawCoupon {
 }
 
 function statusBadge(raw: RawCoupon): { label: string; tone: Tone } {
-  if (!raw.isActive || raw.status === "paused") return { label: "Paused", tone: "grey" };
   if (raw.status === "expired") return { label: "Expired", tone: "red" };
+  if (!raw.isActive || raw.status === "paused") return { label: "Paused", tone: "grey" };
   const now = Date.now();
   const start = raw.startDate ? new Date(raw.startDate).getTime() : 0;
   const end = raw.endDate ? new Date(raw.endDate).getTime() : Infinity;
@@ -41,6 +41,27 @@ function formatDateRange(raw: RawCoupon): string {
   if (from && to) return `${fmt(from)} – ${fmt(to)}`;
   if (from) return `From ${fmt(from)}`;
   return `Until ${fmt(to!)}`;
+}
+
+function toDateInput(value: string | null | undefined): string {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function formValues(raw: RawCoupon): CouponFormValues {
+  const dt = (raw.discountType ?? "percent").toLowerCase();
+  return {
+    code: raw.code,
+    name: raw.name && raw.name !== raw.code ? raw.name : "",
+    discountType: dt.includes("free") ? "free_delivery" : dt.includes("flat") || dt === "fixed" ? "flat" : "percent",
+    discountValue: raw.discountValue ?? 0,
+    minOrderAmount: raw.minOrderAmount ?? raw.minOrderValue ?? 0,
+    validFrom: toDateInput(raw.validFrom ?? raw.startDate),
+    validTo: toDateInput(raw.validTo ?? raw.endDate),
+  };
 }
 
 function normaliseCoupon(raw: RawCoupon, kind: PromoKind = "coupon"): PromoCard {
@@ -65,6 +86,7 @@ function normaliseCoupon(raw: RawCoupon, kind: PromoKind = "coupon"): PromoCard 
     usage: usageStr,
     window: formatDateRange(raw),
     status: statusBadge(raw),
+    form: formValues(raw),
   };
 }
 
@@ -109,10 +131,22 @@ export const realPromotionsService: PromotionsService = {
     catch { return null; }
   },
 
-  async setCampaignStatus(kind: PromoKind, code: string, action: "pause" | "activate"): Promise<PromoCard> {
-    void kind;
-    const raw = await api.put<RawCoupon>(`/api/v1/customer/admin/coupons/${code}`, { status: action === "activate" ? "active" : "paused", isActive: action === "activate" });
+  async setCampaignStatus(kind: PromoKind, code: string, action: CampaignAction): Promise<PromoCard> {
+    const status = action === "activate" ? "active" : action === "end" ? "expired" : "paused";
+    const raw = await api.put<RawCoupon>(`/api/v1/customer/admin/coupons/${code}`, { status, isActive: action === "activate" });
     return normaliseCoupon(raw, kind);
+  },
+
+  async updateCoupon(id: string, input: Omit<CreateCouponInput, "code">): Promise<PromoCard> {
+    const raw = await api.put<RawCoupon>(`/api/v1/customer/admin/coupons/${id}`, {
+      ...(input.name ? { name: input.name } : {}),
+      discountType: input.discountType,
+      discountValue: input.discountValue,
+      minOrderAmount: input.minOrderAmount ?? 0,
+      ...(input.validFrom ? { validFrom: input.validFrom } : {}),
+      ...(input.validTo ? { validTo: input.validTo } : {}),
+    });
+    return normaliseCoupon(raw, "coupon");
   },
 
   async deleteCoupon(id: string): Promise<void> {

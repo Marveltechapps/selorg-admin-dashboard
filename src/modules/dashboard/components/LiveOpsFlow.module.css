@@ -90,23 +90,50 @@
 }
 
 .step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 3px 8px;
   border-radius: 999px;
   border: 1px solid var(--bd);
+  background: transparent;
+  font: inherit;
   font-size: 10.5px;
   font-weight: 700;
   color: var(--mu);
+  cursor: pointer;
 }
 
-.step[data-done="true"] {
+.step:hover {
   color: var(--tx);
   background: var(--soft);
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
 }
 
 .step[data-active="true"] {
   color: #fff;
   background: var(--brand);
   border-color: var(--brand);
+}
+
+.stepCount {
+  font-size: 9.5px;
+  opacity: 0.75;
+}
+
+.rowLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.rowLink:hover .rowTitle {
+  color: var(--brand);
 }
 
 .list {

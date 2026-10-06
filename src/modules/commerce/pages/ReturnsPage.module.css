@@ -165,3 +165,9 @@
   gap: 8px;
   margin-top: 20px;
 }
+
+.formLabel { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 500; }
+.formInput {
+  padding: 7px 10px; border: 1px solid var(--bd); border-radius: 6px; font-size: 13px;
+  background: var(--card); color: var(--tx); width: 100%; box-sizing: border-box; font-family: inherit;
+}

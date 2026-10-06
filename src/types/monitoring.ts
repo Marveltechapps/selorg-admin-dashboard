@@ -15,7 +15,44 @@ export interface ExceptionCase {
   age: string;
   status: Badge;
   category: "Order stuck" | "Payment" | "Picking / packing" | "Delivery" | "Resolved";
+  ownerId?: string | null;
+  escalated?: boolean;
+  acknowledgedBy?: string | null;
+  acknowledgedAt?: string | null;
+  resolvedBy?: string | null;
+  resolvedAt?: string | null;
+  resolution?: string | null;
+  resolutionNote?: string | null;
+  escalatedTo?: string | null;
+  escalatedAt?: string | null;
+  escalationReason?: string | null;
+  history?: Array<{ at: string | null; status: string; note: string | null; actor: string | null }>;
 }
+
+export interface ExceptionOwner {
+  id: string;
+  name: string;
+}
+
+export const EXCEPTION_RESOLUTIONS = {
+  retried: "Payment retried",
+  refunded: "Refund issued",
+  reassigned: "Picker / rider reassigned",
+  completed: "Order completed",
+  customer_contacted: "Customer contacted",
+  false_alarm: "False alarm",
+  other: "Other",
+} as const;
+export type ExceptionResolution = keyof typeof EXCEPTION_RESOLUTIONS;
+
+export const ESCALATION_TARGETS = {
+  ops_lead: "Ops lead",
+  store_manager: "Store manager",
+  delivery_lead: "Delivery lead",
+  finance: "Finance",
+  leadership: "Leadership",
+} as const;
+export type EscalationTarget = keyof typeof ESCALATION_TARGETS;
 
 /** HSD Scanner device health row — `scanner` "Devices" tab. Read-only. */
 export interface ScannerDevice {

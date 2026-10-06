@@ -16,9 +16,12 @@ export interface CreateEarningRuleInput {
   scope: string;
 }
 
+export type UpdateEarningRuleInput = Partial<CreateEarningRuleInput>;
+
 export interface EarningRuleService {
   list(): Promise<EarningRule[]>;
   create(input: CreateEarningRuleInput): Promise<EarningRule>;
+  update(id: string, input: UpdateEarningRuleInput): Promise<EarningRule>;
   applyAction(id: string, action: EarningRuleAction): Promise<EarningRule>;
   remove(id: string): Promise<void>;
 }

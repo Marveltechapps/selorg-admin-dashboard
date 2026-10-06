@@ -1,8 +1,17 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSystemUsers, useSetUserActive, useCreateAdminUser, useDeleteUser } from "@/modules/system/hooks/useUsers";
+import {
+  useSystemUsers,
+  useSetUserActive,
+  useCreateAdminUser,
+  useDeleteUser,
+  useUpdateAdminUser,
+  useAssignUserRole,
+  useResetUserPassword,
+} from "@/modules/system/hooks/useUsers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AdminUserFormModal } from "@/modules/system/components/AdminUserFormModal";
+import { EditAdminUserDialog, EditUserRoleDialog } from "@/modules/system/components/AdminUserEditDialogs";
 import type { AdminUserInput } from "@/services/system/usersService";
 import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
@@ -52,6 +61,13 @@ export function UsersDirectoryPage() {
   const [view, setView] = useState<ViewMode>("workspace");
   const [newUserOpen, setNewUserOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<SystemUser | null>(null);
+  const [pendingDeactivate, setPendingDeactivate] = useState<SystemUser | null>(null);
+  const [pendingReset, setPendingReset] = useState<SystemUser | null>(null);
+  const [editingUser, setEditingUser] = useState<SystemUser | null>(null);
+  const [editingRole, setEditingRole] = useState<SystemUser | null>(null);
+  const updateUser = useUpdateAdminUser();
+  const assignRole = useAssignUserRole();
+  const resetPassword = useResetUserPassword();
 
   const filtered = useMemo(() => (users ?? []).filter((u) => matchesTab(u, tab)), [users, tab]);
 
@@ -76,10 +92,17 @@ export function UsersDirectoryPage() {
     setActive.mutate(
       { id: user.id, active: activating },
       {
-        onSuccess: () => pushToast(`${user.name} — ${activating ? "reactivated" : "deactivated"}`, "success"),
-        onError: () => pushToast("Couldn't update the account", "error"),
+        onSuccess: () => {
+          pushToast(`${user.name} — ${activating ? "reactivated" : "deactivated"}`, "success");
+          setPendingDeactivate(null);
+        },
+        onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't update the account", "error"),
       }
     );
+  }
+
+  function errorMessage(err: unknown, fallback: string) {
+    return err instanceof Error && err.message ? err.message : fallback;
   }
 
   return (
@@ -198,7 +221,10 @@ export function UsersDirectoryPage() {
 
                 {canEdit ? (
                   <div className={styles.actionsRow}>
-                    <Button size="sm" onClick={() => pushToast("Role changes are not connected for this user", "error")}>
+                    <Button size="sm" onClick={() => setEditingUser(selected)}>
+                      Edit user
+                    </Button>
+                    <Button size="sm" onClick={() => setEditingRole(selected)}>
                       Edit role
                     </Button>
                     <Button size="sm" onClick={() => pushToast("Scope changes are not connected for this user", "error")}>
@@ -209,7 +235,7 @@ export function UsersDirectoryPage() {
                         Resend invite
                       </Button>
                     ) : null}
-                    <Button size="sm" onClick={() => pushToast("Password reset is not connected for this user", "error")}>
+                    <Button size="sm" onClick={() => setPendingReset(selected)}>
                       Reset password
                     </Button>
                     <Button size="sm" onClick={() => pushToast("2FA enforcement is not connected for this user", "error")}>
@@ -220,7 +246,9 @@ export function UsersDirectoryPage() {
                         size="sm"
                         variant={selected.accountStatus === "deactivated" ? "primary" : "danger"}
                         isLoading={setActive.isPending}
-                        onClick={() => toggleActive(selected)}
+                        onClick={() =>
+                          selected.accountStatus === "deactivated" ? toggleActive(selected) : setPendingDeactivate(selected)
+                        }
                       >
                         {selected.accountStatus === "deactivated" ? "Reactivate user" : "Deactivate user"}
                       </Button>
@@ -265,6 +293,78 @@ export function UsersDirectoryPage() {
             },
             onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't delete this user", "error"),
           });
+        }}
+      />
+      <ConfirmDialog
+        open={pendingDeactivate !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeactivate(null);
+        }}
+        title={`Deactivate ${pendingDeactivate?.name ?? "this user"}?`}
+        description="They are signed out and can no longer log in until reactivated."
+        confirmLabel="Deactivate user"
+        tone="danger"
+        isLoading={setActive.isPending}
+        onConfirm={() => pendingDeactivate && toggleActive(pendingDeactivate)}
+      />
+      <ConfirmDialog
+        open={pendingReset !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingReset(null);
+        }}
+        title={`Reset password for ${pendingReset?.name ?? "this user"}?`}
+        description={`Their current password stops working. A new temporary password is emailed to ${pendingReset?.email ?? "them"}.`}
+        confirmLabel="Reset password"
+        tone="danger"
+        isLoading={resetPassword.isPending}
+        onConfirm={() => {
+          const user = pendingReset;
+          if (!user) return;
+          resetPassword.mutate(user.id, {
+            onSuccess: () => {
+              pushToast(`Temporary password emailed to ${user.email}`, "success");
+              setPendingReset(null);
+            },
+            onError: (err) => pushToast(errorMessage(err, "Couldn't reset the password"), "error"),
+          });
+        }}
+      />
+      <EditAdminUserDialog
+        user={editingUser}
+        onClose={() => setEditingUser(null)}
+        isLoading={updateUser.isPending}
+        onSubmit={(input) => {
+          const user = editingUser;
+          if (!user) return;
+          updateUser.mutate(
+            { id: user.id, input },
+            {
+              onSuccess: () => {
+                pushToast(`${input.name} updated`, "success");
+                setEditingUser(null);
+              },
+              onError: (err) => pushToast(errorMessage(err, "Couldn't update the user"), "error"),
+            },
+          );
+        }}
+      />
+      <EditUserRoleDialog
+        user={editingRole}
+        onClose={() => setEditingRole(null)}
+        isLoading={assignRole.isPending}
+        onSubmit={(roleKey, roleName) => {
+          const user = editingRole;
+          if (!user) return;
+          assignRole.mutate(
+            { id: user.id, roleKey },
+            {
+              onSuccess: () => {
+                pushToast(`${user.name} is now ${roleName}`, "success");
+                setEditingRole(null);
+              },
+              onError: (err) => pushToast(errorMessage(err, "Couldn't change the role"), "error"),
+            },
+          );
         }}
       />
       <AdminUserFormModal

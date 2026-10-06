@@ -86,6 +86,12 @@ function computeTaxSplit(taxPercent: number | undefined, mrp: number) {
   return { sgst: sgst.toFixed(2), cgst: cgst.toFixed(2), igst: igst.toFixed(2), priceInclGst: priceInclGst.toFixed(2) };
 }
 
+function yesNo(value: unknown): string {
+  if (value === true) return "Yes";
+  if (value === false) return "No";
+  return typeof value === "string" ? value : "";
+}
+
 export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, editProduct }: Props) {
   const isEdit = Boolean(editProduct);
   const [form, setForm] = useState<AdminProductInput>(EMPTY);
@@ -159,11 +165,11 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
         receivingValidationCode: editProduct.receivingValidationCode ?? "",
         pickingInstructions: editProduct.pickingInstructions ?? "",
         shippingInstructions: editProduct.shippingInstructions ?? "",
-        thresholdAlertRequired: editProduct.thresholdAlertRequired ?? "",
+        thresholdAlertRequired: yesNo(editProduct.thresholdAlertRequired),
         thresholdQty: editProduct.thresholdQty,
         shippingCharges: editProduct.shippingCharges,
         handlingCharges: editProduct.handlingCharges,
-        isArsApplicable: editProduct.isArsApplicable ?? "",
+        isArsApplicable: yesNo(editProduct.isArsApplicable),
         followStyle: editProduct.followStyle ?? "",
         arsCalculationMethod: editProduct.arsCalculationMethod ?? "",
         fixedStock: editProduct.fixedStock,

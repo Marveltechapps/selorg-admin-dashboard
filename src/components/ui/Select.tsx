@@ -23,7 +23,7 @@ export function Select({ value, onValueChange, options, placeholder, ...rest }: 
       </RadixSelect.Trigger>
       <RadixSelect.Portal>
         <RadixSelect.Content className={styles.content} position="popper" sideOffset={6}>
-          <RadixSelect.Viewport>
+          <RadixSelect.Viewport className={styles.viewport}>
             {options.map((opt) => (
               <RadixSelect.Item key={opt.value} value={opt.value} className={styles.item}>
                 <RadixSelect.ItemText>{opt.label}</RadixSelect.ItemText>

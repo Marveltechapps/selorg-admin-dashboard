@@ -43,6 +43,15 @@ export function useDuplicateShift() {
   });
 }
 
+export function useShiftTemplateImpact(id: string | undefined) {
+  return useQuery({
+    queryKey: [...KEY, "impact", id],
+    queryFn: () => shiftsService.impact(id!),
+    enabled: !!id,
+    staleTime: 0,
+  });
+}
+
 export function useDeleteShift() {
   const queryClient = useQueryClient();
   return useMutation({

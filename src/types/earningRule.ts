@@ -12,4 +12,6 @@ export interface EarningRule {
   status: Badge;
   /** Set only for rules with an active conflict, shown on the detail drill-down. */
   conflictWith?: string;
+  /** Picker salary / overtime rules payroll reads; they can be edited but not deleted or expired. */
+  builtIn?: boolean;
 }

@@ -1,4 +1,4 @@
-import type { PromoCard, PromoBanner, PromoKind } from "@/types/promotions";
+import type { PromoCard, PromoBanner, PromoKind, CampaignAction } from "@/types/promotions";
 import type { WorkspaceRow } from "@/types/common";
 
 export interface CreateCouponInput {
@@ -25,7 +25,8 @@ export interface PromotionsService {
   listBanners(): Promise<PromoBanner[]>;
   listAnalytics(): Promise<WorkspaceRow[]>;
   listStats(): Promise<CouponStats | null>;
-  setCampaignStatus(kind: PromoKind, code: string, action: "pause" | "activate"): Promise<PromoCard>;
+  setCampaignStatus(kind: PromoKind, code: string, action: CampaignAction): Promise<PromoCard>;
   createCoupon(input: CreateCouponInput): Promise<PromoCard>;
+  updateCoupon(id: string, input: Omit<CreateCouponInput, "code">): Promise<PromoCard>;
   deleteCoupon(id: string): Promise<void>;
 }

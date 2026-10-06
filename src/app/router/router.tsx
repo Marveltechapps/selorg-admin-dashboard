@@ -119,6 +119,18 @@ const PickingQueuePage = lazy(() =>
 );
 const BagsPage = lazy(() => import("@/modules/darkstore/pages/BagsPage").then((m) => ({ default: m.BagsPage })));
 const RacksPage = lazy(() => import("@/modules/darkstore/pages/RacksPage").then((m) => ({ default: m.RacksPage })));
+const StoreStockAuditPage = lazy(() =>
+  import("@/modules/darkstore/pages/StoreStockAuditPage").then((m) => ({ default: m.StoreStockAuditPage })),
+);
+const WarehouseAuditPage = lazy(() =>
+  import("@/modules/warehouse/pages/WarehouseAuditPage").then((m) => ({ default: m.WarehouseAuditPage })),
+);
+const WarehouseTransfersPage = lazy(() =>
+  import("@/modules/warehouse/pages/StockTransfersPage").then((m) => ({ default: m.WarehouseTransfersPage })),
+);
+const TransferApprovalsPage = lazy(() =>
+  import("@/modules/warehouse/pages/StockTransfersPage").then((m) => ({ default: m.TransferApprovalsPage })),
+);
 const StoreInventoryPage = lazy(() =>
   import("@/modules/darkstore/pages/StoreInventoryPage").then((m) => ({ default: m.StoreInventoryPage }))
 );
@@ -220,6 +232,21 @@ const CustomerReportPage = lazy(() =>
 const StallManagersPage = lazy(() =>
   import("@/modules/stallManager/pages/StallManagersPage").then((m) => ({ default: m.StallManagersPage }))
 );
+const StallAreasPage = lazy(() =>
+  import("@/modules/stallNetwork/pages/StallAreasPage").then((m) => ({ default: m.StallAreasPage }))
+);
+const StallsPage = lazy(() =>
+  import("@/modules/stallNetwork/pages/StallsPage").then((m) => ({ default: m.StallsPage }))
+);
+const StallEmployeesPage = lazy(() =>
+  import("@/modules/stallNetwork/pages/StallEmployeesPage").then((m) => ({ default: m.StallEmployeesPage }))
+);
+const StallConversionsPage = lazy(() =>
+  import("@/modules/stallNetwork/pages/StallConversionsPage").then((m) => ({ default: m.StallConversionsPage }))
+);
+const StallAdsPage = lazy(() =>
+  import("@/modules/stallNetwork/pages/StallAdsPage").then((m) => ({ default: m.StallAdsPage }))
+);
 const StallRecordsPage = lazy(() =>
   import("@/modules/stallManager/pages/StallRecordsPage").then((m) => ({ default: m.StallRecordsPage }))
 );
@@ -235,6 +262,15 @@ function HomeRedirect() {
   const scope = useSessionStore((s) => s.scope);
   return <Navigate to={homePath(permissions, scope)} replace />;
 }
+
+/** Container-stall screens rebuilt on real models; they replace the ops-engine prototype. */
+const STALL_NETWORK_PAGES: Partial<Record<ModuleId, ComponentType>> = {
+  "stall-areas": StallAreasPage,
+  stalls: StallsPage,
+  "stall-staff": StallEmployeesPage,
+  "stall-conv": StallConversionsPage,
+  "stall-ads": StallAdsPage,
+};
 
 /** Routes with a real page built so far — every other ModuleId falls back to the placeholder. */
 const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
@@ -271,9 +307,13 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "wh-users": WarehouseUsersPage,
   "wh-create": WarehouseCreatePage,
   "wh-products": WarehouseInventoryProductsPage,
+  "wh-transfer": WarehouseTransfersPage,
+  "wh-transfer-approve": TransferApprovalsPage,
+  "wh-audit": WarehouseAuditPage,
   picking: PickingQueuePage,
   bags: BagsPage,
   racks: RacksPage,
+  "ds-audit": StoreStockAuditPage,
   "store-inv": StoreInventoryPage,
   stores: StoresPage,
   "ds-overview": DarkStoreNetworkPage,
@@ -310,6 +350,7 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   zones: ZonesPage,
   ...Object.fromEntries(WORKSPACE_MODULE_IDS.map((id) => [id, WorkspaceModulePage])),
   ...Object.fromEntries(OPS_ROUTE_IDS.map((id) => [id, OpsModulePage])),
+  ...STALL_NETWORK_PAGES,
   "bulk-orders": BulkOrdersPage,
 };
 
@@ -354,7 +395,7 @@ export const router = createBrowserRouter([
               </RequireModule>
             ),
           },
-          ...OPS_ROUTE_IDS.map((id) => ({
+          ...OPS_ROUTE_IDS.filter((id) => !STALL_NETWORK_PAGES[id]).map((id) => ({
             path: `${id}/:recordId`,
             element: (
               <RequireModule moduleId={id}>

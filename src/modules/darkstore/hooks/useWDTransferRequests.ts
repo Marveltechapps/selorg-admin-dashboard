@@ -33,11 +33,41 @@ export function useCreateWDTransferRequest(storeId: string) {
   });
 }
 
+export function useUpdateWDTransferRequest(storeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: {
+      id: string;
+      items?: Array<{ product_id?: string; product_name?: string; sku: string; requested_qty: number }>;
+      notes?: string;
+    }) => wdTransferService.update(id, storeId, patch),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: key(storeId) });
+      qc.invalidateQueries({ queryKey: ["wd-transfer-logs", "darkstore", id] });
+    },
+  });
+}
+
+export function useCancelWDTransferRequest(storeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => wdTransferService.cancel(id, storeId, reason),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: key(storeId) });
+      qc.invalidateQueries({ queryKey: ["wd-transfer-logs", "darkstore", id] });
+    },
+  });
+}
+
 export function useReceiveWDTransfer(storeId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, items }: { id: string; items?: Array<{ sku: string; received_qty: number }> }) =>
       wdTransferService.receive(id, storeId, items),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key(storeId) }),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: key(storeId) });
+      qc.invalidateQueries({ queryKey: ["wd-transfer-logs", "darkstore", id] });
+      qc.invalidateQueries({ queryKey: ["ds-inventory"] });
+    },
   });
 }

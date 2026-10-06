@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { exceptionsService } from "@/services/monitoring";
+import type { EscalationTarget, ExceptionResolution } from "@/types/monitoring";
 
 const KEY = ["monitoring-exceptions"];
 
@@ -11,10 +12,35 @@ export function useExceptions() {
   });
 }
 
-export function useAssignException() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, owner }: { id: string; owner: string }) => exceptionsService.assignOwner(id, owner),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+export function useExceptionOwners(enabled = true) {
+  return useQuery({
+    queryKey: [...KEY, "owners"],
+    queryFn: () => exceptionsService.owners(),
+    enabled,
+    staleTime: 60_000,
   });
 }
+
+function useExceptionMutation<V>(fn: (vars: V) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY, exact: true }),
+  });
+}
+
+export const useAcknowledgeException = () =>
+  useExceptionMutation(({ id, note }: { id: string; note?: string }) => exceptionsService.acknowledge(id, note));
+
+export const useAssignException = () =>
+  useExceptionMutation(({ id, ownerId }: { id: string; ownerId: string }) => exceptionsService.assignOwner(id, ownerId));
+
+export const useResolveException = () =>
+  useExceptionMutation(({ id, resolution, note }: { id: string; resolution: ExceptionResolution; note: string }) =>
+    exceptionsService.resolve(id, resolution, note)
+  );
+
+export const useEscalateException = () =>
+  useExceptionMutation(({ id, escalateTo, reason }: { id: string; escalateTo: EscalationTarget; reason: string }) =>
+    exceptionsService.escalate(id, escalateTo, reason)
+  );

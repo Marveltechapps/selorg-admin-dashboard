@@ -98,7 +98,14 @@ export interface RosterEntry {
   days?: string;
   status: Badge;
   tab: string;
-  pickers?: { id: string; name: string }[];
+  /** The bookable slot (`picker_shifts`) this row is; the picker app shows the same slot. */
+  shiftId?: string;
+  warehouseKey?: string | null;
+  slotStatus?: string;
+  /** False once the slot has finished or been cancelled. */
+  editable?: boolean;
+  /** `status` is the booking state: ASSIGNED, STARTED or COMPLETED. */
+  pickers?: { id: string; name: string; status?: string }[];
   pickerNames?: string[];
 }
 
@@ -107,6 +114,6 @@ export interface RosterKpis {
   confirmed: number;
   unfilled: number;
   noShows: number;
-  swapRequests: number;
+  slots: number;
   fillRate: number;
 }

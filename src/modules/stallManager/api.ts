@@ -21,7 +21,7 @@ export interface ContainerStallRow {
   code: string;
   name: string;
   address: string;
-  status: "active" | "inactive";
+  status: "planned" | "setup_pending" | "active" | "temporarily_closed" | "maintenance" | "inactive";
   darkStoreId: string;
   darkStoreCode: string;
   darkStoreName: string;

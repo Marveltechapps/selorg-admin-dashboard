@@ -118,11 +118,12 @@
 /* ── Table card ──────────────────────────────────────────── */
 .tableCard {
   padding: 0;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .table {
   width: 100%;
+  min-width: 860px;
   border-collapse: collapse;
   font-size: 12.5px;
 }

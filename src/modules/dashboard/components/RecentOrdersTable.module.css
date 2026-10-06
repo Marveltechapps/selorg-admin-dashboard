@@ -1,0 +1,102 @@
+.card {
+  overflow: hidden;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 4px 18px;
+}
+
+.title {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.empty {
+  padding: 24px 18px;
+  color: var(--mu);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.table thead tr {
+  color: var(--mu);
+  text-align: left;
+}
+
+.table th {
+  padding: 12px 12px;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.table td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--bd);
+}
+.table th:first-child,
+.table td:first-child {
+  padding-left: 18px;
+}
+.table th:last-child,
+.table td:last-child {
+  padding-right: 18px;
+}
+
+.row {
+  cursor: pointer;
+}
+.row:hover td {
+  background: var(--soft);
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.sub {
+  font-size: 11px;
+  color: var(--mu);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.mono {
+  font-weight: 700;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--mu);
+  font-weight: 600;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.actions {
+  white-space: nowrap;
+  text-align: right;
+  cursor: default;
+}
+.actions > * + * {
+  margin-left: 6px;
+}

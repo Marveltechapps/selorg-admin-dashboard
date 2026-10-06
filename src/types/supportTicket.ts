@@ -7,6 +7,8 @@ export interface TicketMessage {
   text: string;
   time: string;
   internal: boolean;
+  /** Status/assignment audit entry rather than a conversation message. */
+  system?: boolean;
 }
 
 export interface SupportTicket {
@@ -19,4 +21,10 @@ export interface SupportTicket {
   age: string;
   status: Badge;
   thread: TicketMessage[];
+}
+
+export interface SupportAgent {
+  id: string;
+  name: string;
+  email: string;
 }

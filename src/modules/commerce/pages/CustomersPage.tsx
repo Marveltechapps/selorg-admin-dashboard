@@ -26,6 +26,7 @@ const TABS = CONFIG?.tabs ?? [];
 function deriveKpis(customers: Customer[]): KpiStat[] {
   const total = customers.length;
   const active = customers.filter((c) => c.status.label === "Active").length;
+  const blocked = customers.filter((c) => c.status.label === "Blocked").length;
   const withTickets = customers.filter((c) => c.tickets !== "0").length;
   const walletFloat = customers.reduce((sum, c) => sum + c.walletBalance, 0);
   const walletStr = walletFloat >= 100000
@@ -36,6 +37,7 @@ function deriveKpis(customers: Customer[]): KpiStat[] {
   return [
     { label: "Total customers", value: total.toLocaleString("en-IN") },
     { label: "Active", value: active.toLocaleString("en-IN") },
+    { label: "Blocked", value: blocked.toLocaleString("en-IN"), color: blocked > 0 ? "var(--red-tx)" : undefined },
     { label: "Wallet float", value: walletStr },
     { label: "Open tickets", value: withTickets.toLocaleString("en-IN"), color: withTickets > 0 ? "var(--amber-tx)" : undefined },
   ];

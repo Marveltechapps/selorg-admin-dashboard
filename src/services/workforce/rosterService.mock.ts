@@ -11,15 +11,27 @@ function buildKpis(entries: RosterEntry[]) {
   const confirmed = today.reduce((s, e) => s + parseInt(e.confirmed, 10), 0);
   const unfilled = today.reduce((s, e) => s + parseInt(e.gap, 10), 0);
   const totalTarget = today.reduce((s, e) => s + parseInt(e.target, 10), 0);
-  const swapRequests = entries.filter((e) => e.tab === "Swap requests").length;
   return {
     rosteredToday,
     confirmed,
     unfilled,
     noShows: 0,
-    swapRequests,
+    slots: today.length,
     fillRate: totalTarget > 0 ? Math.round((rosteredToday / totalTarget) * 100) : 0,
   };
+}
+
+function bump(id: string, delta: number) {
+  let found = false;
+  table.update((rows) =>
+    rows.map((r) => {
+      if (r.id !== id) return r;
+      found = true;
+      const assigned = Math.max(0, parseInt(r.assigned, 10) + delta);
+      return { ...r, assigned: String(assigned), gap: String(Math.max(0, parseInt(r.target, 10) - assigned)) };
+    })
+  );
+  if (!found) throw new MockApiError(`Shift ${id} not found`);
 }
 
 export const mockRosterService: RosterService = {
@@ -29,7 +41,7 @@ export const mockRosterService: RosterService = {
     return { entries, kpis: buildKpis(entries) };
   },
 
-  async availablePickers(_shiftName: string): Promise<AvailablePicker[]> {
+  async availablePickers(_shiftId: string): Promise<AvailablePicker[]> {
     await mockDelay(150);
     return [
       { id: "mock-p1", name: "Demo Picker 1", phone: "9000000001", location: "DS-01", alreadyAssigned: false },
@@ -37,24 +49,27 @@ export const mockRosterService: RosterService = {
     ];
   },
 
-  async assign(_pickerId: string, shiftName: string, _shiftTime?: string, _rosterDate?: string): Promise<void> {
+  async assign(shiftId) {
     await mockDelay(200);
-    table.update((rows) =>
-      rows.map((r) => {
-        if (r.shift !== shiftName) return r;
-        return { ...r, assigned: String(parseInt(r.assigned, 10) + 1), gap: String(Math.max(0, parseInt(r.gap, 10) - 1)) };
-      })
-    );
+    bump(shiftId, 1);
   },
 
-  async remove(_pickerId: string, shiftName: string): Promise<void> {
+  async swap(_pickerId, fromShiftId, toShiftId) {
     await mockDelay(200);
-    table.update((rows) =>
-      rows.map((r) => {
-        if (r.shift !== shiftName) return r;
-        return { ...r, assigned: String(Math.max(0, parseInt(r.assigned, 10) - 1)), gap: String(parseInt(r.gap, 10) + 1) };
-      })
-    );
+    bump(fromShiftId, -1);
+    bump(toShiftId, 1);
+  },
+
+  async remove(shiftId) {
+    await mockDelay(200);
+    bump(shiftId, -1);
+  },
+
+  async remind(shiftId) {
+    await mockDelay(120);
+    const row = table.all().find((r) => r.id === shiftId);
+    if (!row) throw new MockApiError(`Shift ${shiftId} not found`);
+    return parseInt(row.assigned, 10);
   },
 
   async approveSwap(id) {
@@ -68,28 +83,6 @@ export const mockRosterService: RosterService = {
       })
     );
     if (!updated) throw new MockApiError(`Swap request ${id} not found`);
-    return updated;
-  },
-
-  async fillGap(id) {
-    await mockDelay(220);
-    let updated: RosterEntry | undefined;
-    table.update((rows) =>
-      rows.map((r) => {
-        if (r.id !== id) return r;
-        const assigned = parseInt(r.assigned, 10) + 1;
-        const target = parseInt(r.target, 10);
-        const gap = Math.max(0, target - assigned);
-        updated = {
-          ...r,
-          assigned: String(assigned),
-          gap: String(gap),
-          status: gap === 0 ? { label: "Fully staffed", tone: "green" } : r.status,
-        };
-        return updated;
-      })
-    );
-    if (!updated) throw new MockApiError(`Roster entry ${id} not found`);
     return updated;
   },
 };

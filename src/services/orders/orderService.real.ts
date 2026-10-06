@@ -35,6 +35,10 @@ interface RawOrder {
   sla_status?: string;
   total_bill?: number;
   pickerAssignment?: { pickerName?: string };
+  rider_name?: string;
+  refundStatus?: string;
+  refundAmount?: number;
+  cancellationReason?: string;
   assignee?: { name?: string };
   pickingData?: { missingItems?: { productId?: string }[]; startTime?: string };
   // shared
@@ -45,15 +49,18 @@ interface RawOrder {
   [key: string]: unknown;
 }
 
-function normalizeItem(raw: RawOrderItem, missingIds: Set<string>): OrderItem {
+const SCANNED_ITEM_STATUSES = new Set(["picked", "substituted", "delivered"]);
+
+function normalizeItem(raw: RawOrderItem, missingIds: Set<string>, pickingDone: boolean): OrderItem {
   const qty = raw.quantity ?? 0;
   const id = raw.productId ?? "";
   const missing = missingIds.has(id) ? 1 : 0;
+  const scanned = pickingDone || SCANNED_ITEM_STATUSES.has(String(raw.itemStatus ?? ""));
   return {
     name: raw.productName ?? "",
     sku: id,
     qty,
-    picked: qty - missing,
+    picked: scanned ? qty - missing : 0,
     missing,
     price: `₹${raw.price ?? 0}`,
     substitution: "",
@@ -139,7 +146,8 @@ function normalizeOrder(raw: RawOrder): Order {
   const missingIds = new Set<string>(
     (raw.pickingData?.missingItems ?? []).map((m) => m.productId ?? ""),
   );
-  const items = (raw.items ?? []).map((it) => normalizeItem(it as RawOrderItem, missingIds));
+  const pickingDone = toStage(raw.status) >= 5;
+  const items = (raw.items ?? []).map((it) => normalizeItem(it as RawOrderItem, missingIds, pickingDone));
 
   // Support both selorg-service (camelCase) and old backend (snake_case)
   const orderId = (raw.order_id ?? raw.orderNumber ?? raw._id ?? raw.id ?? "") as string;
@@ -172,16 +180,36 @@ function normalizeOrder(raw: RawOrder): Order {
     payment: toPaymentStatus(paymentStatus, paymentMethodRaw),
     paymentLabel: pm?.displayLabel ?? (raw.paymentMethodDisplay as string | undefined) ?? undefined,
     picker: raw.pickerAssignment?.pickerName ?? raw.assignee?.name ?? "",
-    rider: "",
+    rider: raw.rider_name ?? "",
     zone: "",
     value: `₹${totalBill}`,
     sla: toSlaStatus(raw.sla_status),
     exception: "",
     stage: toStage(raw.status),
     rawStatus: raw.status ?? "",
+    refundLine: raw.refundStatus && raw.refundStatus !== "none"
+      ? `Refund ₹${raw.refundAmount ?? 0} · ${raw.refundStatus}`
+      : undefined,
+    cancelLine: (raw.status ?? "").toLowerCase() === "cancelled" ? (raw.cancellationReason || "No reason recorded") : undefined,
     items,
     scans: [],
   };
+}
+
+const REFUND_REASON_CODES: Record<string, string> = {
+  "Missing item": "item_not_available",
+  "Damaged item": "item_damaged",
+  "Quality issue": "quality_issue",
+  "Late delivery": "late_delivery",
+  "Order cancelled": "customer_cancelled",
+};
+
+function refundMethodFor(label?: string): "wallet" | "original_payment" {
+  return /wallet/i.test(label ?? "") ? "wallet" : "original_payment";
+}
+
+function amountOf(value: string): number {
+  return Number(String(value).replace(/[^\d.]/g, ""));
 }
 
 export const realOrderService: OrderService = {
@@ -243,12 +271,26 @@ export const realOrderService: OrderService = {
   async applyAction(id: string, action: OrderActionId, values: Record<string, string>): Promise<Order> {
     const isObjectId = (value?: string) => Boolean(value && /^[a-f\d]{24}$/i.test(value));
     if (action === "Cancel order") {
-      await api.put<unknown>(`/api/v1/admin/orders/${id}/update-status`, { status: "cancelled", note: values.note || values.reason || "Cancelled by admin" });
+      const before = await this.get(id);
+      const note = [values.reason, values.note].filter(Boolean).join(" — ") || "Cancelled by admin";
+      await api.put<unknown>(`/api/v1/admin/orders/${id}/update-status`, { status: "cancelled", note });
+      if (values.refund && values.refund !== "No refund due" && before?.payment === "Paid") {
+        await api.post(`/api/v1/admin/orders/${encodeURIComponent(id)}/refund`, {
+          amount: amountOf(before.value),
+          method: refundMethodFor(values.refund),
+          reasonCode: "customer_cancelled",
+          reasonText: values.reason || "Order cancelled",
+          note: values.note,
+        });
+      }
     } else if (action === "Add internal note") {
       await api.post(`/api/v1/admin/orders/${id}/notes`, { note: values.note, visibility: values.visibility });
     } else if (action === "Reassign rider") {
       if (!isObjectId(values.rider)) throw new Error("Select a rider from the live directory.");
-      await api.post(`/api/v1/rider/orders/${id}/assign`, { riderId: values.rider });
+      await api.post(`/api/v1/admin/orders/${encodeURIComponent(id)}/assign-rider`, {
+        riderId: values.rider,
+        note: values.note || values.reason,
+      });
     } else if (action === "Reassign picker") {
       if (!isObjectId(values.picker)) throw new Error("Select a picker from the live directory.");
       const current = await this.get(id);
@@ -259,7 +301,15 @@ export const realOrderService: OrderService = {
         note: values.note || values.reason,
       });
     } else if (action === "Initiate refund") {
-      throw new Error("Refund creation is not connected. Use Finance → refund queue for an existing refund.");
+      const amount = amountOf(values.amount ?? "");
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter a refund amount greater than 0.");
+      await api.post(`/api/v1/admin/orders/${encodeURIComponent(id)}/refund`, {
+        amount,
+        method: refundMethodFor(values.method),
+        reasonCode: REFUND_REASON_CODES[values.reason ?? ""] ?? "other",
+        reasonText: [values.scope, values.reason].filter(Boolean).join(" · "),
+        note: values.note,
+      });
     } else if (action === "Contact customer") {
       throw new Error("Customer messaging is not connected to a provider from this action.");
     } else {

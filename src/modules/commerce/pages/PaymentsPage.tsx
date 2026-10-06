@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { KpiStrip } from "@/components/ui/KpiStrip";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useUiStore } from "@/store/uiStore";
+import { usePermission } from "@/hooks/usePermission";
 import type { Tone } from "@/types/common";
 import styles from "./PaymentsPage.module.css";
 
@@ -49,6 +53,7 @@ interface Summary {
   pendingSettlementsAmount: number;
   pendingSettlementsCount: number;
   pendingCodAmount: number;
+  codCollectedAmount: number;
   pendingOnlineAmount: number;
   failedPaymentsCount: number;
   failedPaymentsRatePercent: number;
@@ -83,6 +88,13 @@ const TABS: Array<{ id: "all" | PaymentTab; label: string }> = [
   { id: "pending", label: "Pending" },
   { id: "failed", label: "Failed" },
 ];
+
+function paymentBadge(p: Payment): { label: string; tone: Tone } {
+  if (p.paymentStatus === "paid" && p.methodType === "cod") return { label: "COD collected", tone: "green" };
+  return STATUS_BADGE[p.paymentStatus] ?? { label: p.paymentStatus, tone: "grey" };
+}
+
+const isReconcilableCod = (p: Payment) => p.paymentStatus === "cod_pending" && p.orderStatus === "delivered";
 
 function formatRupees(n: number) {
   if (n >= 10000000) return `₹${(n / 10000000).toFixed(2)}Cr`;
@@ -133,6 +145,22 @@ export function PaymentsPage() {
 
   const { data, isLoading, isError, isFetching, refetch } = usePayments(tab, q, page);
   const { data: summary } = useSummary();
+  const { can } = usePermission();
+  const canReconcile = can("payments", "approve");
+  const pushToast = useUiStore((s) => s.pushToast);
+  const qc = useQueryClient();
+  const [reconciling, setReconciling] = useState<Payment | null>(null);
+
+  const reconcile = useMutation({
+    mutationFn: (p: Payment) => api.post(`/api/v1/admin/finance/customer-payments/${p.id}/reconcile-cod`, {}),
+    onSuccess: (_data, p) => {
+      pushToast(`${p.orderNumber}: ₹${p.amount.toLocaleString("en-IN")} COD marked collected`, "success");
+      qc.invalidateQueries({ queryKey: ["finance-payments"] });
+      qc.invalidateQueries({ queryKey: ["finance-summary"] });
+      setReconciling(null);
+    },
+    onError: (e: Error) => pushToast(e.message || "Couldn't reconcile this COD payment", "error"),
+  });
 
   if (isLoading) return <CardSkeleton />;
   if (isError) return <ErrorState message="Couldn't load payments." onRetry={() => refetch()} />;
@@ -145,7 +173,8 @@ export function PaymentsPage() {
   const kpis = [
     { label: "Received today", value: summary ? formatRupees(summary.totalReceivedToday) : "—" },
     { label: "Pending settlements", value: summary ? formatRupees(summary.pendingSettlementsAmount) : "—" },
-    { label: "Pending COD", value: summary ? formatRupees(summary.pendingCodAmount) : "—" },
+    { label: "COD pending", value: summary ? formatRupees(summary.pendingCodAmount) : "—" },
+    { label: "COD collected", value: summary ? formatRupees(summary.codCollectedAmount ?? 0) : "—" },
     { label: "Failed rate", value: summary ? `${summary.failedPaymentsRatePercent.toFixed(1)}%` : "—" },
     { label: "Failed count", value: summary ? String(summary.failedPaymentsCount) : "—" },
     { label: "Successful", value: summary ? String(summary.successfulPaymentsCount) : "—" },
@@ -187,11 +216,12 @@ export function PaymentsPage() {
                 <th>Gateway Ref</th>
                 <th>Date</th>
                 <th>Payment</th>
+                {canReconcile && <th aria-label="Actions" />}
               </tr>
             </thead>
             <tbody>
               {items.map((p) => {
-                const badge = STATUS_BADGE[p.paymentStatus] ?? { label: p.paymentStatus, tone: "grey" as Tone };
+                const badge = paymentBadge(p);
                 return (
                   <tr key={p.id}>
                     <td>
@@ -228,6 +258,15 @@ export function PaymentsPage() {
                       <Badge label={badge.label} tone={badge.tone} />
                       {p.refundStatus && p.refundStatus !== "none" && <div className={styles.email}>Refund: {p.refundStatus}</div>}
                     </td>
+                    {canReconcile && (
+                      <td>
+                        {isReconcilableCod(p) && (
+                          <Button size="sm" variant="secondary" onClick={() => setReconciling(p)}>
+                            Mark COD reconciled
+                          </Button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -249,6 +288,20 @@ export function PaymentsPage() {
           </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={reconciling !== null}
+        onOpenChange={(open) => { if (!open) setReconciling(null); }}
+        title={`Mark ${reconciling?.orderNumber ?? ""} COD reconciled?`}
+        description={
+          reconciling
+            ? `Confirms ₹${reconciling.amount.toLocaleString("en-IN")} cash from ${reconciling.riderName || "the rider"} has reached Selorg. The amount leaves the rider's cash in hand and the payment moves to COD collected.`
+            : undefined
+        }
+        confirmLabel="Mark reconciled"
+        isLoading={reconcile.isPending}
+        onConfirm={() => reconciling && reconcile.mutate(reconciling)}
+      />
     </div>
   );
 }

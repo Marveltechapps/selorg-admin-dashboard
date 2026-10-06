@@ -25,7 +25,7 @@ export function CategoryFormModal({ open, onOpenChange, categories, editing, def
   useEffect(() => {
     if (open) {
       setName(editing?.name ?? "");
-      setDescription("");
+      setDescription(editing?.description ?? "");
       setImageUrl(editing?.imageUrl ?? "");
       setParentId(editing?.parentId ?? defaultParentId ?? "");
       setSortOrder(String(editing?.sortOrder ?? 0));
@@ -39,11 +39,11 @@ export function CategoryFormModal({ open, onOpenChange, categories, editing, def
     if (!name.trim()) return;
     onSubmit({
       name: name.trim(),
-      description: description.trim() || undefined,
-      imageUrl: imageUrl.trim() || undefined,
+      description: editing ? description.trim() : description.trim() || undefined,
+      imageUrl: editing ? imageUrl.trim() : imageUrl.trim() || undefined,
       parentId: parentId || null,
       sortOrder: parseInt(sortOrder, 10) || 0,
-      isActive: true,
+      isActive: editing ? editing.status.tone !== "grey" : true,
     });
   }
 

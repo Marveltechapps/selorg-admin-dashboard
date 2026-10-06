@@ -195,11 +195,7 @@ export function useAssignPicker(storeId: string, orderId: string) {
   return useMutation({
     mutationFn: (pickerId: string) =>
       api.post(`/api/v1/admin/darkstores/${storeId}/orders/${orderId}/assign`, { pickerId }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["ds-orders", storeId] });
-      qc.invalidateQueries({ queryKey: ["ds-order-detail", storeId, orderId] });
-      qc.invalidateQueries({ queryKey: ["ds-order-kpis", storeId] });
-    },
+    onSuccess: () => invalidateAssignment(qc, storeId, orderId),
   });
 }
 
@@ -208,12 +204,15 @@ export function useAutoAssignPicker(storeId: string, orderId: string) {
   return useMutation({
     mutationFn: () =>
       api.post(`/api/v1/admin/darkstores/${storeId}/orders/${orderId}/auto-assign`, {}),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["ds-orders", storeId] });
-      qc.invalidateQueries({ queryKey: ["ds-order-detail", storeId, orderId] });
-      qc.invalidateQueries({ queryKey: ["ds-order-kpis", storeId] });
-    },
+    onSuccess: () => invalidateAssignment(qc, storeId, orderId),
   });
+}
+
+function invalidateAssignment(qc: ReturnType<typeof useQueryClient>, storeId: string, orderId: string) {
+  qc.invalidateQueries({ queryKey: ["ds-orders", storeId] });
+  qc.invalidateQueries({ queryKey: ["ds-order-detail", storeId, orderId] });
+  qc.invalidateQueries({ queryKey: ["ds-order-kpis", storeId] });
+  qc.invalidateQueries({ queryKey: ["ds-assignment-logs", storeId, orderId] });
 }
 
 export interface AssignmentLog {

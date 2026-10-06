@@ -38,6 +38,10 @@ export const mockPromotionsService: PromotionsService = {
     throw new MockApiError("createCoupon not supported in mock");
   },
 
+  async updateCoupon(): Promise<PromoCard> {
+    throw new MockApiError("updateCoupon not supported in mock");
+  },
+
   async deleteCoupon(id: string): Promise<void> {
     await mockDelay(180);
     const coupons = tableFor("coupon");
@@ -52,9 +56,11 @@ export const mockPromotionsService: PromotionsService = {
       rows.map((card) => {
         if (card.code !== code) return card;
         updated =
-          action === "pause"
-            ? { ...card, status: { label: "Paused", tone: "grey" } }
-            : { ...card, status: { label: "Live", tone: "green" } };
+          action === "end"
+            ? { ...card, status: { label: "Expired", tone: "red" } }
+            : action === "pause"
+              ? { ...card, status: { label: "Paused", tone: "grey" } }
+              : { ...card, status: { label: "Live", tone: "green" } };
         return updated;
       })
     );

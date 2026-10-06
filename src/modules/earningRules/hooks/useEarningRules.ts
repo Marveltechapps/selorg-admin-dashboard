@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { earningRuleService } from "@/services/earningRules";
-import type { EarningRuleAction, CreateEarningRuleInput } from "@/services/earningRules/earningRuleService";
+import type { EarningRuleAction, CreateEarningRuleInput, UpdateEarningRuleInput } from "@/services/earningRules/earningRuleService";
 
 const KEY = ["earning-rules"];
 
@@ -12,6 +12,17 @@ export function useCreateEarningRule() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateEarningRuleInput) => earningRuleService.create(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      queryClient.invalidateQueries({ queryKey: ["workforce-earnings", "picker"] });
+    },
+  });
+}
+
+export function useUpdateEarningRule() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateEarningRuleInput }) => earningRuleService.update(id, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: KEY });
       queryClient.invalidateQueries({ queryKey: ["workforce-earnings", "picker"] });

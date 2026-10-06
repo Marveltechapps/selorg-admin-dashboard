@@ -3,6 +3,11 @@ import { SEED_CX_TICKETS } from "@/services/commerce/cxTicketSeed";
 import type { CxTicket } from "@/types/commerce";
 import type { CxTicketService } from "@/services/commerce/cxTicketService";
 
+const MOCK_AGENTS = [
+  { id: "agent-arjun", name: "Arjun P.", email: "arjun@selorg.test" },
+  { id: "agent-meera", name: "Meera S.", email: "meera@selorg.test" },
+];
+
 const table = createMockTable<CxTicket>("selorg.commerce.support", SEED_CX_TICKETS);
 
 function update(id: string, patch: Partial<CxTicket>): CxTicket {
@@ -37,9 +42,20 @@ export const mockCxTicketService: CxTicketService = {
     return update(id, { status });
   },
 
-  async assignAgent(id, agent) {
+  async assignAgent(id, agentId) {
     await mockDelay(200);
+    const agent = MOCK_AGENTS.find((a) => a.id === agentId)?.name ?? "Arjun P.";
     return update(id, { agent });
+  },
+
+  async setPriority(id, priority) {
+    await mockDelay(200);
+    return update(id, { priority });
+  },
+
+  async listAgents() {
+    await mockDelay(100);
+    return MOCK_AGENTS;
   },
 
   async listWithCounts() {

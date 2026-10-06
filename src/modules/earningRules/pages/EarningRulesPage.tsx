@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { useEarningRules, useEarningRuleAction, useCreateEarningRule, useDeleteEarningRule } from "@/modules/earningRules/hooks/useEarningRules";
+import { useEarningRules, useEarningRuleAction, useCreateEarningRule, useDeleteEarningRule, useUpdateEarningRule } from "@/modules/earningRules/hooks/useEarningRules";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { parseRuleAmount } from "@/modules/earningRules/calculatePreview";
+import { PICKER_COMPONENTS, ruleProblem, type RuleDraft } from "@/modules/earningRules/ruleValidation";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -17,15 +18,13 @@ import { useUiStore } from "@/store/uiStore";
 import type { EarningRuleAction } from "@/services/earningRules/earningRuleService";
 import styles from "./EarningRulesPage.module.css";
 
-const EMPTY_RULE = { name: "", appliesTo: "Picker" as "Picker" | "Rider", component: "", condition: "", amount: "", scope: "Global" };
+const EMPTY_RULE: RuleDraft = { name: "", appliesTo: "Picker", component: "", condition: "", amount: "", scope: "Global" };
 
 const TABS = ["Active rules", "Rider rules", "Picker rules", "Scheduled", "Conflicts"];
-const PICKER_COMPONENTS = ["Fixed salary", "Overtime", "Incentive", "Deduction"];
 
-function withPickerComponent(
-  draft: typeof EMPTY_RULE,
-  component: string,
-): typeof EMPTY_RULE {
+const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
+
+function withPickerComponent(draft: RuleDraft, component: string): RuleDraft {
   if (component === "Fixed salary") {
     return {
       ...draft,
@@ -54,12 +53,15 @@ export function EarningRulesPage() {
   const [tab, setTab] = useState(requestedTab && TABS.includes(requestedTab) ? requestedTab : TABS[0]);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [previewUnits, setPreviewUnits] = useState("1");
-  const [creating, setCreating] = useState(false);
-  const [newRule, setNewRule] = useState({ ...EMPTY_RULE });
+  const [form, setForm] = useState<{ mode: "create" | "edit"; id?: string } | null>(null);
+  const [newRule, setNewRule] = useState<RuleDraft>({ ...EMPTY_RULE });
+  const [showProblems, setShowProblems] = useState(false);
   const action = useEarningRuleAction();
   const removeRule = useDeleteEarningRule();
   const [pendingDelete, setPendingDelete] = useState(false);
+  const [pendingExpire, setPendingExpire] = useState(false);
   const createRule = useCreateEarningRule();
+  const updateRule = useUpdateEarningRule();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
@@ -87,29 +89,82 @@ export function EarningRulesPage() {
   const conflicts = rules.filter((r) => r.conflictWith).length;
   const canApprove = can("earn-rules", "approve");
   const canEdit = can("earn-rules", "edit");
+  const canCreate = can("earn-rules", "create");
+  const canDelete = can("earn-rules", "delete");
+  const problem = form ? ruleProblem(newRule) : null;
+  const saving = createRule.isPending || updateRule.isPending;
+  const lockedKind = form?.mode === "edit" && !!rules.find((r) => r.id === form.id)?.builtIn;
 
-  function submitCreate() {
-    if (!newRule.name.trim() || !newRule.component.trim() || !newRule.condition.trim() || !newRule.amount.trim()) {
-      pushToast("Name, component, condition, and amount are required", "error");
-      return;
-    }
-    createRule.mutate(newRule, {
-      onSuccess: () => {
-        pushToast("Earning rule created", "success");
-        setCreating(false);
-        setNewRule({ ...EMPTY_RULE });
-      },
-      onError: () => pushToast("Couldn't create rule", "error"),
-    });
+  function openCreate() {
+    setNewRule({ ...EMPTY_RULE });
+    setShowProblems(false);
+    setForm({ mode: "create" });
   }
 
-  function runAction(a: EarningRuleAction) {
+  function openEdit() {
     if (!selected) return;
+    const { name, appliesTo, component, condition, amount, scope } = selected;
+    setNewRule({ name, appliesTo, component, condition, amount, scope });
+    setShowProblems(false);
+    setForm({ mode: "edit", id: selected.id });
+  }
+
+  function closeForm() {
+    setForm(null);
+    setNewRule({ ...EMPTY_RULE });
+  }
+
+  function submitForm() {
+    if (!form) return;
+    if (problem) {
+      setShowProblems(true);
+      return;
+    }
+    const draft = { ...newRule, name: newRule.name.trim(), component: newRule.component.trim(), condition: newRule.condition.trim(), amount: newRule.amount.trim(), scope: newRule.scope.trim() };
+    if (form.mode === "create") {
+      createRule.mutate(draft, {
+        onSuccess: (rule) => {
+          pushToast(`${draft.name} created`, "success");
+          setSelectedId(rule?.id);
+          setTab(draft.appliesTo === "Rider" ? "Rider rules" : "Picker rules");
+          closeForm();
+        },
+        onError: (err) => pushToast(`Couldn't create rule: ${errorText(err)}`, "error"),
+      });
+      return;
+    }
+    const original = rules?.find((r) => r.id === form.id);
+    const changed = Object.fromEntries(
+      (Object.keys(draft) as Array<keyof RuleDraft>).filter((k) => draft[k] !== original?.[k]).map((k) => [k, draft[k]]),
+    );
+    if (Object.keys(changed).length === 0) {
+      pushToast("No changes to save", "info");
+      closeForm();
+      return;
+    }
+    updateRule.mutate(
+      { id: form.id!, input: changed },
+      {
+        onSuccess: (rule) => {
+          pushToast(`${draft.name} updated${rule?.version ? ` — now ${rule.version}` : ""}`, "success");
+          closeForm();
+        },
+        onError: (err) => pushToast(`Couldn't save changes: ${errorText(err)}`, "error"),
+      },
+    );
+  }
+
+  function runAction(a: EarningRuleAction, done?: () => void) {
+    if (!selected) return;
+    const name = selected.name;
     action.mutate(
       { id: selected.id, action: a },
       {
-        onSuccess: () => pushToast(`${a}: ${selected.name}`, "success"),
-        onError: () => pushToast(`Couldn't apply ${a}`, "error"),
+        onSuccess: (rule) => {
+          pushToast(`${name} — ${rule?.status?.label ?? a}`, "success");
+          done?.();
+        },
+        onError: (err) => pushToast(`Couldn't ${a.toLowerCase()}: ${errorText(err)}`, "error"),
       }
     );
   }
@@ -117,6 +172,8 @@ export function EarningRulesPage() {
   const salaryAmount = Number(
     (rules.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active")?.amount ?? "₹13,000").replace(/[₹,]/g, ""),
   );
+  const isExpired = selected?.status.label === "Expired";
+  const isPending = selected?.status.label === "Pending approval";
   const preview = selected ? parseRuleAmount(selected, Number.isFinite(salaryAmount) ? salaryAmount : 13_000) : null;
   const units = Number(previewUnits) || 0;
 
@@ -146,8 +203,8 @@ export function EarningRulesPage() {
             {t}
           </button>
         ))}
-        {canEdit ? (
-          <Button size="sm" variant="primary" onClick={() => setCreating(true)} style={{ marginLeft: "auto" }}>
+        {canCreate ? (
+          <Button size="sm" variant="primary" onClick={openCreate} style={{ marginLeft: "auto" }}>
             <Plus size={13} /> New rule
           </Button>
         ) : null}
@@ -237,62 +294,72 @@ export function EarningRulesPage() {
               </div>
 
               <div className={styles.actionsRow}>
-                {canEdit ? (
-                  <Button size="sm" onClick={() => runAction("Submit for approval")}>
+                {canEdit && !isExpired ? (
+                  <Button size="sm" onClick={openEdit}>
+                    Edit rule
+                  </Button>
+                ) : null}
+                {canEdit && !isExpired && !isPending ? (
+                  <Button size="sm" disabled={action.isPending} onClick={() => runAction("Submit for approval")}>
                     Submit for approval
                   </Button>
                 ) : null}
-                {canApprove ? (
-                  <Button size="sm" variant="primary" onClick={() => runAction("Approve rule")}>
+                {canApprove && isPending ? (
+                  <Button size="sm" variant="primary" disabled={action.isPending} onClick={() => runAction("Approve rule")}>
                     Approve rule
                   </Button>
                 ) : null}
-                {canApprove ? (
-                  <Button size="sm" onClick={() => runAction("Schedule rule")}>
+                {canApprove && isPending ? (
+                  <Button size="sm" disabled={action.isPending} onClick={() => runAction("Schedule rule")}>
                     Schedule rule
                   </Button>
                 ) : null}
-                {selected.conflictWith && canEdit ? (
-                  <Button size="sm" onClick={() => runAction("Resolve conflict")}>
+                {selected.conflictWith && canEdit && !isExpired ? (
+                  <Button size="sm" disabled={action.isPending} onClick={() => runAction("Resolve conflict")}>
                     Resolve conflict
                   </Button>
                 ) : null}
-                {canEdit ? (
-                  <Button size="sm" variant="danger" onClick={() => runAction("Expire rule")}>
+                {canEdit && !isExpired && !selected.builtIn ? (
+                  <Button size="sm" variant="danger" onClick={() => setPendingExpire(true)}>
                     Expire rule
                   </Button>
                 ) : null}
-                {canEdit ? (
+                {canDelete && !selected.builtIn ? (
                   <Button size="sm" variant="danger" onClick={() => setPendingDelete(true)}>
                     Delete rule
                   </Button>
                 ) : null}
               </div>
+              {selected.builtIn ? (
+                <div className={styles.previewFooter}>Built-in payroll rule — edit the amount to change pay; it cannot be expired or deleted.</div>
+              ) : null}
             </Card>
           ) : null}
         </div>
       )}
       <Dialog
-        open={creating}
-        onOpenChange={(v) => { if (!v) setCreating(false); }}
-        title="New earning rule"
+        open={form !== null}
+        onOpenChange={(v) => { if (!v) closeForm(); }}
+        title={form?.mode === "edit" ? `Edit ${rules.find((r) => r.id === form.id)?.name ?? "rule"}` : "New earning rule"}
+        description={form?.mode === "edit" ? "Saving creates a new version of this rule. Payroll uses the latest active version." : undefined}
         footer={
-          <Button variant="primary" isLoading={createRule.isPending} onClick={submitCreate}>
-            Create rule
+          <Button variant="primary" isLoading={saving} disabled={saving || (showProblems && !!problem)} onClick={submitForm}>
+            {form?.mode === "edit" ? "Save changes" : "Create rule"}
           </Button>
         }
       >
         <div className={styles.editForm}>
           <div>
             <FieldLabel>Rule name</FieldLabel>
-            <Input value={newRule.name} onChange={(e) => setNewRule((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Peak hour bonus" />
+            <Input value={newRule.name} maxLength={80} onChange={(e) => setNewRule((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Peak hour bonus" />
           </div>
           <div>
             <FieldLabel>Applies to</FieldLabel>
             <select
               className={styles.select}
               value={newRule.appliesTo}
-              onChange={(e) => setNewRule((d) => ({ ...d, appliesTo: e.target.value as "Picker" | "Rider" }))}
+              disabled={lockedKind}
+              onChange={(e) => setNewRule((d) => ({ ...d, appliesTo: e.target.value as "Picker" | "Rider", component: "" }))}
             >
               <option value="Picker">Picker</option>
               <option value="Rider">Rider</option>
@@ -304,7 +371,8 @@ export function EarningRulesPage() {
               <select
                 className={styles.select}
                 value={newRule.component}
-                onChange={(e) => setNewRule((d) => withPickerComponent(d, e.target.value))}
+                disabled={lockedKind}
+                onChange={(e) => setNewRule((d) => (form?.mode === "edit" ? { ...d, component: e.target.value } : withPickerComponent(d, e.target.value)))}
               >
                 <option value="">Select a component</option>
                 {PICKER_COMPONENTS.map((component) => (
@@ -312,27 +380,41 @@ export function EarningRulesPage() {
                 ))}
               </select>
             ) : (
-              <Input value={newRule.component} onChange={(e) => setNewRule((d) => ({ ...d, component: e.target.value }))} placeholder="e.g. Base order earning" />
+              <Input value={newRule.component} maxLength={60} onChange={(e) => setNewRule((d) => ({ ...d, component: e.target.value }))} placeholder="e.g. Base order earning" />
             )}
           </div>
           <div>
             <FieldLabel>Condition (If…)</FieldLabel>
-            <Input value={newRule.condition} onChange={(e) => setNewRule((d) => ({ ...d, condition: e.target.value }))} placeholder="e.g. Every completed delivery" />
+            <Input value={newRule.condition} maxLength={200} onChange={(e) => setNewRule((d) => ({ ...d, condition: e.target.value }))} placeholder="e.g. Every completed delivery" />
           </div>
           <div>
             <FieldLabel>Amount (Then apply…)</FieldLabel>
             <Input
               value={newRule.amount}
+              maxLength={60}
               onChange={(e) => setNewRule((d) => ({ ...d, amount: e.target.value }))}
               placeholder={newRule.component === "Overtime" ? "1.5x or ₹75 per hour" : "e.g. ₹13,000 or ₹32"}
             />
           </div>
           <div>
             <FieldLabel>Scope</FieldLabel>
-            <Input value={newRule.scope} onChange={(e) => setNewRule((d) => ({ ...d, scope: e.target.value }))} placeholder="e.g. Global" />
+            <Input value={newRule.scope} maxLength={60} onChange={(e) => setNewRule((d) => ({ ...d, scope: e.target.value }))} placeholder="e.g. Global" />
           </div>
+          {showProblems && problem ? (
+            <p role="alert" style={{ color: "var(--red-tx)", fontSize: 12, margin: 0 }}>{problem}</p>
+          ) : null}
         </div>
       </Dialog>
+      <ConfirmDialog
+        open={pendingExpire}
+        onOpenChange={setPendingExpire}
+        title={`Expire ${selected?.name ?? "this rule"}?`}
+        description="Payroll stops applying this rule from the next calculation. It stays in history and cannot be edited afterwards."
+        confirmLabel="Expire rule"
+        tone="danger"
+        isLoading={action.isPending}
+        onConfirm={() => runAction("Expire rule", () => setPendingExpire(false))}
+      />
       <ConfirmDialog
         open={pendingDelete}
         onOpenChange={setPendingDelete}
@@ -343,12 +425,14 @@ export function EarningRulesPage() {
         isLoading={removeRule.isPending}
         onConfirm={() => {
           if (!selected) return;
+          const name = selected.name;
           removeRule.mutate(selected.id, {
             onSuccess: () => {
-              pushToast(`${selected.name} deleted`, "success");
+              pushToast(`${name} deleted`, "success");
               setPendingDelete(false);
+              setSelectedId(undefined);
             },
-            onError: () => pushToast("Couldn't delete this rule", "error"),
+            onError: (err) => pushToast(`Couldn't delete ${name}: ${errorText(err)}`, "error"),
           });
         }}
       />

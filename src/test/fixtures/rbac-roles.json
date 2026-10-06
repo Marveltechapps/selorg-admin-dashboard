@@ -379,6 +379,7 @@
         "roster.assign",
         "rider-support.view",
         "rider-support.edit",
+        "rider-support.assign",
         "exceptions.view",
         "exceptions.edit",
         "notifications.view",
@@ -402,8 +403,10 @@
         "returns.create",
         "rider-support.view",
         "rider-support.edit",
+        "rider-support.assign",
         "picker-support.view",
         "picker-support.edit",
+        "picker-support.assign",
         "notifications.view"
       ]
     },

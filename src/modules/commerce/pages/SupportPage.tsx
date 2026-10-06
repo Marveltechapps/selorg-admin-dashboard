@@ -9,6 +9,8 @@ import {
   useAssignCxAgent,
   useEscalateCxTicket,
   useRefundCxTicket,
+  useSetCxTicketPriority,
+  useSupportAgents,
 } from "@/modules/commerce/hooks/useCxTickets";
 import {
   useFaqs,
@@ -110,6 +112,10 @@ export function SupportPage() {
   const escalate = useEscalateCxTicket();
   const refund = useRefundCxTicket();
   const createTicket = useCreateCxTicket();
+  const setPriority = useSetCxTicketPriority();
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignAgentId, setAssignAgentId] = useState("");
+  const { data: agents = [] } = useSupportAgents(assignOpen);
 
   const [ticketFormOpen, setTicketFormOpen] = useState(false);
   const [ticketForm, setTicketForm] = useState<CxTicketCreateInput>(EMPTY_TICKET);
@@ -193,9 +199,19 @@ export function SupportPage() {
 
   function changeStatus(statusLabel: string, tone: Tone) {
     if (!selected) return;
+    const id = selected.id;
     setStatus.mutate(
-      { id: selected.id, status: { label: statusLabel, tone } },
-      { onSuccess: () => pushToast(`${label} marked ${statusLabel}`, "success"), onError: (e) => pushToast(errMessage(e), "error") }
+      { id, status: { label: statusLabel, tone } },
+      {
+        onSuccess: () => {
+          pushToast(`${label} marked ${statusLabel}`, "success");
+          const nowDone = DONE_LABELS.has(statusLabel);
+          if (nowDone && tab !== "Resolved" && tab !== "All") setTab("Resolved");
+          if (!nowDone && tab === "Resolved") setTab("Open tickets");
+          setSelectedId(id);
+        },
+        onError: (e) => pushToast(errMessage(e), "error"),
+      }
     );
   }
 
@@ -204,6 +220,27 @@ export function SupportPage() {
     assign.mutate(
       { id: selected.id, agent: "" },
       { onSuccess: () => pushToast(`${label} assigned to you`, "success"), onError: (e) => pushToast(errMessage(e), "error") }
+    );
+  }
+
+  function submitAssign() {
+    if (!selected) return;
+    const agent = agents.find((a) => a.id === assignAgentId);
+    if (!agent) { pushToast("Choose an agent", "error"); return; }
+    assign.mutate(
+      { id: selected.id, agent: agent.id },
+      {
+        onSuccess: () => { pushToast(`${label} assigned to ${agent.name}`, "success"); setAssignOpen(false); setAssignAgentId(""); },
+        onError: (e) => pushToast(errMessage(e), "error"),
+      }
+    );
+  }
+
+  function changePriority(priority: string) {
+    if (!selected || priority === selected.priority) return;
+    setPriority.mutate(
+      { id: selected.id, priority },
+      { onSuccess: () => pushToast(`${label} priority set to ${priority}`, "success"), onError: (e) => pushToast(errMessage(e), "error") }
     );
   }
 
@@ -263,7 +300,7 @@ export function SupportPage() {
   }
 
   const counts = data.counts;
-  const busy = setStatus.isPending || assign.isPending || escalate.isPending;
+  const busy = setStatus.isPending || assign.isPending || escalate.isPending || setPriority.isPending;
 
   return (
     <div className={styles.wrap}>
@@ -450,7 +487,19 @@ export function SupportPage() {
                   </div>
                 </div>
                 <div className={styles.headerBadges}>
-                  {selected.priority ? <Badge label={selected.priority} tone={PRIORITY_TONE[selected.priority] ?? "grey"} /> : null}
+                  {canReply && !isDone(selected) ? (
+                    <select
+                      className={styles.prioritySelect}
+                      aria-label="Priority"
+                      value={selected.priority ?? "medium"}
+                      disabled={busy}
+                      onChange={(e) => changePriority(e.target.value)}
+                    >
+                      {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  ) : selected.priority ? (
+                    <Badge label={selected.priority} tone={PRIORITY_TONE[selected.priority] ?? "grey"} />
+                  ) : null}
                   <Badge label={selected.status.label} tone={selected.status.tone} />
                 </div>
               </div>
@@ -541,7 +590,12 @@ export function SupportPage() {
 
               {canReply ? (
                 <div className={styles.actionsRow}>
-                  {can("support", "assign") ? <Button size="sm" onClick={assignToMe} disabled={busy}>Assign to me</Button> : null}
+                  {can("support", "assign") ? (
+                    <>
+                      <Button size="sm" onClick={assignToMe} disabled={busy}>Assign to me</Button>
+                      <Button size="sm" onClick={() => setAssignOpen(true)} disabled={busy}>Assign agent</Button>
+                    </>
+                  ) : null}
                   {!isDone(selected) ? (
                     <>
                       <Button size="sm" onClick={() => setEscalateOpen(true)} disabled={busy}>Escalate</Button>
@@ -652,6 +706,29 @@ export function SupportPage() {
           <label className={styles.faqLabel}>
             Description
             <textarea className={styles.faqInput} rows={3} value={ticketForm.description} onChange={(e) => setTicketForm((f) => ({ ...f, description: e.target.value }))} />
+          </label>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={assignOpen}
+        onOpenChange={setAssignOpen}
+        title={`Assign ${label ?? ""}`}
+        description="The agent gets an email and the ticket shows in their queue."
+        footer={
+          <div className={styles.faqDialogFooter}>
+            <Button variant="ghost" size="sm" onClick={() => setAssignOpen(false)}>Cancel</Button>
+            <Button variant="primary" size="sm" isLoading={assign.isPending} onClick={submitAssign} disabled={!assignAgentId}>Assign</Button>
+          </div>
+        }
+      >
+        <div className={styles.faqForm}>
+          <label className={styles.faqLabel}>
+            Agent
+            <select className={styles.faqInput} value={assignAgentId} onChange={(e) => setAssignAgentId(e.target.value)}>
+              <option value="">Choose an agent…</option>
+              {agents.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.email}</option>)}
+            </select>
           </label>
         </div>
       </Dialog>

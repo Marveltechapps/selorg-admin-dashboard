@@ -7,7 +7,9 @@ import {
   useUpdateShift,
   useDuplicateShift,
   useDeleteShift,
+  useShiftTemplateImpact,
 } from "@/modules/workforce/hooks/useShifts";
+import { shiftTemplateProblem } from "@/modules/workforce/shiftTemplateValidation";
 
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -35,6 +37,12 @@ const EMPTY_TEMPLATE = {
 const TABS = ["All templates", "Active", "Draft & retired"];
 const MAX_DATES = 90;
 const SELECTED_DATES = "Selected dates";
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
+
+function FormProblem({ message }: { message: string | null }) {
+  return message ? <p role="alert" style={{ color: "var(--red-tx)", fontSize: 12, margin: 0 }}>{message}</p> : null;
+}
 
 /** Local `YYYY-MM-DD` for a date, matching `<input type="date">` values. */
 function dateKey(d: Date): string {
@@ -166,83 +174,118 @@ export function ShiftsPage() {
   const [creating, setCreating] = useState(false);
   const [newTemplate, setNewTemplate] = useState({ ...EMPTY_TEMPLATE });
   const [editing, setEditing] = useState<ShiftTemplate | undefined>(undefined);
-  const [editDraft, setEditDraft] = useState({ hours: "", days: "", dates: [] as string[], breakTime: "", headcountTarget: "" });
+  const [editDraft, setEditDraft] = useState({ name: "", hours: "", days: "", dates: [] as string[], breakTime: "", headcountTarget: "", scope: "" });
   const [deleting, setDeleting] = useState<ShiftTemplate | undefined>(undefined);
+  const [showProblems, setShowProblems] = useState(false);
+  const impact = useShiftTemplateImpact(deleting?.id);
 
   const filtered = useMemo(() => (templates ?? []).filter((t) => matchesTab(t, tab)), [templates, tab]);
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !templates) return <ErrorState message="Couldn't load shift templates." onRetry={() => refetch()} />;
 
+  const canCreate = can("shifts", "create");
   const canEdit = can("shifts", "edit");
   const canDelete = can("shifts", "delete");
+  const canPublish = can("shifts", "publish");
+  const createProblem = shiftTemplateProblem(newTemplate, SELECTED_DATES);
+  const editProblem = shiftTemplateProblem(editDraft, SELECTED_DATES);
 
-  function missingDates(draft: { days: string; dates: string[] }): boolean {
-    if (draft.days !== SELECTED_DATES || draft.dates.length > 0) return false;
-    pushToast("Pick at least one date for this shift", "error");
-    return true;
+  function openCreate() {
+    setNewTemplate({ ...EMPTY_TEMPLATE });
+    setShowProblems(false);
+    setCreating(true);
   }
 
   function submitCreate() {
-    if (!newTemplate.name.trim() || missingDates(newTemplate)) return;
+    if (createProblem) {
+      setShowProblems(true);
+      return;
+    }
     create.mutate(newTemplate, {
-      onSuccess: () => {
-        pushToast("Shift template created", "success");
+      onSuccess: (created) => {
+        pushToast(`${newTemplate.name.trim()} created as ${created?.status?.label ?? "Draft"}`, "success");
         setCreating(false);
         setNewTemplate({ ...EMPTY_TEMPLATE });
+        setTab(TABS[0] ?? "");
       },
-      onError: () => pushToast("Couldn't create template", "error"),
+      onError: (err) => pushToast(`Couldn't create template: ${errorText(err)}`, "error"),
     });
   }
 
-  function handleActivate(id: string) {
-    setActivatingId(id);
-    activate.mutate(id, {
+  function handleActivate(template: ShiftTemplate) {
+    setActivatingId(template.id);
+    activate.mutate(template.id, {
       onSuccess: () => {
-        pushToast("Shift template activated", "success");
+        pushToast(`${template.name} is active — slots published to the picker app`, "success");
         setActivatingId(undefined);
       },
-      onError: () => setActivatingId(undefined),
+      onError: (err) => {
+        pushToast(`Couldn't activate ${template.name}: ${errorText(err)}`, "error");
+        setActivatingId(undefined);
+      },
     });
   }
 
   function openEdit(template: ShiftTemplate) {
     setEditing(template);
+    setShowProblems(false);
     setEditDraft({
+      name: template.name,
       hours: template.hours,
       days: template.days,
       dates: template.dates ?? [],
       breakTime: template.breakTime,
       headcountTarget: template.headcountTarget,
+      scope: template.scope,
     });
   }
 
   function submitEdit() {
-    if (!editing || missingDates(editDraft)) return;
+    if (!editing) return;
+    if (editProblem) {
+      setShowProblems(true);
+      return;
+    }
+    const patch = Object.fromEntries(
+      (Object.keys(editDraft) as Array<keyof typeof editDraft>)
+        .filter((k) => JSON.stringify(editDraft[k]) !== JSON.stringify(editing[k] ?? (k === "dates" ? [] : "")))
+        .map((k) => [k, typeof editDraft[k] === "string" ? (editDraft[k] as string).trim() : editDraft[k]]),
+    );
+    if (Object.keys(patch).length === 0) {
+      pushToast("No changes to save", "info");
+      setEditing(undefined);
+      return;
+    }
     update.mutate(
-      { id: editing.id, patch: editDraft },
+      { id: editing.id, patch },
       {
-        onSuccess: () => {
-          pushToast(`${editing.name} updated`, "success");
+        onSuccess: (saved) => {
+          pushToast(`${saved?.name ?? editing.name} updated`, "success");
           setEditing(undefined);
         },
+        onError: (err) => pushToast(`Couldn't save changes: ${errorText(err)}`, "error"),
       }
     );
   }
 
   function handleDuplicate(template: ShiftTemplate) {
     duplicate.mutate(template.id, {
-      onSuccess: () => pushToast(`Duplicated as "${template.name} (copy)"`, "success"),
+      onSuccess: (copy) => pushToast(`Duplicated as "${copy?.name ?? `${template.name} (copy)`}" (Draft)`, "success"),
+      onError: (err) => pushToast(`Couldn't duplicate ${template.name}: ${errorText(err)}`, "error"),
     });
   }
 
   function confirmDelete() {
     if (!deleting) return;
+    const name = deleting.name;
     remove.mutate(deleting.id, {
       onSuccess: () => {
-        pushToast(`${deleting.name} deleted`, "success");
+        const booked = impact.data?.bookedPickers ?? 0;
+        pushToast(booked > 0 ? `${name} deleted — ${booked} picker booking${booked === 1 ? "" : "s"} cancelled and notified` : `${name} deleted`, "success");
         setDeleting(undefined);
       },
+      onError: (err) => pushToast(`Couldn't delete ${name}: ${errorText(err)}`, "error"),
     });
   }
 
@@ -269,8 +312,8 @@ export function ShiftsPage() {
             {t}
           </button>
         ))}
-        {canEdit ? (
-          <Button size="sm" variant="primary" onClick={() => setCreating(true)} style={{ marginLeft: "auto" }}>
+        {canCreate ? (
+          <Button size="sm" variant="primary" onClick={openCreate} style={{ marginLeft: "auto" }}>
             <Plus size={13} /> New template
           </Button>
         ) : null}
@@ -314,12 +357,13 @@ export function ShiftsPage() {
               <div className={styles.scopeLine}>Scope: {template.scope}</div>
 
               <div className={styles.actionsRow}>
-                {canEdit && template.status.label === "Draft" ? (
+                {canPublish && template.status.label !== "Active" ? (
                   <Button
                     size="sm"
                     variant="primary"
                     isLoading={activate.isPending && activatingId === template.id}
-                    onClick={() => handleActivate(template.id)}
+                    disabled={activate.isPending}
+                    onClick={() => handleActivate(template)}
                   >
                     <PlayCircle size={13} /> Activate
                   </Button>
@@ -329,18 +373,15 @@ export function ShiftsPage() {
                     Edit
                   </Button>
                 ) : null}
-                {canEdit ? (
+                {canCreate ? (
                   <Button
                     size="sm"
-                    isLoading={duplicate.isPending}
+                    disabled={duplicate.isPending}
                     onClick={() => handleDuplicate(template)}
                   >
                     Duplicate
                   </Button>
                 ) : null}
-                <Button size="sm" onClick={() => pushToast(`Opening ${template.name}`, "info")}>
-                  Open
-                </Button>
                 {canDelete ? (
                   <Button size="sm" variant="danger" onClick={() => setDeleting(template)}>
                     Delete
@@ -357,7 +398,7 @@ export function ShiftsPage() {
         onOpenChange={(v) => { if (!v) setCreating(false); }}
         title="New shift template"
         footer={
-          <Button variant="primary" isLoading={create.isPending} onClick={submitCreate}>
+          <Button variant="primary" isLoading={create.isPending} disabled={create.isPending || (showProblems && !!createProblem)} onClick={submitCreate}>
             Create template
           </Button>
         }
@@ -365,7 +406,7 @@ export function ShiftsPage() {
         <div className={styles.editForm}>
           <div>
             <FieldLabel>Template name</FieldLabel>
-            <Input value={newTemplate.name} onChange={(e) => setNewTemplate((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Morning Early" />
+            <Input value={newTemplate.name} maxLength={60} onChange={(e) => setNewTemplate((d) => ({ ...d, name: e.target.value }))} placeholder="e.g. Morning Early" />
           </div>
           <div>
             <FieldLabel>Hours</FieldLabel>
@@ -387,8 +428,10 @@ export function ShiftsPage() {
           </div>
           <div>
             <FieldLabel>Scope</FieldLabel>
-            <Input value={newTemplate.scope} onChange={(e) => setNewTemplate((d) => ({ ...d, scope: e.target.value }))} placeholder="e.g. All dark stores" />
+            <Input value={newTemplate.scope} maxLength={200} onChange={(e) => setNewTemplate((d) => ({ ...d, scope: e.target.value }))} placeholder="All dark stores, or hub codes like DS-01, DS-02" />
           </div>
+          <p className={styles.hint}>New templates start as Draft. Activate one to publish its slots to the picker app.</p>
+          <FormProblem message={showProblems ? createProblem : null} />
         </div>
       </Dialog>
 
@@ -397,12 +440,16 @@ export function ShiftsPage() {
         onOpenChange={(open) => !open && setEditing(undefined)}
         title={editing ? `Edit ${editing.name}` : ""}
         footer={
-          <Button variant="primary" isLoading={update.isPending} onClick={submitEdit}>
+          <Button variant="primary" isLoading={update.isPending} disabled={update.isPending || (showProblems && !!editProblem)} onClick={submitEdit}>
             Save changes
           </Button>
         }
       >
         <div className={styles.editForm}>
+          <div>
+            <FieldLabel>Template name</FieldLabel>
+            <Input value={editDraft.name} maxLength={60} onChange={(e) => setEditDraft((d) => ({ ...d, name: e.target.value }))} />
+          </div>
           <div>
             <FieldLabel>Hours</FieldLabel>
             <Input value={editDraft.hours} onChange={(e) => setEditDraft((d) => ({ ...d, hours: e.target.value }))} />
@@ -427,6 +474,14 @@ export function ShiftsPage() {
               onChange={(e) => setEditDraft((d) => ({ ...d, headcountTarget: e.target.value }))}
             />
           </div>
+          <div>
+            <FieldLabel>Scope</FieldLabel>
+            <Input value={editDraft.scope} maxLength={200} onChange={(e) => setEditDraft((d) => ({ ...d, scope: e.target.value }))} />
+          </div>
+          {editing?.status.label === "Active" ? (
+            <p className={styles.hint}>Saving updates unbooked upcoming slots in the picker app. Slots pickers have already booked keep their current times.</p>
+          ) : null}
+          <FormProblem message={showProblems ? editProblem : null} />
         </div>
       </Dialog>
 
@@ -436,14 +491,20 @@ export function ShiftsPage() {
         title={`Delete ${deleting?.name ?? "this template"}?`}
         description="This cannot be undone."
         footer={
-          <Button variant="danger" isLoading={remove.isPending} onClick={confirmDelete}>
+          <Button variant="danger" isLoading={remove.isPending} disabled={remove.isPending || impact.isLoading} onClick={confirmDelete}>
             Delete template
           </Button>
         }
       >
         <p className={styles.deleteNote}>
-          Its upcoming shifts are removed from the picker app and bookings that have not started are cancelled. A shift a
-          picker is already working runs until it ends.
+          {impact.isLoading
+            ? "Checking upcoming shifts…"
+            : impact.data
+              ? `${impact.data.upcomingSlots} upcoming slot${impact.data.upcomingSlots === 1 ? "" : "s"} will be removed from the picker app` +
+                (impact.data.bookedPickers > 0 ? ` and ${impact.data.bookedPickers} picker booking${impact.data.bookedPickers === 1 ? "" : "s"} cancelled (pickers are notified)` : "") +
+                "."
+              : "Its upcoming shifts are removed from the picker app and bookings that have not started are cancelled."}{" "}
+          {impact.data?.inProgress ? `${impact.data.inProgress} shift${impact.data.inProgress === 1 ? " is" : "s are"} being worked now and will run until ${impact.data.inProgress === 1 ? "it ends" : "they end"}.` : "A shift a picker is already working runs until it ends."}
         </p>
       </Dialog>
     </div>

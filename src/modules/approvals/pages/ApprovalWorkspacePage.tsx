@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Select } from "@/components/ui/Select";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
@@ -27,6 +28,8 @@ const LABELS: Record<WorkerKind, { location: string; verification: string; detai
 };
 
 const TABS = ["All", "Needs review", "Documents required", "Approved", "Rejected"];
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
 
 function initials(name: string): string {
   return name
@@ -249,8 +252,8 @@ function RequestInfoModal({ open, onClose, pickerId, kind }: { open: boolean; on
     requestInfo.mutate(
       { pickerId, items: selected, message },
       {
-        onSuccess: () => { pushToast("Information requested — picker notified", "success"); onClose(); setSelected([]); setMessage(""); },
-        onError: () => pushToast("Couldn't send request", "error"),
+        onSuccess: () => { pushToast(`Re-upload requested — ${kind} notified`, "success"); onClose(); setSelected([]); setMessage(""); },
+        onError: (err) => pushToast(`Couldn't send request: ${errorText(err)}`, "error"),
       },
     );
   }
@@ -260,7 +263,7 @@ function RequestInfoModal({ open, onClose, pickerId, kind }: { open: boolean; on
       open={open}
       onOpenChange={(v) => { if (!v) onClose(); }}
       title="Request Information"
-      description="Select which items the picker needs to re-upload. They will see this in their app."
+      description={`Select which items the ${kind} needs to re-upload. They will see this in their app.`}
       footer={
         <>
           <Button onClick={onClose} disabled={requestInfo.isPending}>Cancel</Button>
@@ -286,11 +289,12 @@ function RequestInfoModal({ open, onClose, pickerId, kind }: { open: boolean; on
         </div>
       </div>
       <div className={styles.rvSection}>
-        <div className={styles.rvSectionTitle}>Message to picker (optional)</div>
+        <div className={styles.rvSectionTitle}>Message to {kind} (optional)</div>
         <textarea
           className={styles.noteInput}
           placeholder="Explain what needs to be corrected or why the documents were rejected…"
           value={message}
+          maxLength={500}
           onChange={(e) => setMessage(e.target.value)}
           rows={3}
           style={{ marginTop: 0 }}
@@ -467,6 +471,9 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [requestInfoOpen, setRequestInfoOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
   const decide = useDecideApplication(kind);
   const assignReviewer = useAssignReviewer(kind);
   const pushToast = useUiStore((s) => s.pushToast);
@@ -517,7 +524,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
     ? [
         { label: "Face verification", passed: faceVerified },
         { label: "KYC documents", passed: allDocsApproved },
-        { label: labels.detail, passed: vehicleCheckPassed },
+        ...(kind === "rider" ? [{ label: labels.detail, passed: vehicleCheckPassed }] : []),
       ]
     : [];
   const checksPassed = checks.filter((c) => c.passed).length;
@@ -536,16 +543,26 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
   };
   const isFinal = statusIs.active || statusIs.rejected;
 
-  function decideWith(decision: "Approve" | "Reject" | "Request information" | "Start review") {
+  const canReject = can(labels.moduleId, "reject");
+  const workerLabel = kind === "rider" ? "Rider" : "Picker";
+
+  function decideWith(decision: "Approve" | "Reject", text: string, done: () => void) {
     if (!selected) return;
+    const applicant = selected.applicant;
     decide.mutate(
-      { id: selected.id, decision, note },
+      { id: selected.id, decision, note: text },
       {
         onSuccess: () => {
-          pushToast(`${selected.applicant} — ${decision.toLowerCase()}d`, "success");
+          pushToast(
+            decision === "Approve"
+              ? `${applicant} approved — ${kind} notified and can start work`
+              : `${applicant} rejected — reason sent to the ${kind}`,
+            "success",
+          );
           setNote("");
+          done();
         },
-        onError: () => pushToast("Couldn't record the decision", "error"),
+        onError: (err) => pushToast(`Couldn't ${decision.toLowerCase()} ${applicant}: ${errorText(err)}`, "error"),
       }
     );
   }
@@ -890,17 +907,16 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
 
               <Button
                 variant="primary"
-                onClick={() => decideWith("Approve")}
-                isLoading={decide.isPending}
-                disabled={!canApprove || decide.isPending}
+                onClick={() => setApproveOpen(true)}
+                disabled={!canApprove || isFinal || !allChecksPassed || decide.isPending}
+                title={!allChecksPassed && !isFinal ? "Approve every verification check first" : undefined}
                 className={styles.decisionBtn}
               >
                 <CheckCircle2 size={14} /> Approve {kind}
               </Button>
               <Button
                 onClick={() => setReviewOpen(true)}
-                isLoading={decide.isPending}
-                disabled={decide.isPending}
+                disabled={isFinal || decide.isPending}
                 className={styles.decisionBtn}
               >
                 <ClipboardCheck size={14} />
@@ -908,8 +924,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
               </Button>
               <Button
                 onClick={() => setRequestInfoOpen(true)}
-                isLoading={decide.isPending}
-                disabled={decide.isPending}
+                disabled={isFinal || decide.isPending}
                 className={styles.decisionBtn}
               >
                 <MessageCircleQuestion size={14} /> Request information
@@ -927,9 +942,8 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                 <div className={styles.dangerLabel}>Danger zone</div>
                 <Button
                   variant="danger"
-                  onClick={() => decideWith("Reject")}
-                  isLoading={decide.isPending}
-                  disabled={decide.isPending}
+                  onClick={() => { setRejectReason(note.trim()); setRejectOpen(true); }}
+                  disabled={!canReject || isFinal || decide.isPending}
                   className={styles.decisionBtn}
                 >
                   <XCircle size={14} /> Reject application
@@ -941,6 +955,44 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
             </Card>
           ) : null}
         </div>
+      )}
+
+      {selected && (
+        <ConfirmDialog
+          open={approveOpen}
+          onOpenChange={(o) => { if (!o) setApproveOpen(false); }}
+          title={`Approve ${selected.applicant}?`}
+          description={`${workerLabel} account becomes active and the ${kind} is notified. ${checksPassed} of ${totalChecks} checks passed.`}
+          confirmLabel={`Approve ${kind}`}
+          isLoading={decide.isPending}
+          confirmDisabled={!allChecksPassed}
+          onConfirm={() => decideWith("Approve", note, () => setApproveOpen(false))}
+        />
+      )}
+
+      {selected && (
+        <ConfirmDialog
+          open={rejectOpen}
+          onOpenChange={(o) => { if (!o) setRejectOpen(false); }}
+          title={`Reject ${selected.applicant}?`}
+          description={`The ${kind} sees this reason in their app. Rejection is permanent for this application.`}
+          confirmLabel="Reject application"
+          cancelLabel="Back"
+          tone="danger"
+          isLoading={decide.isPending}
+          confirmDisabled={rejectReason.trim().length < 3}
+          onConfirm={() => decideWith("Reject", rejectReason.trim(), () => setRejectOpen(false))}
+        >
+          <textarea
+            className={styles.noteInput}
+            rows={3}
+            maxLength={300}
+            value={rejectReason}
+            placeholder="Reason (at least 3 characters), e.g. Aadhaar name does not match PAN"
+            aria-label="Rejection reason"
+            onChange={(e) => setRejectReason(e.target.value)}
+          />
+        </ConfirmDialog>
       )}
 
       {/* ── Request Information Modal ── */}
@@ -970,6 +1022,10 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
           onClose={() => setReviewOpen(false)}
           mode={statusIs.underReview ? "complete" : "start"}
           onConfirm={() => {
+            if (statusIs.underReview && (!canApprove || !allChecksPassed)) {
+              pushToast(canApprove ? "Approve every verification check before approving" : "You don't have permission to approve", "error");
+              return;
+            }
             const decision = statusIs.underReview ? "Approve" : "Start review";
             const successMsg = statusIs.underReview
               ? `${selected.applicant} — approved`
@@ -983,7 +1039,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                   setReviewOpen(false);
                   setNote("");
                 },
-                onError: () => pushToast(errorMsg, "error"),
+                onError: (err) => pushToast(`${errorMsg}: ${errorText(err)}`, "error"),
               },
             );
           }}

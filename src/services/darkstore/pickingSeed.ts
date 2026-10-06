@@ -8,21 +8,28 @@ const CONFIG = DARKSTORE_CONFIGS.picking;
  * mutable orders for the progress-card tabs — same reuse pattern as warehouse/inventorySeed.ts. */
 function buildOrders(): PickingOrder[] {
   if (!CONFIG) return [];
-  const tabs: PickingOrder["tab"][] = ["Picking queue", "Packing", "Exceptions"];
+  const tabs: Array<[string, PickingOrder["tab"]]> = [
+    ["Picking queue", "Picking queue"],
+    ["Packing", "Picked"],
+    ["Exceptions", "Exceptions"],
+  ];
   const items: PickingOrder[] = [];
-  for (const tab of tabs) {
-    const rows = CONFIG.rows[tab] ?? [];
+  for (const [sourceTab, tab] of tabs) {
+    const rows = CONFIG.rows[sourceTab] ?? [];
     for (const row of rows) {
       const [id, store, picker, itemsCount, picked, started, elapsed, status] = row;
+      const total = Number(itemsCount) || 0;
+      const done = Number(picked) || 0;
       items.push({
         id: id as string,
         store: store as string,
         picker: picker as string,
-        items: Number(itemsCount) || 0,
-        picked: Number(picked) || 0,
+        items: total,
+        picked: done,
         started: started as string,
         elapsed: elapsed as string,
         status: status as Badge,
+        stage: tab === "Picked" || (total > 0 && done >= total) ? "Picked" : done > 0 ? "In picking" : "Pending pick",
         tab,
       });
     }
@@ -50,7 +57,3 @@ function buildPerformance(): PickerPerformance[] {
 
 export const SEED_PICKING_ORDERS: PickingOrder[] = buildOrders();
 export const SEED_PICKER_PERFORMANCE: PickerPerformance[] = buildPerformance();
-
-/** Roster a "Reassign picker" action can hand a task to — reused from the picker names already
- * present in the transcribed data. */
-export const PICKER_ROSTER = ["Ravi M.", "Deepa K.", "Meena T.", "Anita S.", "Suresh P."];

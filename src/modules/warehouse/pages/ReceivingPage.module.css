@@ -436,3 +436,48 @@
   gap: 8px;
   margin-top: 18px;
 }
+
+/* Real receiving workflow */
+.filterBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.filterSelect { height: 32px; padding: 0 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--card); color: var(--tx); font-size: 12px; font-weight: 600; font-family: inherit; }
+.tabChip { padding: 7px 13px; border: 1px solid var(--bd); border-radius: 20px; background: var(--card); color: var(--mu); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.tabChip[data-active="true"] { background: var(--bsoft); border-color: var(--brand); color: var(--brand); }
+
+.lineHead, .lineRow { display: grid; grid-template-columns: 2.2fr 0.8fr 0.9fr 0.9fr 0.8fr 1fr; align-items: center; gap: 8px; padding: 8px 4px; font-size: 12px; }
+.lineHead { color: var(--mu); font-weight: 700; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--bd); }
+.lineRow + .lineRow { border-top: 1px solid var(--bd); }
+.productCell { display: flex; flex-direction: column; min-width: 0; }
+.productCell strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.productCell small { color: var(--mu); font-family: var(--font-mono); }
+.qtyInput, .batchInput { width: 100%; max-width: 90px; padding: 5px 8px; border: 1px solid var(--bd); border-radius: 6px; background: var(--card); color: var(--tx); font-size: 12px; font-family: inherit; }
+.batchInput { max-width: 110px; }
+.warnText { color: var(--amber-tx); font-weight: 700; }
+.rejectNote { color: var(--red-tx); font-size: 12px; font-weight: 600; margin: 8px 0; }
+.doneNote { color: var(--brand); font-size: 12px; font-weight: 600; margin: 8px 0; }
+.actionBar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.form { display: flex; flex-direction: column; gap: 10px; }
+.formGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fullWidth { grid-column: 1 / -1; }
+.label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: var(--tx); }
+.input, .textarea { padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--card); color: var(--tx); font-size: 13px; font-family: inherit; }
+.textarea { resize: vertical; }
+.sectionLabel { font-size: 12px; font-weight: 700; }
+.searchBox { display: flex; align-items: center; gap: 6px; border: 1px solid var(--bd); border-radius: 8px; padding: 0 10px; color: var(--mu); }
+.searchBox input { flex: 1; border: 0; outline: none; background: transparent; height: 32px; font-size: 12px; color: var(--tx); font-family: inherit; }
+.matchList { border: 1px solid var(--bd); border-radius: 8px; max-height: 200px; overflow-y: auto; }
+.matchRow { display: flex; justify-content: space-between; width: 100%; padding: 7px 10px; border: 0; background: var(--card); color: var(--tx); font-size: 12px; text-align: left; cursor: pointer; font-family: inherit; }
+.matchRow:hover { background: var(--soft); }
+.matchRow small { color: var(--mu); font-family: var(--font-mono); }
+.draftLines { border: 1px solid var(--bd); border-radius: 8px; }
+.draftHead, .draftRow { display: grid; grid-template-columns: 2fr 1fr 1fr 32px; gap: 8px; align-items: center; padding: 6px 10px; font-size: 12px; }
+.draftHead { color: var(--mu); font-weight: 700; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--bd); }
+.iconBtn { border: 0; background: transparent; color: var(--red-tx); cursor: pointer; padding: 4px; }
+.formError { color: var(--red-tx); font-size: 12px; font-weight: 600; margin: 4px 0 0; }
+.formActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+.mainCol { gap: 14px; flex: 4 1 560px; }
+.lineTable { overflow-x: auto; }
+
+.headerRow { align-items: flex-start; gap: 12px; }
+.headerRow > *:first-child { flex: 1; }

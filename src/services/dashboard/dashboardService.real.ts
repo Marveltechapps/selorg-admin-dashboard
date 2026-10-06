@@ -1,5 +1,5 @@
 import { api } from "@/lib/apiClient";
-import type { DashboardAlert, DashboardSnapshot } from "@/modules/dashboard/types";
+import type { DashboardAlert, DashboardSnapshot, StoreOpsRow } from "@/modules/dashboard/types";
 import type { DashboardService } from "./dashboardService";
 import type { DashboardRange } from "@/modules/dashboard/hooks/useDashboard";
 
@@ -12,7 +12,24 @@ interface RealtimeMetrics {
   ordersGrowth: number;
   usersGrowth: number;
   conversionRate: number;
+  previousTotalOrders?: number;
+  previousTotalRevenue?: number;
 }
+
+interface GrowthView {
+  text: string;
+  color: string;
+}
+
+/** The API reports 0% growth when the previous period is empty, so show the absolute change instead. */
+function growthView(pct: number, current: number, previous: number | undefined, formatAbs: (n: number) => string): GrowthView {
+  if (previous === 0) {
+    return current > 0 ? { text: `+${formatAbs(current)}`, color: "var(--brand)" } : { text: formatAbs(0), color: "var(--mu)" };
+  }
+  return { text: `${pct >= 0 ? "+" : ""}${pct}%`, color: pct >= 0 ? "var(--brand)" : "var(--red-tx)" };
+}
+
+const formatOrderCount = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "order" : "orders"}`;
 
 interface OperationalMetrics {
   averageDeliveryTime: number;
@@ -34,6 +51,41 @@ interface PeakHour {
   hour: string;
   orders: number;
   revenue: number;
+}
+
+interface StoreOperationsDto {
+  storeId: string;
+  code: string;
+  name: string;
+  city: string;
+  isActive: boolean;
+  orders: number;
+  picking: number;
+  packing: number;
+  slaPct: number | null;
+}
+
+function mapStoreRow(s: StoreOperationsDto): StoreOpsRow {
+  const sla = s.slaPct;
+  const slaColor = sla == null ? "var(--mu)" : sla >= 95 ? "var(--brand)" : sla >= 90 ? "var(--amber-tx)" : "var(--red-tx)";
+  const [status, badgeTone]: [string, StoreOpsRow["badgeTone"]] = !s.isActive
+    ? ["Offline", "red"]
+    : sla != null && sla < 90
+      ? ["At risk", "red"]
+      : sla != null && sla < 95
+        ? ["Watch", "amber"]
+        : ["Open", "green"];
+  return {
+    name: s.name,
+    city: s.city || s.code || "—",
+    orders: s.orders,
+    pick: s.picking,
+    pack: s.packing,
+    sla: sla == null ? "—" : `${sla}%`,
+    slaColor,
+    status,
+    badgeTone,
+  };
 }
 
 interface LiveAlertDto {
@@ -92,6 +144,7 @@ function mapAlert(alert: LiveAlertDto): DashboardAlert {
     color: ALERT_COLOR[alert.severity] ?? ALERT_COLOR.warning,
     ago: formatAgo(alert.at),
     linkTo: alert.linkTo,
+    severity: alert.severity,
   };
 }
 
@@ -113,18 +166,21 @@ export const realDashboardService: DashboardService = {
   async getSnapshot(range: DashboardRange = "30d"): Promise<DashboardSnapshot> {
     const q = `?range=${range}`;
 
-    const [metrics, ops, payments, peakHours, alerts] = await Promise.all([
+    const [metrics, ops, payments, peakHours, alerts, storeOps] = await Promise.all([
       safeGet<RealtimeMetrics>(`/api/v1/admin/analytics/realtime${q}`),
       safeGet<OperationalMetrics>(`/api/v1/admin/analytics/operational${q}`),
       safeGet<PaymentMethod[]>(`/api/v1/admin/analytics/payment-methods${q}`),
       safeGet<PeakHour[]>(`/api/v1/admin/analytics/peak-hours${q}`),
       loadAlerts(),
+      safeGet<StoreOperationsDto[]>(`/api/v1/admin/analytics/store-operations${q}`),
     ]);
 
     const m = metrics;
     const o = ops;
 
     const rl = rangeLabel(range);
+    const ordersGrowth = m ? growthView(m.ordersGrowth, m.totalOrders, m.previousTotalOrders, formatOrderCount) : null;
+    const revenueGrowth = m ? growthView(m.revenueGrowth, m.totalRevenue, m.previousTotalRevenue, formatRupees) : null;
 
     // Build hourly chart from peak hours data
     const maxOrders = Math.max(...(peakHours ?? []).map((h) => h.orders), 1);
@@ -142,15 +198,15 @@ export const realDashboardService: DashboardService = {
         {
           label: `Total orders`,
           value: m ? m.totalOrders.toLocaleString("en-IN") : "—",
-          delta: m ? formatDelta(m.ordersGrowth, "vs prev period") : "Unavailable",
-          deltaColor: m && m.ordersGrowth >= 0 ? "var(--brand)" : "var(--red-tx)",
+          delta: ordersGrowth ? `${ordersGrowth.text} vs prev period` : "Unavailable",
+          deltaColor: ordersGrowth?.color ?? "var(--mu)",
           icon: "orders",
         },
         {
           label: `Revenue`,
           value: m ? formatRupees(m.totalRevenue) : "—",
-          delta: m ? formatDelta(m.revenueGrowth, "vs prev period") : "Collected payments only",
-          deltaColor: m && m.revenueGrowth >= 0 ? "var(--brand)" : "var(--red-tx)",
+          delta: revenueGrowth ? `${revenueGrowth.text} vs prev period` : "Collected payments only",
+          deltaColor: revenueGrowth?.color ?? "var(--mu)",
           icon: "revenue",
         },
         {
@@ -175,7 +231,7 @@ export const realDashboardService: DashboardService = {
         { label: "Avg order value", value: m ? `₹${m.averageOrderValue}` : "—" },
         { label: "Fulfilment rate", value: o ? `${o.orderFulfillmentRate}%` : "—", color: o && o.orderFulfillmentRate >= 90 ? "var(--brand)" : "var(--red-tx)" },
         { label: "Cancellation rate", value: o ? `${o.cancellationRate}%` : "—", color: o && o.cancellationRate <= 5 ? "var(--brand)" : "var(--red-tx)" },
-        { label: "Orders growth", value: m ? `${m.ordersGrowth >= 0 ? "+" : ""}${m.ordersGrowth}%` : "—", color: m && m.ordersGrowth >= 0 ? "var(--brand)" : "var(--red-tx)" },
+        { label: "Orders growth", value: ordersGrowth?.text ?? "—", color: ordersGrowth?.color ?? "var(--mu)" },
       ],
 
       hourly: hourly.length > 0 ? hourly : Array.from({ length: 24 }, (_, i) => ({
@@ -186,7 +242,7 @@ export const realDashboardService: DashboardService = {
 
       alerts,
 
-      storeRows: [],
+      storeRows: (storeOps ?? []).map(mapStoreRow),
 
       supply: [
         { value: m ? formatRupees(m.totalRevenue) : "—", label: `Collected revenue (${rl})` },

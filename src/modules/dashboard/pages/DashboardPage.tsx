@@ -6,6 +6,7 @@ import { OrderFlowChart } from "@/modules/dashboard/components/OrderFlowChart";
 import { LiveAlerts } from "@/modules/dashboard/components/LiveAlerts";
 import { LiveOpsFlow } from "@/modules/dashboard/components/LiveOpsFlow";
 import { StoreOpsTable } from "@/modules/dashboard/components/StoreOpsTable";
+import { RecentOrdersTable } from "@/modules/dashboard/components/RecentOrdersTable";
 import { SupplyDeliveryPanels } from "@/modules/dashboard/components/SupplyDeliveryPanels";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { CardSkeleton } from "@/components/ui/Skeleton";
@@ -64,6 +65,8 @@ export function DashboardPage() {
         <OrderFlowChart hourly={data.hourly ?? []} range={range} />
         <LiveAlerts alerts={alerts.data ?? data.alerts ?? []} live={alerts.live} />
       </div>
+
+      <RecentOrdersTable />
 
       <div className={styles.row}>
         <StoreOpsTable rows={data.storeRows ?? []} />
