@@ -2,6 +2,7 @@ import { api } from "@/lib/apiClient";
 import type { SupportWorkerKind } from "@/types/supportTicket";
 
 const BASE = "/api/v1/admin/support-chat/conversations";
+const ORDER_CHAT = "/api/v1/admin/order-chat";
 
 export interface WorkerConversation {
   id: string;
@@ -48,16 +49,28 @@ function toMessage(raw: any): WorkerChatMessage {
 
 export const workerChatService = {
   async list(kind: SupportWorkerKind): Promise<WorkerConversation[]> {
+    if (kind === "rider") {
+      const res = await api.get<{ conversations?: any[] }>(`${ORDER_CHAT}/conversations`);
+      return (res?.conversations ?? []).filter(Boolean).map(toConversation);
+    }
     const res = await api.get<{ conversations?: any[] }>(BASE, { role: kind });
     return (res?.conversations ?? []).filter(Boolean).map(toConversation);
   },
 
-  async get(id: string): Promise<{ conversation: WorkerConversation; messages: WorkerChatMessage[] }> {
+  async get(kind: SupportWorkerKind, id: string): Promise<{ conversation: WorkerConversation; messages: WorkerChatMessage[] }> {
+    if (kind === "rider") {
+      const res = await api.get<{ conversation: any; messages?: any[] }>(`${ORDER_CHAT}/orders/${id}`);
+      return { conversation: toConversation(res.conversation), messages: (res.messages ?? []).map(toMessage) };
+    }
     const res = await api.get<{ conversation: any; messages?: any[] }>(`${BASE}/${id}`, { limit: 100 });
     return { conversation: toConversation(res.conversation), messages: (res.messages ?? []).map(toMessage) };
   },
 
-  async send(id: string, text: string, clientMessageId: string): Promise<void> {
+  async send(kind: SupportWorkerKind, id: string, text: string, clientMessageId: string): Promise<void> {
+    if (kind === "rider") {
+      await api.post<unknown>(`${ORDER_CHAT}/orders/${id}/messages`, { body: text, clientMessageId });
+      return;
+    }
     await api.post<unknown>(`${BASE}/${id}/messages`, { body: text, clientMessageId });
   },
 

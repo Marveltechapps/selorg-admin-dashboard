@@ -61,7 +61,7 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
   const moduleId = MODULE_BY_KIND[kind];
   const [mode, setMode] = useState<"tickets" | "chat">("tickets");
   const { data: tickets, isLoading, isError, refetch } = useSupportTickets(kind);
-  const { data: chats } = useWorkerChats(kind, mode === "tickets");
+  const { data: chats } = useWorkerChats(kind);
   const chatUnread = (chats ?? []).reduce((n, c) => n + c.unread, 0);
   const [tab, setTab] = useState(TABS[0] as string);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);

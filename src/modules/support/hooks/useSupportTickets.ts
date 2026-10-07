@@ -66,7 +66,7 @@ export function useWorkerChats(kind: SupportWorkerKind, enabled = true) {
 export function useWorkerChat(kind: SupportWorkerKind, id: string | undefined) {
   return useQuery({
     queryKey: [...chatKey(kind), "thread", id],
-    queryFn: () => workerChatService.get(id!),
+    queryFn: () => workerChatService.get(kind, id!),
     enabled: !!id,
     refetchInterval: 4_000,
   });
@@ -76,7 +76,7 @@ export function useSendWorkerChat(kind: SupportWorkerKind) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, text }: { id: string; text: string }) =>
-      workerChatService.send(id, text, `admin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+      workerChatService.send(kind, id, text, `admin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: chatKey(kind) }),
   });
 }
