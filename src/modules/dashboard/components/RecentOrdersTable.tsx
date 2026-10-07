@@ -126,6 +126,7 @@ export function RecentOrdersTable() {
         onClose={() => setPending(null)}
         onSubmit={submit}
         isSubmitting={orderAction.isPending}
+        orderId={pending?.order.id}
       />
     </Card>
   );

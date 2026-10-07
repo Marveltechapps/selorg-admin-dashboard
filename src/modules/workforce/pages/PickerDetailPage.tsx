@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
+import { WorkerStatusDialog } from "@/modules/workforce/components/WorkerStatusDialog";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { KpiStat } from "@/types/common";
@@ -158,6 +159,7 @@ export function PickerDetailPage() {
   const [month, setMonth] = useState(currentMonthKey);
   const [tab, setTab] = useState<Tab>("calendar");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [statusOpen, setStatusOpen] = useState(false);
 
   const { data: picker, isLoading, isError, error, refetch } = usePickerDetail("picker", pickerId);
   const activityQuery = usePickerActivity(pickerId, month);
@@ -192,17 +194,21 @@ export function PickerDetailPage() {
   const onBreak = Boolean(brk?.onBreak);
   const summary = activity?.summary;
 
-  function toggleSuspend() {
+  function changeStatus(reason?: string) {
     if (!picker) return;
     setStatus.mutate(
       {
         id: picker.id,
         status: suspended ? { label: "Active", tone: "green" } : { label: "Suspended", tone: "red" },
         tab: suspended ? "Available" : "Suspended",
+        note: reason,
       },
       {
-        onSuccess: () => pushToast(`${picker.name} — ${suspended ? "reactivated" : "suspended"}`, "success"),
-        onError: () => pushToast("Couldn't update status", "error"),
+        onSuccess: () => {
+          pushToast(`${picker.name} — ${suspended ? "reactivated" : "suspended"}`, "success");
+          setStatusOpen(false);
+        },
+        onError: (e) => pushToast((e as Error).message || "Couldn't update status", "error"),
       },
     );
   }
@@ -250,7 +256,7 @@ export function PickerDetailPage() {
           <div className={styles.headerRight}>
             <Badge label={picker.status.label} tone={picker.status.tone} />
             {canEdit ? (
-              <Button size="sm" variant={suspended ? "primary" : "danger"} isLoading={setStatus.isPending} onClick={toggleSuspend}>
+              <Button size="sm" variant={suspended ? "primary" : "danger"} onClick={() => setStatusOpen(true)}>
                 {suspended ? <><UserCheck size={13} /> Reactivate</> : <><UserX size={13} /> Suspend</>}
               </Button>
             ) : null}
@@ -292,6 +298,58 @@ export function PickerDetailPage() {
             <span className={styles.liveValue}>{brk ? brk.breaksTaken : "—"}</span>
           </div>
         </div>
+
+        {activity?.operational ? (
+          <div className={styles.opsRow}>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>Online</span>
+              <span className={styles.liveValue}>
+                {activity.operational.online ? "Online" : "Offline"}
+                {activity.operational.online && activity.operational.onlineSince ? (
+                  <span className={styles.sub}> since {time(activity.operational.onlineSince)}</span>
+                ) : null}
+              </span>
+            </div>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>Receiving orders</span>
+              <span className={styles.liveValue}>{activity.operational.receivingOrders ? "Yes" : "No"}</span>
+            </div>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>HSD device</span>
+              <span className={styles.liveValue}>
+                {activity.operational.device ? activity.operational.device.status : "Not assigned"}
+              </span>
+            </div>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>Today&apos;s shift</span>
+              <span className={styles.liveValue}>
+                {activity.operational.todayShift
+                  ? `${activity.operational.todayShift.status}${activity.operational.todayShift.window ? ` · ${activity.operational.todayShift.window}` : ""}`
+                  : "No shift today"}
+              </span>
+            </div>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>Active orders</span>
+              <span className={styles.liveValue}>{activity.operational.orders.active}</span>
+            </div>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>Completed today</span>
+              <span className={styles.liveValue}>{activity.operational.orders.completedToday}</span>
+            </div>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>Current assignment</span>
+              <span className={styles.liveValue}>
+                {activity.operational.orders.current
+                  ? `${activity.operational.orders.current.orderId} · ${activity.operational.orders.current.status.replace(/_/g, " ")}`
+                  : "—"}
+              </span>
+            </div>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>Store</span>
+              <span className={styles.liveValue}>{activity.operational.store ?? "—"}</span>
+            </div>
+          </div>
+        ) : null}
       </Card>
 
       <div className={styles.monthBar}>
@@ -471,6 +529,16 @@ export function PickerDetailPage() {
           ) : null}
         </>
       )}
+
+      <WorkerStatusDialog
+        open={statusOpen}
+        onOpenChange={setStatusOpen}
+        kind="picker"
+        name={picker.name}
+        suspending={!suspended}
+        isLoading={setStatus.isPending}
+        onConfirm={changeStatus}
+      />
     </div>
   );
 }

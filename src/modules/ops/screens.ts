@@ -3,7 +3,7 @@ import type { WorkspaceCell } from "@/types/common";
 import { GENERATED_SCREENS } from "@/modules/ops/data/screens.generated";
 import { GENERATED_ACTION_FORMS } from "@/modules/ops/data/actionForms.generated";
 import { BULK_SCREENS } from "@/modules/ops/data/bulkScreens";
-import type { OpsActionForm, OpsScreenDef } from "@/modules/ops/types";
+import type { OpsActionField, OpsActionForm, OpsScreenDef } from "@/modules/ops/types";
 
 export const OPS_SCREENS: Record<string, OpsScreenDef> = { ...GENERATED_SCREENS, ...BULK_SCREENS };
 
@@ -14,8 +14,24 @@ export function opsScreen(route: string): OpsScreenDef | undefined {
   return OPS_SCREENS[route];
 }
 
+/**
+ * The design's dialogs list sample records (orders, batches, vehicles, stores, stalls) as select
+ * options. Those are not real data, so such fields load live options where the dashboard has a
+ * source for them, and otherwise ask for the reference as text.
+ */
+const SAMPLE_RECORD = /^([A-Z]{2,6}-[A-Z0-9]*\d{2,}|[A-Z]{2}-\d{2} [A-Z]{2} \d{3,})\b/;
+
+function liveField(field: OpsActionField): OpsActionField {
+  if (field.kind !== "select" || !field.options.some((o) => SAMPLE_RECORD.test(o))) return field;
+  const label = field.label.toLowerCase();
+  if (/dark store|return to store/.test(label)) return { ...field, options: [], source: "darkStores" };
+  if (/stall/.test(label)) return { ...field, options: [], source: "stalls" };
+  return { ...field, kind: "text", options: [], placeholder: `Enter the ${label}` };
+}
+
 export function actionForm(label: string): OpsActionForm | undefined {
-  return GENERATED_ACTION_FORMS[label];
+  const form = GENERATED_ACTION_FORMS[label];
+  return form ? { ...form, fields: form.fields.map(liveField) } : undefined;
 }
 
 /** Actions that must carry a reason when they have no form (design: NEEDS_NOTE). */

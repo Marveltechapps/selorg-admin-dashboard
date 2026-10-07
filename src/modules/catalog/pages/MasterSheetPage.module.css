@@ -352,6 +352,36 @@
 
 .errorNote { color: #b91c1c; }
 
+.importSummary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  background: #f0fdf4;
+  font-size: 12.5px;
+}
+
+.importSummary[data-ok="false"] {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.importSummaryTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.historyDetail .downloadBtn,
+.historyDetail .errorNote {
+  margin-top: 10px;
+}
+
 /* ── Progress bar (per-sheet, while processing) ─────────────────────── */
 .progressBar {
   height: 3px;

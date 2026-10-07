@@ -5,10 +5,11 @@ import {
 } from "lucide-react";
 import {
   prepareUpload, processSheet, downloadMastersheetTemplate,
-  saveUploadHistory, fetchUploadHistory,
+  finalizeImport, fetchUploadHistory, downloadFailedRows,
 } from "@/services/catalog/mastersheetService";
-import type { SheetKey, SheetResult, UploadHistoryRecord } from "@/services/catalog/mastersheetService";
+import type { FinalizeResult, SheetKey, SheetResult, UploadHistoryRecord } from "@/services/catalog/mastersheetService";
 import { usePermission } from "@/hooks/usePermission";
+import { useUiStore } from "@/store/uiStore";
 import styles from "./MasterSheetPage.module.css";
 
 /* ── Constants ─────────────────────────────────────────────────────── */
@@ -172,10 +173,24 @@ export function MasterSheetPage() {
   const [history, setHistory] = useState<UploadHistoryRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const [summary, setSummary] = useState<(FinalizeResult & { fileName: string }) | null>(null);
+  const [downloadingFailed, setDownloadingFailed] = useState<string | null>(null);
+  const pushToast = useUiStore((s) => s.pushToast);
 
   useEffect(() => {
     fetchUploadHistory().then(setHistory).catch(() => {}).finally(() => setHistoryLoading(false));
   }, []);
+
+  async function handleDownloadFailed(historyId: string, fileName: string) {
+    setDownloadingFailed(historyId);
+    try {
+      await downloadFailedRows(historyId, fileName);
+    } catch (e) {
+      pushToast((e as Error).message || "Couldn't download failed rows", "error");
+    } finally {
+      setDownloadingFailed(null);
+    }
+  }
 
   function resetSheets() {
     setSheets(Object.fromEntries(SHEET_ORDER.map((k) => [k, { ...INIT_SHEET_STATE }])) as Record<SheetKey, SheetState>);
@@ -196,20 +211,19 @@ export function MasterSheetPage() {
     setFile(f);
     setPageError(null);
     setDone(false);
+    setSummary(null);
     resetSheets();
   }
 
   async function handleUpload() {
-    if (!file) return;
+    if (!file || running) return;
+    const uploadName = file.name;
     setRunning(true);
     setDone(false);
     setPageError(null);
+    setSummary(null);
     resetSheets();
     setCurrentStep(0);
-
-    const finalStates: Record<SheetKey, SheetState> = Object.fromEntries(
-      SHEET_ORDER.map((k) => [k, { ...INIT_SHEET_STATE }]),
-    ) as Record<SheetKey, SheetState>;
 
     try {
       // Step 1: prepare (upload file once)
@@ -232,40 +246,39 @@ export function MasterSheetPage() {
 
         setCurrentStep(i + 1);
         patchSheet(key, { status: "processing", result: null, error: null });
-        finalStates[key] = { ...finalStates[key], status: "processing" };
 
         try {
           const result = await processSheet(jobId, key);
           patchSheet(key, { status: "done", result });
-          finalStates[key] = { status: "done", result, error: null, expanded: null };
         } catch (e) {
           patchSheet(key, { status: "error", error: (e as Error).message });
-          finalStates[key] = { status: "error", result: null, error: (e as Error).message, expanded: null };
         }
       }
 
-      // Save to history (non-blocking)
-      persistHistory(finalStates, file.name).catch(() => {});
+      const result = await finalizeImport(jobId, uploadName);
+      setSummary({ ...result, fileName: uploadName });
+      const totals = result.totals ?? { created: 0, updated: 0, skipped: 0, errors: 0 };
+      const failed = result.failedRowCount ?? totals.errors + totals.skipped;
+      if (result.activated) {
+        pushToast(
+          `Master sheet imported: ${totals.created} created, ${totals.updated} updated${failed ? `, ${failed} failed or skipped` : ""}`,
+          "success",
+        );
+        setFile(null);
+        if (inputRef.current) inputRef.current.value = "";
+      } else {
+        pushToast(result.message || "Import was not activated", "error");
+      }
+      fetchUploadHistory().then(setHistory).catch(() => {});
     } catch (e) {
-      setPageError((e as Error).message);
+      const message = (e as Error).message;
+      setPageError(message);
+      pushToast(message || "Import failed", "error");
     } finally {
       setRunning(false);
       setDone(true);
       setCurrentStep(0);
     }
-  }
-
-  // Called once after all sheets finish — saves record and refreshes history panel
-  async function persistHistory(sheetStates: Record<SheetKey, SheetState>, fileName: string) {
-    const summaries = SHEET_ORDER
-      .filter((k) => sheetStates[k].status === "done" && sheetStates[k].result)
-      .map((k) => {
-        const r = sheetStates[k].result!;
-        return { sheetKey: k, totalRows: r.totalRows, created: r.created, updated: r.updated, skipped: r.skipped, errorCount: r.errors.length };
-      });
-    await saveUploadHistory(fileName, summaries);
-    const updated = await fetchUploadHistory();
-    setHistory(updated);
   }
 
   function toggleSection(key: SheetKey, section: "skipped" | "errors") {
@@ -406,7 +419,7 @@ export function MasterSheetPage() {
               </button>
               {file && !running && (
                 <button type="button" className={styles.clearBtn}
-                  onClick={() => { setFile(null); setDone(false); setPageError(null); resetSheets(); }}>
+                  onClick={() => { setFile(null); setDone(false); setPageError(null); setSummary(null); resetSheets(); }}>
                   Clear
                 </button>
               )}
@@ -430,13 +443,40 @@ export function MasterSheetPage() {
               </div>
             )}
 
+            {summary && !running && (
+              <div className={styles.importSummary} data-ok={summary.activated}>
+                <div className={styles.importSummaryTitle}>
+                  {summary.activated ? <CheckCircle size={13} /> : <AlertCircle size={13} />}
+                  {summary.activated ? "Import summary" : "Import not activated"} · {summary.fileName}
+                </div>
+                <div className={styles.statRow}>
+                  <span className={styles.chip} data-t="created">{summary.totals?.created ?? 0} created</span>
+                  <span className={styles.chip} data-t="updated">{summary.totals?.updated ?? 0} updated</span>
+                  <span className={styles.chip} data-t="skipped">{summary.totals?.skipped ?? 0} skipped</span>
+                  <span className={styles.chip} data-t="error">{summary.totals?.errors ?? 0} failed</span>
+                </div>
+                {!summary.activated && <div className={styles.errorNote}>{summary.message}</div>}
+                {summary.historyId && (summary.failedRowCount ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    className={styles.downloadBtn}
+                    disabled={downloadingFailed === summary.historyId}
+                    onClick={() => void handleDownloadFailed(summary.historyId!, summary.fileName)}
+                  >
+                    {downloadingFailed === summary.historyId ? <Loader size={14} className={styles.spin} /> : <Download size={14} />}
+                    Download {summary.failedRowCount} failed/skipped row{summary.failedRowCount === 1 ? "" : "s"} with reasons (.csv)
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Per-sheet progress list */}
             {hasAnyResult || running ? (
               <div className={styles.sheetRows}>
                 {done && (
                   <div className={styles.dismissRow}>
                     <button type="button" className={styles.clearBtn}
-                      onClick={() => { setDone(false); setFile(null); setPageError(null); resetSheets(); }}>
+                      onClick={() => { setDone(false); setFile(null); setPageError(null); setSummary(null); resetSheets(); }}>
                       <X size={11} style={{ verticalAlign: "middle" }} /> Dismiss results
                     </button>
                   </div>
@@ -492,6 +532,8 @@ export function MasterSheetPage() {
                     <span className={styles.historyFile}>· {rec.fileName}</span>
                   </div>
                   <div className={styles.historyStats}>
+                    {rec.status === "active" && <span className={styles.chip} data-t="created">Active</span>}
+                    {rec.status === "failed" && <span className={styles.chip} data-t="error">Not activated</span>}
                     {rec.totalCreated > 0 && <span className={styles.chip} data-t="created">+{rec.totalCreated}</span>}
                     {rec.totalUpdated > 0 && <span className={styles.chip} data-t="updated">↺ {rec.totalUpdated}</span>}
                     {rec.totalSkipped > 0 && <span className={styles.chip} data-t="skipped">{rec.totalSkipped} skipped</span>}
@@ -522,6 +564,18 @@ export function MasterSheetPage() {
                         </>
                       ))}
                     </div>
+                    {rec.failureReason && <div className={styles.errorNote}>{rec.failureReason}</div>}
+                    {(rec.failedRowCount ?? 0) > 0 && (
+                      <button
+                        type="button"
+                        className={styles.downloadBtn}
+                        disabled={downloadingFailed === rec._id}
+                        onClick={() => void handleDownloadFailed(rec._id, rec.fileName)}
+                      >
+                        {downloadingFailed === rec._id ? <Loader size={14} className={styles.spin} /> : <Download size={14} />}
+                        Download failed rows (.csv)
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

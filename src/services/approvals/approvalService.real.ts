@@ -106,9 +106,10 @@ export const realApprovalService: ApprovalService = {
     return api.patch<ApprovalApplication>(`${pickerBase(id)}/status`, { status, note: optionalNote });
   },
 
+  /** `reviewer` is the reviewer's user id; the backend checks they are authorised and stores the assignment. */
   async assignReviewer(kind: WorkerKind, id: string, reviewer: string): Promise<ApprovalApplication> {
-    if (kind === "picker") return Promise.resolve({ id, reviewer } as ApprovalApplication);
-    return api.patch<ApprovalApplication>(`/api/v1/admin/rider-applications/${id}`, { reviewer });
+    if (kind === "picker") return api.patch<ApprovalApplication>(`${pickerBase(id)}/reviewer`, { reviewerId: reviewer });
+    return api.patch<ApprovalApplication>(`/api/v1/admin/rider-applications/${id}`, { reviewerId: reviewer });
   },
 
   async getVerificationData(kind: WorkerKind, pickerId: string): Promise<PickerVerificationData> {

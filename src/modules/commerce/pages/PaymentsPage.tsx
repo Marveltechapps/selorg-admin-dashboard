@@ -252,7 +252,7 @@ export function PaymentsPage() {
                       {p.gatewayStatus && <div className={styles.email}>{p.gatewayStatus}</div>}
                     </td>
                     <td className={styles.meta}>
-                      {p.createdAt ? new Date(p.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}
+                      {p.createdAt ? new Date(p.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "—"}
                     </td>
                     <td>
                       <Badge label={badge.label} tone={badge.tone} />

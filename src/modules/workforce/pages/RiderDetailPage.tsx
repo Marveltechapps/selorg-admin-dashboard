@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  ArrowLeft, Bike, Calendar, ChevronLeft, ChevronRight, MapPin, Phone, RefreshCw, UserCheck, UserX,
+  ArrowLeft, Bike, Calendar, ChevronLeft, ChevronRight, IndianRupee, MapPin, Pencil, Phone, RefreshCw, UserCheck, UserX,
 } from "lucide-react";
 import {
-  useAddRiderNote, useReviewRiderDocument, useRiderAccountStatus, useRiderHistory,
+  useAddRiderNote, useAdjustRiderEarnings, useReviewRiderDocument, useRiderAccountStatus, useRiderHistory, useUpdateRiderProfile,
 } from "@/modules/workforce/hooks/useDirectory";
+import {
+  EMERGENCY_RELATIONS, VEHICLE_TYPES, earningsAdjustmentSchema, riderProfileSchema,
+  type EarningsAdjustmentValues, type RiderProfileValues,
+} from "@/modules/workforce/riderSchemas";
+import { WorkerStatusDialog } from "@/modules/workforce/components/WorkerStatusDialog";
+import type { RiderProfileInput } from "@/services/workforce/riderDetailService";
 import {
   ActivityTab, BulkTab, CashTab, EarningsTab, KycTab, OnlineTab, OrdersTab, OverviewTab, SupportTab, TrackingTab,
 } from "@/modules/workforce/components/RiderDetailSections";
@@ -15,6 +23,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { Input, FieldLabel } from "@/components/ui/Input";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { usePermission } from "@/hooks/usePermission";
@@ -73,11 +82,13 @@ export function RiderDetailPage() {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const canEdit = can("rider-dir", "edit");
+  const canAdjust = can("rider-earn", "edit");
 
   const [month, setMonth] = useState(currentMonthKey);
   const [tab, setTab] = useState<Tab>("overview");
-  const [suspendOpen, setSuspendOpen] = useState(false);
-  const [suspendReason, setSuspendReason] = useState("");
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const [rejectDoc, setRejectDoc] = useState<RiderDocumentRecord | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -87,7 +98,14 @@ export function RiderDetailPage() {
   const setStatus = useRiderAccountStatus(id);
   const reviewDoc = useReviewRiderDocument(id);
   const addNote = useAddRiderNote(id);
+  const updateProfile = useUpdateRiderProfile(id);
+  const adjustEarnings = useAdjustRiderEarnings(id);
   const onlineSeconds = useOnlineSeconds(data);
+  const profileForm = useForm<RiderProfileValues>({ resolver: zodResolver(riderProfileSchema) });
+  const adjustForm = useForm<EarningsAdjustmentValues>({
+    resolver: zodResolver(earningsAdjustmentSchema),
+    defaultValues: { type: "credit", amount: "", reason: "" },
+  });
 
   const back = (
     <Button size="sm" variant="ghost" onClick={() => navigate("/rider-dir")}>
@@ -115,26 +133,93 @@ export function RiderDetailPage() {
   const suspended = profile.status === "SUSPENDED" || profile.status === "BLOCKED";
   const liveState = live.isOnline ? (live.onBreak ? "break" : "online") : "off";
 
-  function reactivate() {
+  function changeStatus(reason?: string) {
     setStatus.mutate(
-      { status: "ACTIVE" },
+      suspended ? { status: "ACTIVE" } : { status: "SUSPENDED", note: reason },
       {
-        onSuccess: () => pushToast(`${profile.name} reactivated`, "success"),
-        onError: (e) => pushToast((e as Error).message || "Couldn't reactivate rider", "error"),
+        onSuccess: () => {
+          pushToast(`${profile.name} ${suspended ? "reactivated" : "suspended"}`, "success");
+          setStatusOpen(false);
+        },
+        onError: (e) => pushToast((e as Error).message || `Couldn't ${suspended ? "reactivate" : "suspend"} rider`, "error"),
       },
     );
   }
 
-  function suspend() {
-    setStatus.mutate(
-      { status: "SUSPENDED", note: suspendReason.trim() },
+  function openEdit() {
+    const ec = profile.emergencyContact;
+    profileForm.reset({
+      name: profile.name === "Unknown" ? "" : profile.name,
+      email: profile.email ?? "",
+      vehicleType: (VEHICLE_TYPES as readonly string[]).includes(profile.vehicle.type ?? "")
+        ? (profile.vehicle.type as RiderProfileValues["vehicleType"])
+        : ("" as RiderProfileValues["vehicleType"]),
+      vehicleRegistrationNumber: profile.vehicle.registration ?? "",
+      emergencyName: ec?.name ?? "",
+      emergencyPhone: ec?.phone ?? "",
+      emergencyRelation: (EMERGENCY_RELATIONS as readonly string[]).includes(ec?.relation ?? "")
+        ? (ec!.relation as RiderProfileValues["emergencyRelation"])
+        : "",
+    });
+    setEditOpen(true);
+  }
+
+  function submitEdit(values: RiderProfileValues) {
+    if (updateProfile.isPending) return;
+    const compactReg = (s: string) => s.replace(/[\s-]+/g, "");
+    const input: RiderProfileInput = {};
+    if (values.name !== profile.name) input.name = values.name;
+    if (values.email !== (profile.email ?? "")) input.email = values.email;
+    if (values.vehicleType !== profile.vehicle.type) input.vehicleType = values.vehicleType;
+    if (compactReg(values.vehicleRegistrationNumber) !== compactReg(profile.vehicle.registration ?? "")) {
+      input.vehicleRegistrationNumber = values.vehicleRegistrationNumber;
+    }
+    const ec = profile.emergencyContact;
+    if (values.emergencyName && (values.emergencyName !== (ec?.name ?? "") || values.emergencyPhone !== (ec?.phone ?? "")
+      || values.emergencyRelation !== (ec?.relation ?? ""))) {
+      input.emergencyContact = {
+        name: values.emergencyName,
+        phone: values.emergencyPhone,
+        ...(values.emergencyRelation ? { relation: values.emergencyRelation } : {}),
+      };
+    }
+    if (!Object.keys(input).length) {
+      pushToast("No changes to save", "info");
+      return;
+    }
+    updateProfile.mutate(input, {
+      onSuccess: () => {
+        pushToast("Rider profile updated", "success");
+        setEditOpen(false);
+      },
+      onError: (e) => {
+        const message = (e as Error).message || "Couldn't update profile";
+        if (/email/i.test(message)) profileForm.setError("email", { message });
+        else pushToast(message, "error");
+      },
+    });
+  }
+
+  function openAdjust() {
+    adjustForm.reset({ type: "credit", amount: "", reason: "" });
+    setAdjustOpen(true);
+  }
+
+  function submitAdjust(values: EarningsAdjustmentValues) {
+    if (adjustEarnings.isPending) return;
+    const amount = Number(values.amount);
+    adjustEarnings.mutate(
+      { type: values.type, amount, reason: values.reason.trim() },
       {
-        onSuccess: () => {
-          pushToast(`${profile.name} suspended`, "success");
-          setSuspendOpen(false);
-          setSuspendReason("");
+        onSuccess: (res) => {
+          pushToast(`${values.type === "credit" ? "Credited" : "Debited"} ${inr(amount)} — new balance ${inr(res.balanceAfter)}`, "success");
+          setAdjustOpen(false);
         },
-        onError: (e) => pushToast((e as Error).message || "Couldn't suspend rider", "error"),
+        onError: (e) => {
+          const message = (e as Error).message || "Couldn't adjust earnings";
+          if (/balance/i.test(message)) adjustForm.setError("amount", { message });
+          else pushToast(message, "error");
+        },
       },
     );
   }
@@ -232,17 +317,29 @@ export function RiderDetailPage() {
               </div>
             </div>
           </div>
-          {canEdit ? (
+          {canEdit || canAdjust ? (
             <div className={styles.headerRight}>
-              {suspended ? (
-                <Button size="sm" variant="primary" isLoading={setStatus.isPending} onClick={reactivate}>
-                  <UserCheck size={13} /> Reactivate
+              {canEdit ? (
+                <Button size="sm" onClick={openEdit}>
+                  <Pencil size={13} /> Edit profile
                 </Button>
-              ) : (
-                <Button size="sm" variant="danger" onClick={() => setSuspendOpen(true)}>
-                  <UserX size={13} /> Suspend
+              ) : null}
+              {canAdjust ? (
+                <Button size="sm" onClick={openAdjust}>
+                  <IndianRupee size={13} /> Adjust earnings
                 </Button>
-              )}
+              ) : null}
+              {canEdit ? (
+                suspended ? (
+                  <Button size="sm" variant="primary" onClick={() => setStatusOpen(true)}>
+                    <UserCheck size={13} /> Reactivate
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="danger" onClick={() => setStatusOpen(true)}>
+                    <UserX size={13} /> Suspend
+                  </Button>
+                )
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -345,32 +442,88 @@ export function RiderDetailPage() {
         />
       ) : null}
 
-      <Dialog
-        open={suspendOpen}
-        onOpenChange={(v) => { if (!v) setSuspendOpen(false); }}
-        title={`Suspend ${profile.name}?`}
-        description="The rider is taken offline immediately and can't sign in or receive orders until reactivated."
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setSuspendOpen(false)}>Cancel</Button>
-            <Button variant="danger" isLoading={setStatus.isPending} disabled={!suspendReason.trim()} onClick={suspend}>
-              <UserX size={13} /> Suspend rider
-            </Button>
-          </>
-        }
+      <WorkerStatusDialog
+        open={statusOpen}
+        onOpenChange={setStatusOpen}
+        kind="rider"
+        name={profile.name}
+        suspending={!suspended}
+        isLoading={setStatus.isPending}
+        onConfirm={changeStatus}
       >
-        <textarea
-          className={styles.textarea}
-          placeholder="Reason for suspension (required, recorded in the activity log)"
-          value={suspendReason}
-          maxLength={500}
-          onChange={(e) => setSuspendReason(e.target.value)}
-        />
-        {data.payout.cashInHand ? (
+        {!suspended && data.payout.cashInHand ? (
           <div className={styles.reason} style={{ marginTop: 10 }}>
             Rider is holding {inr(data.payout.cashInHand)} in undeposited COD cash.
           </div>
         ) : null}
+      </WorkerStatusDialog>
+
+      <Dialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title={`Edit profile — ${profile.name}`}
+        description="Phone number is the rider's login and can only be changed by the rider."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditOpen(false)}>Cancel</Button>
+            <Button variant="primary" isLoading={updateProfile.isPending} onClick={profileForm.handleSubmit(submitEdit)}>Save changes</Button>
+          </>
+        }
+      >
+        <form className={styles.form} onSubmit={profileForm.handleSubmit(submitEdit)} noValidate>
+          <FieldLabel>Full name</FieldLabel>
+          <Input maxLength={80} error={profileForm.formState.errors.name?.message} {...profileForm.register("name")} />
+          <FieldLabel>Email</FieldLabel>
+          <Input type="email" maxLength={120} error={profileForm.formState.errors.email?.message} {...profileForm.register("email")} />
+          <div className={styles.formRow}>
+            <div>
+              <FieldLabel>Vehicle type</FieldLabel>
+              <select className={styles.select} {...profileForm.register("vehicleType")}>
+                <option value="" disabled>Choose…</option>
+                {VEHICLE_TYPES.map((v) => <option key={v} value={v}>{humanize(v)}</option>)}
+              </select>
+              {profileForm.formState.errors.vehicleType ? <div className={styles.fieldError}>{profileForm.formState.errors.vehicleType.message}</div> : null}
+            </div>
+            <div>
+              <FieldLabel>Registration no.</FieldLabel>
+              <Input maxLength={16} placeholder="TN 09 AB 1234" error={profileForm.formState.errors.vehicleRegistrationNumber?.message} {...profileForm.register("vehicleRegistrationNumber")} />
+            </div>
+          </div>
+          <FieldLabel>Emergency contact</FieldLabel>
+          <div className={styles.formRow}>
+            <Input placeholder="Name" maxLength={80} error={profileForm.formState.errors.emergencyName?.message} {...profileForm.register("emergencyName")} />
+            <Input placeholder="Mobile" type="tel" inputMode="numeric" maxLength={10} error={profileForm.formState.errors.emergencyPhone?.message} {...profileForm.register("emergencyPhone")} />
+          </div>
+          <select className={styles.select} {...profileForm.register("emergencyRelation")}>
+            <option value="">Relation (optional)</option>
+            {EMERGENCY_RELATIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={adjustOpen}
+        onOpenChange={setAdjustOpen}
+        title={`Adjust earnings — ${profile.name}`}
+        description={`Wallet balance ${inr(data.payout.wallet.available)}. Adjustments post to the payout wallet and show in this month's earnings.`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAdjustOpen(false)}>Cancel</Button>
+            <Button variant="primary" isLoading={adjustEarnings.isPending} onClick={adjustForm.handleSubmit(submitAdjust)}>Post adjustment</Button>
+          </>
+        }
+      >
+        <form className={styles.form} onSubmit={adjustForm.handleSubmit(submitAdjust)} noValidate>
+          <FieldLabel>Type</FieldLabel>
+          <select className={styles.select} {...adjustForm.register("type")}>
+            <option value="credit">Credit — add to earnings (incentive, missed payout)</option>
+            <option value="debit">Debit — deduct (recovery, penalty)</option>
+          </select>
+          <FieldLabel>Amount (₹)</FieldLabel>
+          <Input inputMode="decimal" placeholder="e.g. 150" error={adjustForm.formState.errors.amount?.message} {...adjustForm.register("amount")} />
+          <FieldLabel>Reason</FieldLabel>
+          <Input maxLength={200} placeholder="e.g. Rain incentive missed on 3 Oct" error={adjustForm.formState.errors.reason?.message} {...adjustForm.register("reason")} />
+        </form>
       </Dialog>
 
       <Dialog

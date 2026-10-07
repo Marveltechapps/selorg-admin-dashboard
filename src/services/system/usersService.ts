@@ -30,6 +30,22 @@ export interface AdminUserUpdate {
   department: string;
 }
 
+/** A user's location assignment as stored on the backend (the source of their data scope). */
+export interface UserLocationAccess {
+  /** Stored login role, e.g. `admin`, `rider`, `darkstore`, `warehouse`, `stall_manager`. */
+  role: string;
+  assignedStores: string[];
+  primaryStoreId: string;
+  /** Operations Admin / Rider Manager only: confined to the assignment when true. */
+  restrictToAssignment: boolean;
+}
+
+export interface UserLocationAccessUpdate {
+  assignedStores: string[];
+  primaryStoreId: string;
+  restrictToAssignment: boolean;
+}
+
 export interface PasswordResetResult {
   emailSent: boolean;
   /** Only returned when the reset was not emailed. */
@@ -47,4 +63,7 @@ export interface UsersService {
   resetPassword(id: string): Promise<PasswordResetResult>;
   sendOtp(email: string, name?: string): Promise<OtpSentResult>;
   verifyOtp(email: string, otp: string, verificationRequestId: string): Promise<OtpVerifiedResult>;
+  getAccess(id: string): Promise<UserLocationAccess>;
+  /** Saving ends the user's open sessions (their scope is signed into the token). */
+  updateAccess(id: string, input: UserLocationAccessUpdate): Promise<void>;
 }

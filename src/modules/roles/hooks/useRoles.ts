@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { rolesService } from "@/services/roles";
+import { rolesService, type CreateRoleInput } from "@/services/roles";
 import { useSessionStore } from "@/store/sessionStore";
 
 export function useRbacCatalog() {
@@ -26,6 +26,22 @@ export function useSaveRolePermissions() {
     mutationFn: ({ key, permissions }: { key: string; permissions: string[] }) =>
       rolesService.saveRolePermissions(key, permissions),
     onSuccess: after,
+  });
+}
+
+export function useCreateRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateRoleInput) => rolesService.createRole(input),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["rbac-roles"] }),
+  });
+}
+
+export function useDeleteRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) => rolesService.deleteRole(key),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["rbac-roles"] }),
   });
 }
 

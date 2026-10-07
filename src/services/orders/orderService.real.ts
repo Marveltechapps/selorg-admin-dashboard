@@ -116,7 +116,7 @@ function toStage(apiStatus?: string): number {
     PENDING: 0,
     CONFIRMED: 1,
     "GETTING-PACKED": 2,
-    "ON-THE-WAY": 8,
+    "ON-THE-WAY": 9,
     ARRIVED: 9,
     DELIVERED: 10,
     CANCELLED: 0,
@@ -133,20 +133,89 @@ function toStage(apiStatus?: string): number {
   return map[(apiStatus ?? "").toUpperCase()] ?? 0;
 }
 
+// Orders are placed and operated in India; never render them in the browser's local zone.
+const IST_DATE_TIME = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 function formatTime(iso?: string): string {
   if (!iso) return "";
-  try {
-    return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
-  } catch {
-    return iso;
-  }
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : IST_DATE_TIME.format(d);
 }
+
+const PREPARATION_STAGE_INDEX: Record<string, number> = {
+  picking: 2,
+  packed: 5,
+  ready_for_pickup: 6,
+  handed_over: 8,
+};
+
+const RIDER_STAGE_INDEX: Record<string, number> = {
+  accepted: 7,
+  at_store: 7,
+  picked_up: 8,
+};
+
+/** `getting-packed` spans picking → packed → racked → handoff; the finer stage lives on preparationStage / riderStage. */
+function deriveStage(raw: RawOrder): number {
+  const base = toStage(raw.status);
+  const status = (raw.status ?? "").toLowerCase();
+  if (status === "cancelled" || base >= 9) return base;
+  const fromTimeline = Math.max(
+    0,
+    ...(raw.timeline ?? []).map((t) => {
+      const s = String(t.status ?? "");
+      return PREPARATION_STAGE_INDEX[s.replace(/^darkstore_/, "")] ?? RIDER_STAGE_INDEX[s] ?? 0;
+    }),
+  );
+  return Math.max(
+    base,
+    fromTimeline,
+    PREPARATION_STAGE_INDEX[String(raw.preparationStage ?? "")] ?? 0,
+    RIDER_STAGE_INDEX[String(raw.riderStage ?? "")] ?? 0,
+  );
+}
+
+function statusForStage(rawStatus: string, stage: number): OrderStatus {
+  const mapped = toOrderStatus(rawStatus);
+  if (mapped === "Delivered" || mapped === "Cancelled" || mapped === "Exception" || mapped === "Out for delivery") return mapped;
+  if (stage >= 5) return "Ready";
+  if (stage >= 3) return "Packing";
+  return mapped;
+}
+
+const LOG_LABELS: Record<string, string> = {
+  pending: "Order placed",
+  confirmed: "Order confirmed",
+  "getting-packed": "Picking started",
+  darkstore_awaiting_picker: "Awaiting picker",
+  darkstore_picking: "Picking in progress",
+  darkstore_packed: "Packed",
+  darkstore_ready_for_pickup: "Racked · ready for pickup",
+  darkstore_handed_over: "Handed to rider",
+  accepted: "Rider assigned",
+  rider_at_store: "Rider at store",
+  picked_up: "Picked up by rider",
+  "on-the-way": "Out for delivery",
+  arrived: "Rider arrived",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  rider_cancelled: "Rider unassigned",
+  delivery_failed: "Delivery failed",
+};
 
 function normalizeOrder(raw: RawOrder): Order {
   const missingIds = new Set<string>(
     (raw.pickingData?.missingItems ?? []).map((m) => m.productId ?? ""),
   );
-  const pickingDone = toStage(raw.status) >= 5;
+  const stage = deriveStage(raw);
+  const pickingDone = stage >= 5;
   const items = (raw.items ?? []).map((it) => normalizeItem(it as RawOrderItem, missingIds, pickingDone));
 
   // Support both selorg-service (camelCase) and old backend (snake_case)
@@ -175,7 +244,7 @@ function normalizeOrder(raw: RawOrder): Order {
     pickupStore: storeId || undefined,
     date: formatTime(raw.createdAt as string | undefined),
     createdAt: raw.createdAt,
-    status: toOrderStatus(raw.status ?? ""),
+    status: statusForStage(raw.status ?? "", stage),
     tone: toTone(raw.sla_status),
     payment: toPaymentStatus(paymentStatus, paymentMethodRaw),
     paymentLabel: pm?.displayLabel ?? (raw.paymentMethodDisplay as string | undefined) ?? undefined,
@@ -185,7 +254,7 @@ function normalizeOrder(raw: RawOrder): Order {
     value: `₹${totalBill}`,
     sla: toSlaStatus(raw.sla_status),
     exception: "",
-    stage: toStage(raw.status),
+    stage,
     rawStatus: raw.status ?? "",
     refundLine: raw.refundStatus && raw.refundStatus !== "none"
       ? `Refund ₹${raw.refundAmount ?? 0} · ${raw.refundStatus}`
@@ -250,8 +319,8 @@ export const realOrderService: OrderService = {
     const raw: RawLog[] = Array.isArray(res) ? res : (res.data ?? res.list ?? res.logs ?? []);
     return raw.map((e, i): OrderLogEntry => ({
       id: e.id ?? String(i),
-      name: e.name ?? e.status ?? "",
-      time: e.time ?? (e.timestamp ? new Date(e.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : ""),
+      name: e.name ?? LOG_LABELS[e.status ?? ""] ?? e.status ?? "",
+      time: e.time ?? formatTime(e.timestamp),
       who: e.who ?? e.actor ?? "system",
       note: e.note,
     }));
@@ -311,7 +380,23 @@ export const realOrderService: OrderService = {
         note: values.note,
       });
     } else if (action === "Contact customer") {
-      throw new Error("Customer messaging is not connected to a provider from this action.");
+      const res = await api.post<{ phone?: string; devicesReached?: number }>(`/api/v1/admin/orders/${encodeURIComponent(id)}/contact`, {
+        channel: values.channel,
+        template: values.template,
+        message: values.note,
+      });
+      const digits = String(res?.phone ?? "").replace(/\D/g, "");
+      if (values.channel === "Push notification") {
+        if (!res?.devicesReached) throw new Error("Saved to the customer's in-app inbox, but no device received the push. The customer may have notifications turned off.");
+      } else if (digits) {
+        const intl = digits.length === 10 ? `91${digits}` : digits;
+        const text = encodeURIComponent(values.note ?? "");
+        const href =
+          values.channel === "Call" ? `tel:+${intl}` : values.channel === "SMS" ? `sms:+${intl}?body=${text}` : `https://wa.me/${intl}?text=${text}`;
+        window.open(href, "_blank", "noopener");
+      } else {
+        throw new Error("This customer has no phone number on file.");
+      }
     } else {
       throw new Error(`${action} is not connected to a backend operation.`);
     }

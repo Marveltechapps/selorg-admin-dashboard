@@ -179,14 +179,21 @@ export interface PickerOption {
   shift?: { startTime?: string; endTime?: string; dailyTarget?: number };
 }
 
-export function useDarkStorePickers(storeId: string | null) {
+/**
+ * Pickers who can take work at this store right now (checked in, online, not
+ * on break). With an orderId the picker who already owns it is excluded.
+ */
+export function useDarkStorePickers(storeId: string | null, orderId?: string | null) {
   return useQuery({
-    queryKey: ["ds-pickers", storeId],
+    queryKey: ["ds-pickers", storeId, orderId ?? null],
     queryFn: async (): Promise<PickerOption[]> => {
       if (!storeId) return [];
-      return api.get<PickerOption[]>(`/api/v1/admin/darkstores/${storeId}/pickers`);
+      const q = orderId ? `?orderId=${encodeURIComponent(orderId)}` : "";
+      return api.get<PickerOption[]>(`/api/v1/admin/darkstores/${storeId}/pickers${q}`);
     },
     enabled: !!storeId,
+    // Availability changes as pickers check in/out or take breaks.
+    refetchInterval: 30_000,
   });
 }
 

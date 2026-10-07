@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
+import { WorkerStatusDialog } from "@/modules/workforce/components/WorkerStatusDialog";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { KpiStat } from "@/types/common";
@@ -137,6 +138,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
   const navigate = useNavigate();
   const tabs = config?.tabs ?? ["All"];
   const [tab, setTab] = useState<string>(tabs[0] ?? "All");
+  const [statusTarget, setStatusTarget] = useState<WorkforcePerson | null>(null);
   const clockOn = Boolean(people?.some((person) => person.isOnline && person.onlineSince));
   const now = useNow(clockOn);
 
@@ -152,17 +154,23 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
   const canEdit = can(moduleId, "edit");
   const liveKpis = computeKpis(people, kind);
 
-  function toggleSuspend(person: WorkforcePerson) {
+  function changeStatus(reason?: string) {
+    const person = statusTarget;
+    if (!person) return;
     const suspending = !isSuspended(person);
     setStatus.mutate(
       {
         id: person.id,
         status: suspending ? { label: "Suspended", tone: "red" } : { label: "Active", tone: "green" },
         tab: suspending ? "Suspended" : REACTIVATE_TAB[kind],
+        note: reason,
       },
       {
-        onSuccess: () => pushToast(`${person.name} — ${suspending ? "suspended" : "reactivated"}`, "success"),
-        onError: () => pushToast("Couldn't update status", "error"),
+        onSuccess: () => {
+          pushToast(`${person.name} — ${suspending ? "suspended" : "reactivated"}`, "success");
+          setStatusTarget(null);
+        },
+        onError: (e) => pushToast((e as Error).message || "Couldn't update status", "error"),
       }
     );
   }
@@ -226,8 +234,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
                   <Button
                     size="sm"
                     variant={isSuspended(person) ? "primary" : "danger"}
-                    isLoading={setStatus.isPending}
-                    onClick={() => toggleSuspend(person)}
+                    onClick={() => setStatusTarget(person)}
                   >
                     {isSuspended(person) ? (
                       <><UserCheck size={13} /> Reactivate</>
@@ -241,6 +248,16 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
           ))}
         </div>
       )}
+
+      <WorkerStatusDialog
+        open={statusTarget !== null}
+        onOpenChange={(v) => { if (!v) setStatusTarget(null); }}
+        kind={kind}
+        name={statusTarget?.name ?? ""}
+        suspending={statusTarget ? !isSuspended(statusTarget) : true}
+        isLoading={setStatus.isPending}
+        onConfirm={changeStatus}
+      />
     </div>
   );
 }

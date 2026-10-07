@@ -15,10 +15,13 @@ import { useUiStore } from "@/store/uiStore";
 import type { KpiStat } from "@/types/common";
 import type { WorkforceEarning, WorkerKind } from "@/types/workforce";
 import type { ModuleId } from "@/constants/nav";
+import { MonthlyPayrollPanel } from "@/modules/workforce/components/MonthlyPayrollPanel";
 import styles from "./EarningsWorkspacePage.module.css";
 
 const MODULE_BY_KIND: Record<WorkerKind, ModuleId> = { rider: "rider-earn", picker: "picker-earn" };
-const PICKER_TABS = ["This month", "Payout run", "Pending approval", "Paid"];
+/** Monthly payroll (salary, OT, approval and credit) is computed by the backend payroll engine. */
+const PAYROLL_TAB = "Monthly payroll";
+const PICKER_TABS = [PAYROLL_TAB, "Payout run", "Pending approval", "Paid"];
 
 function metricValue(earning: WorkforceEarning, label: string): string {
   return earning.metrics.find((m) => m.label === label)?.value ?? "";
@@ -72,7 +75,7 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const navigate = useNavigate();
-  const tabs = kind === "picker" ? PICKER_TABS : (config?.tabs ?? ["This week"]);
+  const tabs = kind === "picker" ? PICKER_TABS : [PAYROLL_TAB, ...(config?.tabs ?? ["This week"])];
   const [tab, setTab] = useState(tabs[0]);
   const [approvingId, setApprovingId] = useState<string | undefined>(undefined);
 
@@ -110,7 +113,7 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
             </Button>
           </div>
           <p className={styles.policyBody}>
-            Every picker is paid a fixed monthly salary. Overtime hours past the scheduled shift are added on top, using the active OT rule.
+            Every picker earns the fixed monthly salary through attendance (full days, half days and approved leave over the standard working days). Overtime past the scheduled shift is paid separately using the active OT rule. See Monthly payroll for earned, approved, credited and payable amounts.
           </p>
           <div className={styles.policyRules}>
             <div className={styles.policyRule}>
@@ -137,7 +140,9 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
         })}
       </div>
 
-      {filtered.length === 0 ? (
+      {tab === PAYROLL_TAB ? (
+        <MonthlyPayrollPanel kind={kind} />
+      ) : filtered.length === 0 ? (
         <EmptyState title={`Nothing in "${tab}"`} />
       ) : (
         <div className={styles.list}>

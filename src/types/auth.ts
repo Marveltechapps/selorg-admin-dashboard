@@ -54,6 +54,16 @@ export interface ScopedLocation {
   type: LocationType;
 }
 
+/** A one-time sign-in code request; the code itself never reaches the browser. */
+export interface OtpChallenge {
+  challengeId: string;
+  maskedPhone: string;
+  expiresInSeconds: number;
+  resendInSeconds: number;
+  /** Client clock when the response arrived; the countdowns run from here. */
+  receivedAt: number;
+}
+
 export interface AdminUser {
   id: string;
   name: string;

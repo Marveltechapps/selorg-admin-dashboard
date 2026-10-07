@@ -14,7 +14,7 @@ function parseWallet(value: string): number {
 }
 
 /** Reshapes the already-transcribed `customers` "Customers" rows into customer cards — same
- * "reuse the same transcribed data, reshaped" approach as storesSeed.ts. */
+ * "reuse the same transcribed data, reshaped" approach used by the other seeds. */
 function buildCustomers(): Customer[] {
   if (!CONFIG) return [];
   const rows = CONFIG.rows.Customers ?? [];

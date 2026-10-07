@@ -1,6 +1,6 @@
 import { createMockTable, mockDelay, MockApiError } from "@/services/mockDb";
 import { SEED_HOME_SECTIONS } from "@/services/cms/homeSectionSeed";
-import type { HomeBuilderInput, HomeSection } from "@/types/homeSection";
+import type { HomeBuilderInput, HomePublishState, HomeSection } from "@/types/homeSection";
 import type { HomeSectionService } from "@/services/cms/homeSectionService";
 
 const table = createMockTable<HomeSection>("selorg.cms.home-sections", SEED_HOME_SECTIONS, 2);
@@ -105,4 +105,35 @@ export const mockHomeSectionService: HomeSectionService = {
     await mockDelay();
     return [];
   },
+
+  async publishState() {
+    await mockDelay();
+    return mockPublishState;
+  },
+
+  async publish() {
+    await mockDelay();
+    mockPublishState = {
+      published: true,
+      version: mockPublishState.version + 1,
+      lastPublishedAt: new Date().toISOString(),
+      lastPublishedBy: "You",
+      hasUnpublishedChanges: false,
+    };
+    return mockPublishState;
+  },
+
+  async revert() {
+    await mockDelay();
+    mockPublishState = { ...mockPublishState, hasUnpublishedChanges: false };
+    return mockPublishState;
+  },
+};
+
+let mockPublishState: HomePublishState = {
+  published: false,
+  version: 0,
+  lastPublishedAt: null,
+  lastPublishedBy: null,
+  hasUnpublishedChanges: true,
 };

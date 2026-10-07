@@ -132,4 +132,68 @@
 
 .actionsRow {
   flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--card);
+  color: var(--tx);
+  font-family: inherit;
+}
+
+.warn {
+  margin-top: 4px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--amber-bg, var(--soft));
+  color: var(--amber-tx);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.linesTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.linesTable th {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--mu);
+  border-bottom: 1px solid var(--bd);
+}
+.linesTable td {
+  padding: 8px;
+  border-bottom: 1px solid var(--bd);
+  vertical-align: top;
+}
+
+.lineName {
+  font-weight: 700;
+}
+
+.lineNet {
+  font-weight: 800;
+  color: var(--brand);
 }

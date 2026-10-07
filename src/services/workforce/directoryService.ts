@@ -123,6 +123,22 @@ export interface PickerActivity {
   monthKey: string;
   serverNow: string;
   hhdLinked: boolean;
+  /** Live operational state from the backend (presence, HSD device, today's shift, orders). */
+  operational?: {
+    online: boolean;
+    onlineSince: string | null;
+    onBreak: boolean;
+    lastSeenAt: string | null;
+    receivingOrders: boolean;
+    store: string | null;
+    device: { status: string; tone: string; id: string; lastSynced: string | null } | null;
+    todayShift: { name: string | null; window: string | null; status: string; startedAt: string | null; completedAt: string | null } | null;
+    orders: {
+      active: number;
+      completedToday: number;
+      current: { orderId: string; status: string; assignedAt: string | null; startedAt: string | null } | null;
+    };
+  } | null;
   live: {
     onDuty: boolean;
     checkInAt: string | null;
@@ -158,5 +174,6 @@ export interface DirectoryService {
   getById(kind: WorkerKind, id: string): Promise<PickerDetail>;
   /** Picker-only month view: attendance calendar, sessions, breaks, OT and HSD pick history. */
   getActivity(id: string, month?: string): Promise<PickerActivity>;
-  setStatus(kind: WorkerKind, id: string, status: Badge, tab: string): Promise<WorkforcePerson>;
+  /** `note` is the suspension reason (required by the API when suspending). */
+  setStatus(kind: WorkerKind, id: string, status: Badge, tab: string, note?: string): Promise<WorkforcePerson>;
 }

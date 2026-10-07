@@ -7,6 +7,7 @@ import { FieldLabel, Input } from "@/components/ui/Input";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { formatRecordedAt, stallSelfApi, type RecordInput } from "@/modules/stallManager/api";
 import { usePermission } from "@/hooks/usePermission";
+import { useUiStore } from "@/store/uiStore";
 import styles from "@/modules/stallManager/stall.module.css";
 
 const EMPTY: RecordInput = {
@@ -19,12 +20,21 @@ const EMPTY: RecordInput = {
   stallId: "",
 };
 
+const istDay = (value: Date | string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(value));
+
+/** Mirrors the API rule: employees may delete only records added today (IST). */
+function recordedTodayIst(recordedAt: string): boolean {
+  return !Number.isNaN(new Date(recordedAt).getTime()) && istDay(recordedAt) === istDay(new Date());
+}
+
 export function MyRecordsPage() {
   const queryClient = useQueryClient();
   const { can } = usePermission();
   const canCreate = can("stall-my-records", "create");
   const canEdit = can("stall-my-records", "edit");
   const canDelete = can("stall-my-records", "delete");
+  const pushToast = useUiStore((s) => s.pushToast);
   const dashboard = useQuery({ queryKey: ["stall-me"], queryFn: stallSelfApi.me });
   const records = useQuery({ queryKey: ["my-stall-records"], queryFn: stallSelfApi.records });
   const [formOpen, setFormOpen] = useState(false);
@@ -43,7 +53,8 @@ export function MyRecordsPage() {
   const save = useMutation({
     mutationFn: (body: RecordInput) =>
       editingId ? stallSelfApi.updateRecord(editingId, body) : stallSelfApi.createRecord(body),
-    onSuccess: async () => {
+    onSuccess: async (record) => {
+      pushToast(editingId ? `${record.customerName} updated` : `${record.customerName} added`, "success");
       closeForm();
       await refresh();
     },
@@ -53,8 +64,13 @@ export function MyRecordsPage() {
   const remove = useMutation({
     mutationFn: stallSelfApi.deleteRecord,
     onSuccess: async () => {
+      pushToast("Record deleted", "success");
       setPendingDelete(null);
       await refresh();
+    },
+    onError: (err: Error) => {
+      pushToast(err.message || "Couldn't delete that record", "error");
+      setPendingDelete(null);
     },
   });
 
@@ -139,7 +155,7 @@ export function MyRecordsPage() {
                 disabled={Boolean(editingId)}
               >
                 <option value="">Choose a stall</option>
-                {(dashboard.data?.stalls ?? []).map((stall) => (
+                {(dashboard.data?.stalls ?? []).filter((stall) => stall.canRecord !== false).map((stall) => (
                   <option key={stall.id} value={stall.id}>
                     {stall.name} · {stall.code}
                   </option>
@@ -277,7 +293,7 @@ export function MyRecordsPage() {
                         Edit
                       </Button>
                       ) : null}
-                      {canDelete ? (
+                      {canDelete && recordedTodayIst(record.recordedAt) ? (
                         <Button size="sm" variant="ghost" onClick={() => setPendingDelete(record.id)}>
                           Delete
                         </Button>
@@ -300,7 +316,7 @@ export function MyRecordsPage() {
           if (!open) setPendingDelete(null);
         }}
         title="Delete this record?"
-        description="This removes the customer from your stall records."
+        description="This removes the customer from your stall records. Only today's records can be deleted; older ones already count towards earnings."
         confirmLabel="Delete"
         tone="danger"
         isLoading={remove.isPending}

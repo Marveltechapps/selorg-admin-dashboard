@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   useCreateHomeSection,
+  useHomePublishState,
   useHomeSections,
   useMoveSection,
+  usePublishHome,
+  useRevertHome,
   useRemoveHomeSection,
   useRemoveHomeSlide,
   useSetSectionEnabled,
@@ -14,6 +17,7 @@ import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
@@ -197,8 +201,17 @@ export function HomeBuilderPage() {
   const updateSection = useUpdateHomeSection();
   const removeSection = useRemoveHomeSection();
   const removeSlide = useRemoveHomeSlide();
+  const { data: publishState } = useHomePublishState();
+  const publishHome = usePublishHome();
+  const revertHome = useRevertHome();
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const [confirmRevert, setConfirmRevert] = useState(false);
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
+  /** After the first publish, builder edits are drafts until someone publishes them. */
+  const drafting = Boolean(publishState?.published);
+  const savedNote = (name: string, liveText: string) =>
+    drafting ? `${name} saved as a draft. Publish the home page to show it to customers.` : liveText;
 
   const ordered = useMemo(
     () => [...(sections ?? [])].sort((a, b) => a.order - b.order),
@@ -237,7 +250,7 @@ export function HomeBuilderPage() {
           onSuccess: (saved) => {
             setSelectedId(saved.id);
             setComposer(null);
-            pushToast(`${saved.section} is live on the customer app and the web home`, "success");
+            pushToast(savedNote(saved.section, `${saved.section} is live on the customer app and the web home`), "success");
           },
           onError: fail,
         },
@@ -248,7 +261,7 @@ export function HomeBuilderPage() {
       onSuccess: (saved) => {
         setSelectedId(saved.id);
         setComposer(null);
-        pushToast(`${saved.section} is live on the customer app and the web home`, "success");
+        pushToast(savedNote(saved.section, `${saved.section} is live on the customer app and the web home`), "success");
       },
       onError: fail,
     });
@@ -277,7 +290,10 @@ export function HomeBuilderPage() {
         {
           onSuccess: () =>
             pushToast(
-              wantEnabled ? `${section.section} is live on both homes` : `${section.section} hidden on both homes`,
+              savedNote(
+                section.section,
+                wantEnabled ? `${section.section} is live on both homes` : `${section.section} hidden on both homes`,
+              ),
               "success",
             ),
           onError: fail,
@@ -290,10 +306,42 @@ export function HomeBuilderPage() {
 
   return (
     <div className={styles.wrap}>
-      <Card className={styles.hintCard}>
-        <p className={styles.hint}>
-          Customer app home shows the phone. Web app home shows the browser. Both use the same live sections, banners, categories, and products.
-        </p>
+      <Card className={`${styles.hintCard} ${styles.publishBar}`}>
+        <div className={styles.publishInfo}>
+          <p className={styles.hint}>
+            Customer app home shows the phone. Web app home shows the browser. Both use the same sections, banners, categories, and products.
+          </p>
+          <p className={styles.publishMeta} data-testid="home-last-published">
+            {publishState?.published
+              ? `Last published ${formatPublishedAt(publishState.lastPublishedAt)}${
+                  publishState.lastPublishedBy ? ` by ${publishState.lastPublishedBy}` : ""
+                } · version ${publishState.version}`
+              : "Last published: never. Customers see the builder as you edit it until the first publish."}
+            {publishState?.published && publishState.hasUnpublishedChanges ? (
+              <span className={styles.draftBadge}>Unpublished changes</span>
+            ) : null}
+          </p>
+        </div>
+        {can("cms-home", "publish") ? (
+          <div className={styles.publishActions}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!publishState?.published || !publishState.hasUnpublishedChanges}
+              onClick={() => setConfirmRevert(true)}
+            >
+              Revert to Last Published
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!publishState || (publishState.published && !publishState.hasUnpublishedChanges)}
+              onClick={() => setConfirmPublish(true)}
+            >
+              Publish Home Page
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       <KpiStrip
@@ -593,7 +641,11 @@ export function HomeBuilderPage() {
           if (!open) setPendingRemoveSection(null);
         }}
         title={`Remove ${pendingRemoveSection?.section ?? "section"}?`}
-        description="This takes the section off the customer app home and the web home immediately."
+        description={
+          drafting
+            ? "This removes the section from the draft. Customers keep seeing it until you publish."
+            : "This takes the section off the customer app home and the web home immediately."
+        }
         confirmLabel="Remove section"
         tone="danger"
         isLoading={removeSection.isPending}
@@ -602,7 +654,7 @@ export function HomeBuilderPage() {
           if (!section) return;
           removeSection.mutate(section.id, {
             onSuccess: () => {
-              pushToast(`${section.section} removed from both homes`, "success");
+              pushToast(savedNote(section.section, `${section.section} removed from both homes`), "success");
               setPendingRemoveSection(null);
             },
             onError: fail,
@@ -616,7 +668,9 @@ export function HomeBuilderPage() {
           if (!open) setPendingRemoveSlide(null);
         }}
         title={`Remove banner ${pendingRemoveSlide?.title ?? ""}?`}
-        description={`This removes the banner from ${pendingRemoveSlide?.section.section ?? "the section"} on both homes immediately.`}
+        description={`This removes the banner from ${pendingRemoveSlide?.section.section ?? "the section"} ${
+          drafting ? "in the draft; customers keep seeing it until you publish." : "on both homes immediately."
+        }`}
         confirmLabel="Remove banner"
         tone="danger"
         isLoading={removeSlide.isPending}
@@ -627,7 +681,7 @@ export function HomeBuilderPage() {
             { sectionId: target.section.id, bannerId: target.bannerId },
             {
               onSuccess: () => {
-                pushToast("Banner removed from both homes", "success");
+                pushToast(savedNote("Banner removal", "Banner removed from both homes"), "success");
                 setPendingRemoveSlide(null);
               },
               onError: fail,
@@ -635,6 +689,48 @@ export function HomeBuilderPage() {
           );
         }}
       />
+
+      <ConfirmDialog
+        open={confirmPublish}
+        onOpenChange={setConfirmPublish}
+        title="Publish home page?"
+        description={`Customers on the app and the web home will see the ${live.length} enabled section(s) exactly as they are in the builder now.`}
+        confirmLabel="Publish"
+        isLoading={publishHome.isPending}
+        onConfirm={() =>
+          publishHome.mutate(undefined, {
+            onSuccess: (state) => {
+              pushToast(`Home page published (version ${state.version}). Changes are live on both homes.`, "success");
+              setConfirmPublish(false);
+            },
+            onError: fail,
+          })
+        }
+      />
+
+      <ConfirmDialog
+        open={confirmRevert}
+        onOpenChange={setConfirmRevert}
+        title="Revert to last published?"
+        description={`All unpublished edits are discarded and the builder goes back to version ${publishState?.version ?? ""}, published ${formatPublishedAt(publishState?.lastPublishedAt ?? null)}. This can't be undone.`}
+        confirmLabel="Revert"
+        tone="danger"
+        isLoading={revertHome.isPending}
+        onConfirm={() =>
+          revertHome.mutate(undefined, {
+            onSuccess: (state) => {
+              pushToast(`Unpublished edits discarded. The builder matches version ${state.version} again.`, "success");
+              setConfirmRevert(false);
+            },
+            onError: fail,
+          })
+        }
+      />
     </div>
   );
+}
+
+function formatPublishedAt(iso: string | null): string {
+  if (!iso) return "never";
+  return new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
 }

@@ -75,6 +75,9 @@ export interface OpsActionField {
   kind: "text" | "select" | "textarea";
   options: string[];
   required: boolean;
+  /** Options loaded from live data instead of `options` (see `actionForm`). */
+  source?: "darkStores" | "stalls";
+  placeholder?: string;
 }
 
 export interface OpsActionForm {

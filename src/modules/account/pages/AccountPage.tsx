@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { passwordSchema, type PasswordFormValues } from "@/modules/account/passwordSchema";
+import { passwordSchema, profileSchema, type PasswordFormValues, type ProfileFormValues } from "@/modules/account/passwordSchema";
+import { useChangePassword, useUpdateProfile } from "@/modules/account/hooks/useAccount";
 import { useNotificationPrefs, useUpdateNotificationPrefs } from "@/modules/account/hooks/useNotificationPrefs";
 import { useSessionStore } from "@/store/sessionStore";
 import { useUiStore } from "@/store/uiStore";
@@ -42,20 +43,63 @@ export function AccountPage() {
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
 
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const updateProfile = useUpdateProfile();
+  const changePassword = useChangePassword();
+
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    setError,
+    formState: { errors },
   } = useForm<PasswordFormValues>({
     resolver: zodResolver(passwordSchema),
     defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
   });
 
-  function onSubmitPassword() {
-    reset();
-    setPasswordDialogOpen(false);
-    pushToast("Password change is not available from this screen", "error");
+  const profileForm = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { name: "", phone: "" },
+  });
+
+  function openProfileDialog() {
+    profileForm.reset({ name: user?.name ?? "", phone: user?.phone ?? "" });
+    setProfileDialogOpen(true);
+  }
+
+  function onSubmitProfile(values: ProfileFormValues) {
+    if (updateProfile.isPending) return;
+    if (values.name === (user?.name ?? "") && values.phone === (user?.phone ?? "")) {
+      pushToast("No changes to save", "info");
+      return;
+    }
+    updateProfile.mutate(values, {
+      onSuccess: () => {
+        setProfileDialogOpen(false);
+        pushToast("Profile updated", "success");
+      },
+      onError: (err) => pushToast(err instanceof Error ? err.message : "Could not update the profile", "error"),
+    });
+  }
+
+  function onSubmitPassword(values: PasswordFormValues) {
+    if (changePassword.isPending) return;
+    changePassword.mutate(
+      { currentPassword: values.currentPassword, newPassword: values.newPassword },
+      {
+        onSuccess: () => {
+          reset();
+          setPasswordDialogOpen(false);
+          pushToast("Password changed", "success");
+        },
+        onError: (err) => {
+          const message = err instanceof Error ? err.message : "Could not change the password";
+          if (/current password/i.test(message)) setError("currentPassword", { message });
+          else pushToast(message, "error");
+        },
+      }
+    );
   }
 
   function toggleChannel(key: NotificationPrefKey) {
@@ -113,7 +157,12 @@ export function AccountPage() {
 
       {tab === "Profile" ? (
         <Card className={styles.card}>
-          <div className={styles.sectionTitle}>Profile</div>
+          <div className={styles.sectionTitle}>
+            Profile
+            <Button variant="secondary" onClick={openProfileDialog} disabled={!user}>
+              Edit profile
+            </Button>
+          </div>
           <div className={styles.profileGrid}>
             <div className={styles.field}>
               <span className={styles.fieldLabel}>Full name</span>
@@ -158,7 +207,7 @@ export function AccountPage() {
             <div className={styles.settingRow}>
               <div className={styles.settingIdentity}>
                 <div className={styles.settingLabel}>Password</div>
-                <div className={styles.settingValue}>Managed by the account service</div>
+                <div className={styles.settingValue}>Used to sign in to the admin dashboard</div>
               </div>
               <button type="button" className={styles.rowActionBtn} onClick={() => securityAction("Change password")}>
                 Change password
@@ -281,7 +330,7 @@ export function AccountPage() {
             <Button variant="secondary" onClick={() => setPasswordDialogOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" isLoading={isSubmitting} onClick={handleSubmit(onSubmitPassword)}>
+            <Button variant="primary" isLoading={changePassword.isPending} onClick={handleSubmit(onSubmitPassword)}>
               Update password
             </Button>
           </>
@@ -313,6 +362,43 @@ export function AccountPage() {
             error={errors.confirmPassword?.message}
             {...register("confirmPassword")}
           />
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={profileDialogOpen}
+        onOpenChange={setProfileDialogOpen}
+        title="Edit profile"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setProfileDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" isLoading={updateProfile.isPending} onClick={profileForm.handleSubmit(onSubmitProfile)}>
+              Save changes
+            </Button>
+          </>
+        }
+      >
+        <form className={styles.form} onSubmit={profileForm.handleSubmit(onSubmitProfile)} noValidate>
+          <FieldLabel>Full name</FieldLabel>
+          <Input autoComplete="name" maxLength={80} error={profileForm.formState.errors.name?.message} {...profileForm.register("name")} />
+
+          <div className={styles.spacer} />
+          <FieldLabel>Phone</FieldLabel>
+          <Input
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            maxLength={10}
+            placeholder="10-digit mobile number"
+            error={profileForm.formState.errors.phone?.message}
+            {...profileForm.register("phone")}
+          />
+
+          <div className={styles.spacer} />
+          <FieldLabel>Work email</FieldLabel>
+          <Input value={user?.email ?? ""} disabled readOnly />
         </form>
       </Dialog>
     </div>

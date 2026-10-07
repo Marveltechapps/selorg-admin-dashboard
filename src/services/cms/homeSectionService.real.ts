@@ -1,5 +1,5 @@
 import { api, getToken } from "@/lib/apiClient";
-import type { HomeBuilderInput, HomeCollectionOption, HomeSection } from "@/types/homeSection";
+import type { HomeBuilderInput, HomeCollectionOption, HomePublishState, HomeSection } from "@/types/homeSection";
 import type { HomeSectionService } from "./homeSectionService";
 
 const ROOT = "/api/v1/customer/admin/home/builder";
@@ -66,6 +66,18 @@ export const realHomeSectionService: HomeSectionService = {
     const url = (data as { data?: { url?: string } }).data?.url;
     if (!url) throw new Error("No URL returned from upload");
     return url;
+  },
+
+  publishState(): Promise<HomePublishState> {
+    return api.get<HomePublishState>(`${ROOT}/publish-state`);
+  },
+
+  publish(): Promise<HomePublishState> {
+    return api.post<HomePublishState>(`${ROOT}/publish`);
+  },
+
+  revert(): Promise<HomePublishState> {
+    return api.post<HomePublishState>(`${ROOT}/revert`);
   },
 
   async collections(): Promise<HomeCollectionOption[]> {

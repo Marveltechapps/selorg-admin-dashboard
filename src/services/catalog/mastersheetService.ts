@@ -103,20 +103,56 @@ export interface UploadHistoryRecord {
   totalUpdated: number;
   totalSkipped: number;
   totalErrors: number;
+  status?: "importing" | "active" | "failed" | "superseded";
+  failureReason?: string;
+  failedRowCount?: number;
   sheets: HistorySheetSummary[];
 }
 
-export async function saveUploadHistory(
-  fileName: string,
-  sheets: { sheetKey: SheetKey; totalRows: number; created: number; updated: number; skipped: number; errorCount: number }[],
-): Promise<void> {
-  await fetch(`${API_BASE}/api/v1/admin/mastersheet/history`, {
+export interface FinalizeResult {
+  versionId: string;
+  historyId?: string;
+  activated: boolean;
+  status: "active" | "failed";
+  totals?: { created: number; updated: number; skipped: number; errors: number };
+  failedRowCount?: number;
+  failedSheets?: string[];
+  message: string;
+}
+
+/** Step 3: activate the import; the server builds the summary from its own sheet results. */
+export async function finalizeImport(jobId: string, fileName: string): Promise<FinalizeResult> {
+  const res = await fetch(`${API_BASE}/api/v1/admin/mastersheet/finalize`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
     credentials: "include",
-    body: JSON.stringify({ fileName, sheets }),
+    body: JSON.stringify({ jobId, fileName }),
   });
-  // history save failure is non-critical — swallow errors
+  const data = (await res.json().catch(() => ({}))) as { data?: FinalizeResult; message?: string };
+  if (res.status === 422 && data.data) return data.data;
+  if (!res.ok || !data.data) throw new Error(data.message ?? "Couldn't finish the import");
+  return data.data;
+}
+
+/** Downloads the failed and skipped rows (with reasons) for an upload as CSV. */
+export async function downloadFailedRows(historyId: string, fileName: string): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/admin/mastersheet/history/${encodeURIComponent(historyId)}/failed-rows`,
+    { headers: { ...authHeaders() }, credentials: "include", cache: "no-store" },
+  );
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new Error(data.message ?? `Server returned ${res.status}`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${fileName.replace(/\.[^.]+$/, "") || "mastersheet"}_failed_rows.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 export async function fetchUploadHistory(limit = 20): Promise<UploadHistoryRecord[]> {

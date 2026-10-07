@@ -113,6 +113,11 @@ describe("role grants (from selorg-service defaults)", () => {
     expect(ids).not.toContain("store-inv");
     expect(ids).not.toContain("orders");
     expect(ids).not.toContain("catalog");
+    expect(visibleNavGroups(grants("warehouse_manager"), warehouseScope).map((g) => g.label)).toEqual(["Warehouse Management"]);
+    expect(homePath(grants("warehouse_manager"), warehouseScope)).toBe("/wh-create");
+    for (const id of ["dashboard", "scanner", "barcodes", "notifications", "rpt-ops"] as ModuleId[]) {
+      expect(moduleVisible(grants("warehouse_manager"), warehouseScope, id)).toBe(false);
+    }
   });
 
   it("gives Dark Store Manager store pages and its own pickers and riders", () => {

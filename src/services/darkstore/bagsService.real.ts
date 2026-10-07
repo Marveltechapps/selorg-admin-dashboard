@@ -91,4 +91,11 @@ export const realBagsService: BagsService = {
       }
     );
   },
+
+  handOver(orderId, input = {}) {
+    return api.post<{ orderId: string; rack: string }>(
+      `/api/v1/admin/hhd/bags/${encodeURIComponent(orderId)}/handover`,
+      input,
+    );
+  },
 };

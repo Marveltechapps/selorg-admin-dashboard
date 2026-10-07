@@ -1,10 +1,23 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Dialog } from "@/components/ui/Dialog";
+import { stallAdminApi } from "@/modules/stallManager/api";
 import { Button } from "@/components/ui/Button";
 import { actionForm, actionNeedsNote, cellText, isDangerAction } from "@/modules/ops/screens";
-import type { OpsScreenDef } from "@/modules/ops/types";
+import type { OpsActionField, OpsScreenDef } from "@/modules/ops/types";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./Ops.module.css";
+
+/** Live options for fields whose design options were sample records. */
+function useLiveOptions(fields: OpsActionField[]): Partial<Record<NonNullable<OpsActionField["source"]>, string[]>> {
+  const needs = (src: OpsActionField["source"]) => fields.some((f) => f.source === src);
+  const stores = useQuery({ queryKey: ["ops-live-dark-stores"], queryFn: stallAdminApi.darkStores, enabled: needs("darkStores"), staleTime: 60_000 });
+  const stalls = useQuery({ queryKey: ["ops-live-stalls"], queryFn: stallAdminApi.stalls, enabled: needs("stalls"), staleTime: 60_000 });
+  return {
+    darkStores: stores.data?.map((d) => `${d.code} ${d.name}`.trim()),
+    stalls: stalls.data?.map((d) => `${d.code} ${d.name}`.trim()),
+  };
+}
 
 /**
  * One dialog for every record action. Fields come from the design's ACT_FORMS entry for the
@@ -28,6 +41,7 @@ export function OpsActionDialog({
   const form = action ? actionForm(action) : undefined;
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const live = useLiveOptions(form?.fields ?? []);
 
   useEffect(() => {
     if (!action) return;
@@ -79,7 +93,17 @@ export function OpsActionDialog({
               {f.label}
               {f.required ? " *" : ""}
             </span>
-            {f.kind === "select" ? (
+            {f.kind === "select" && f.source && !live[f.source]?.length ? (
+              <input
+                className={styles.control}
+                value={values[f.id] ?? ""}
+                placeholder={live[f.source] ? `No ${f.label.toLowerCase()} records yet` : `Enter the ${f.label.toLowerCase()}`}
+                onChange={(e) => {
+                  setValues({ ...values, [f.id]: e.target.value });
+                  setError("");
+                }}
+              />
+            ) : f.kind === "select" ? (
               <select
                 className={styles.control}
                 value={values[f.id] ?? ""}
@@ -88,7 +112,8 @@ export function OpsActionDialog({
                   setError("");
                 }}
               >
-                {f.options.map((o) => (
+                {f.source ? <option value="">Select…</option> : null}
+                {(f.source ? live[f.source] ?? [] : f.options).map((o) => (
                   <option key={o} value={o}>
                     {o}
                   </option>
@@ -107,6 +132,7 @@ export function OpsActionDialog({
               <input
                 className={styles.control}
                 value={values[f.id] ?? ""}
+                placeholder={f.placeholder}
                 onChange={(e) => {
                   setValues({ ...values, [f.id]: e.target.value });
                   setError("");

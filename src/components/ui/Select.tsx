@@ -11,12 +11,13 @@ interface SelectProps {
   onValueChange: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
+  disabled?: boolean;
   "aria-label"?: string;
 }
 
-export function Select({ value, onValueChange, options, placeholder, ...rest }: SelectProps) {
+export function Select({ value, onValueChange, options, placeholder, disabled, ...rest }: SelectProps) {
   return (
-    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+    <RadixSelect.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <RadixSelect.Trigger className={styles.trigger} {...rest}>
         <RadixSelect.Value placeholder={placeholder} />
         <RadixSelect.Icon className={styles.icon}>▾</RadixSelect.Icon>

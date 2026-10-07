@@ -17,14 +17,32 @@ interface OrderActionDialogProps {
   onSubmit: (values: Record<string, string>) => void;
   isSubmitting?: boolean;
   title?: string;
+  /** When set, rider/picker lists show only workers who can take this order now (current holder excluded). */
+  orderId?: string;
 }
 
-export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting, title }: OrderActionDialogProps) {
+export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting, title, orderId }: OrderActionDialogProps) {
   const fields = useMemo(() => (action ? ORDER_ACTION_FORMS[action] : []), [action]);
   const people = useQuery({
-    queryKey: ["order-action-people", action],
+    queryKey: ["order-action-people", action, orderId ?? null],
     enabled: action === "Reassign rider" || action === "Reassign picker",
     queryFn: async () => {
+      if (orderId) {
+        // Only workers who are online, checked in and free — never the current holder.
+        const kind = action === "Reassign rider" ? "riders" : "pickers";
+        const res = await api.get<Array<{ id?: string; _id?: string; name?: string; phone?: string; mobile?: string; activeOrders?: number }>>(
+          `/api/v1/admin/orders/${encodeURIComponent(orderId)}/assignable-${kind}`,
+        );
+        const rows = Array.isArray(res) ? res : [];
+        return rows
+          .map((row) => ({ id: row.id ?? row._id, row }))
+          .filter((x): x is { id: string; row: typeof x.row } => Boolean(x.id))
+          .map(({ id, row }) => {
+            const contact = row.phone || row.mobile;
+            const load = typeof row.activeOrders === "number" ? ` · ${row.activeOrders} active` : "";
+            return { value: id, label: `${row.name || id}${contact ? ` · ${contact}` : ""}${load}` };
+          });
+      }
       const path = action === "Reassign rider" ? "/api/v1/admin/riders" : "/api/v1/admin/picker/pickers";
       const res = await api.get<Array<{ id?: string; name?: string; kind?: string }>>(path);
       const rows = Array.isArray(res) ? res : [];
@@ -103,7 +121,9 @@ export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting, tit
                 placeholder={
                   (f.id === "picker" || f.id === "rider") && people.isLoading
                     ? "Loading directory…"
-                    : `Select ${f.label.toLowerCase()}`
+                    : (f.id === "picker" || f.id === "rider") && orderId && people.data?.length === 0
+                      ? `No ${f.id} is online and available right now`
+                      : `Select ${f.label.toLowerCase()}`
                 }
               />
             ) : f.kind === "textarea" ? (

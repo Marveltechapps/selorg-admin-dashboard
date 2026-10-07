@@ -15,3 +15,15 @@ export function useMarkRacked() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["darkstore-bags"] }),
   });
 }
+
+export function useHandOverToRider() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => bagsService.handOver(orderId),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["darkstore-bags"] });
+      void queryClient.invalidateQueries({ queryKey: ["staging-racks"] });
+      void queryClient.invalidateQueries({ queryKey: ["staging-racks-report"] });
+    },
+  });
+}

@@ -12,6 +12,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AdminUserFormModal } from "@/modules/system/components/AdminUserFormModal";
 import { EditAdminUserDialog, EditUserRoleDialog } from "@/modules/system/components/AdminUserEditDialogs";
+import { UserLocationAccessDialog } from "@/modules/system/components/UserLocationAccessDialog";
 import type { AdminUserInput } from "@/services/system/usersService";
 import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
@@ -65,6 +66,7 @@ export function UsersDirectoryPage() {
   const [pendingReset, setPendingReset] = useState<SystemUser | null>(null);
   const [editingUser, setEditingUser] = useState<SystemUser | null>(null);
   const [editingRole, setEditingRole] = useState<SystemUser | null>(null);
+  const [editingAccess, setEditingAccess] = useState<SystemUser | null>(null);
   const updateUser = useUpdateAdminUser();
   const assignRole = useAssignUserRole();
   const resetPassword = useResetUserPassword();
@@ -227,8 +229,8 @@ export function UsersDirectoryPage() {
                     <Button size="sm" onClick={() => setEditingRole(selected)}>
                       Edit role
                     </Button>
-                    <Button size="sm" onClick={() => pushToast("Scope changes are not connected for this user", "error")}>
-                      Change scope
+                    <Button size="sm" onClick={() => setEditingAccess(selected)}>
+                      Location access
                     </Button>
                     {selected.accountStatus === "invited" ? (
                       <Button size="sm" onClick={() => pushToast("Invite resend is not connected for this user", "error")}>
@@ -347,6 +349,11 @@ export function UsersDirectoryPage() {
             },
           );
         }}
+      />
+      <UserLocationAccessDialog
+        user={editingAccess}
+        onClose={() => setEditingAccess(null)}
+        onSaved={(message) => pushToast(message, "success")}
       />
       <EditUserRoleDialog
         user={editingRole}

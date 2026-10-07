@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { useBags } from "@/modules/darkstore/hooks/useBags";
+import { useBags, useHandOverToRider } from "@/modules/darkstore/hooks/useBags";
+import { usePermission } from "@/hooks/usePermission";
+import { useUiStore } from "@/store/uiStore";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useRacks } from "@/modules/darkstore/hooks/useRacks";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -110,7 +114,7 @@ function EmptyRackCard({ rack }: { rack: DsRack }) {
   );
 }
 
-function RackedCard({ bag, barcode }: { bag: Bag; barcode: string }) {
+function RackedCard({ bag, barcode, onHandOver }: { bag: Bag; barcode: string; onHandOver?: (bag: Bag) => void }) {
   return (
     <Card className={styles.bagCard}>
       <div className={styles.cardTop}>
@@ -130,6 +134,13 @@ function RackedCard({ bag, barcode }: { bag: Bag; barcode: string }) {
         <Field label="Picker" value={bag.picker} />
         <Field label="Picker ID" value={bag.pickerId} />
       </div>
+      {onHandOver && bag.order !== "—" ? (
+        <div className={styles.cardActions}>
+          <Button size="sm" variant="primary" onClick={() => onHandOver(bag)}>
+            Hand over to rider
+          </Button>
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -138,6 +149,22 @@ export function BagsPage() {
   const [date, setDate] = useState(todayIso());
   const [storeId, setStoreId] = useState("");
   const [tab, setTab] = useState<BoardTab>("Racked");
+  const { can } = usePermission();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const [handing, setHanding] = useState<Bag | null>(null);
+  const handOver = useHandOverToRider();
+  const onHandOver = can("bags", "edit") ? setHanding : undefined;
+
+  const confirmHandOver = async () => {
+    if (!handing) return;
+    try {
+      await handOver.mutateAsync(handing.order);
+      pushToast(`${handing.order} handed over to the rider; ${handing.rack} is free again.`, "success");
+      setHanding(null);
+    } catch (error) {
+      pushToast(error instanceof Error && error.message ? error.message : "Could not hand over this order", "error");
+    }
+  };
 
   const { data: darkStores = [] } = useStoreRecords();
   const selectedStore = darkStores.find((store) => store._id === storeId);
@@ -257,7 +284,7 @@ export function BagsPage() {
         ) : (
           <div className={styles.cardGrid}>
             {racked.map((card) => (
-              <RackedCard key={card.key} bag={card.bag} barcode={card.barcode} />
+              <RackedCard key={card.key} bag={card.bag} barcode={card.barcode} onHandOver={onHandOver} />
             ))}
           </div>
         )
@@ -287,6 +314,20 @@ export function BagsPage() {
           </div>
         )
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(handing)}
+        onOpenChange={(open) => !open && setHanding(null)}
+        title="Hand over to rider"
+        description={
+          handing
+            ? `Give ${handing.order} from ${handing.rack} to its assigned rider. The order goes out for delivery, the customer is notified and the rack slot is freed.`
+            : undefined
+        }
+        confirmLabel="Hand over"
+        isLoading={handOver.isPending}
+        onConfirm={confirmHandOver}
+      />
     </div>
   );
 }

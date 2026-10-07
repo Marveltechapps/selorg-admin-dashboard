@@ -66,6 +66,34 @@ export interface PayoutRun {
   net: string;
   status: Badge;
   tab: string;
+  /** Monday (YYYY-MM-DD) of the week the run covers. */
+  weekStart?: string;
+  heldCount?: number;
+  heldNet?: string;
+  generatedBy?: string | null;
+  generatedAt?: string;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+}
+
+export type PayoutWorkforce = "rider" | "picker";
+
+/** One person's line inside a payout run. */
+export interface PayoutRunLine {
+  userId: string;
+  name: string;
+  phone: string | null;
+  store: string | null;
+  entries: number;
+  gross: number;
+  deductions: number;
+  net: number;
+  onHold: boolean;
+  holdReason: string | null;
+}
+
+export interface PayoutRunDetail extends PayoutRun {
+  lines: PayoutRunLine[];
 }
 
 /** A shift template (shifts) — canonical, one row per template; tab membership is computed. */

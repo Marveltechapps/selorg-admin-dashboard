@@ -199,6 +199,7 @@ export interface RiderHistory {
     avgRating: number | null;
     distanceKm: number;
     earnings: number;
+    adjustments?: number;
     codCollected: number;
     cashDeposited: number;
     onlineMinutes: number;
@@ -268,4 +269,24 @@ export const riderDetailService = {
   addNote(id: string, note: string): Promise<RiderActivityLog> {
     return api.post<RiderActivityLog>(`${base(id)}/notes`, { note });
   },
+  updateProfile(id: string, input: RiderProfileInput): Promise<unknown> {
+    return api.patch(`${base(id)}/profile`, input);
+  },
+  adjustEarnings(id: string, input: RiderEarningsAdjustment): Promise<{ referenceId: string; balanceAfter: number }> {
+    return api.post(`${base(id)}/earnings/adjust`, input);
+  },
 };
+
+export interface RiderProfileInput {
+  name?: string;
+  email?: string;
+  vehicleType?: string;
+  vehicleRegistrationNumber?: string;
+  emergencyContact?: { name: string; phone: string; relation?: string };
+}
+
+export interface RiderEarningsAdjustment {
+  type: "credit" | "debit";
+  amount: number;
+  reason: string;
+}

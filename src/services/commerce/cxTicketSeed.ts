@@ -5,7 +5,7 @@ import type { Badge } from "@/types/common";
 const CONFIG = COMMERCE_CONFIGS.support;
 
 /** Reshapes the already-transcribed `support` (Commerce/CX) rows into a ticket console list —
- * same "reuse the same transcribed data, reshaped" approach as storesSeed.ts. "Open tickets" and
+ * same "reuse the same transcribed data, reshaped" approach used by the other seeds. "Open tickets" and
  * "Resolved" together form the master ticket list; "Escalations" rows describe the same tickets
  * already present in "Open tickets" (just with an escalation-owner agent), so the "Escalations"
  * tab is derived client-side by filtering the master list on status, mirroring how

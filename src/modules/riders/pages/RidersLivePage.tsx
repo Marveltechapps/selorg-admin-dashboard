@@ -38,61 +38,77 @@ function AssignOrderModal({
   open,
   onClose,
   rider,
-  mode,
 }: {
   open: boolean;
   onClose: () => void;
   rider: LiveRider;
-  mode: "assign" | "reassign";
 }) {
   const [selectedOrderId, setSelectedOrderId] = useState<string>("");
-  const { data: orders, isLoading } = useUnassignedOrders(open);
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { data: orders, isLoading, isError, refetch } = useUnassignedOrders(open, search.trim() || undefined);
   const assign = useAssignOrder();
   const pushToast = useUiStore((s) => s.pushToast);
 
+  function close() {
+    onClose();
+    setSelectedOrderId("");
+    setSearch("");
+    setError(null);
+  }
+
   function handleConfirm() {
-    if (!selectedOrderId) return;
+    if (!selectedOrderId || assign.isPending) return;
+    setError(null);
     assign.mutate(
       { orderId: selectedOrderId, riderId: rider.id },
       {
-        onSuccess: () => {
-          pushToast(`Order assigned to ${rider.name}`, "success");
-          onClose();
-          setSelectedOrderId("");
+        onSuccess: (res) => {
+          pushToast(`${res.orderNumber} assigned to ${res.riderName}`, "success");
+          close();
         },
-        onError: () => pushToast("Failed to assign order", "error"),
+        onError: (e) => {
+          setError((e as Error).message || "Couldn't assign the order");
+          void refetch();
+        },
       }
     );
   }
 
-  const title = mode === "assign" ? `Assign Order — ${rider.name}` : `Reassign Order — ${rider.name}`;
-
   return (
     <Dialog
       open={open}
-      onOpenChange={(v) => { if (!v) { onClose(); setSelectedOrderId(""); } }}
-      title={title}
-      description={mode === "assign"
-        ? "Select an unassigned order to assign to this rider."
-        : "Select an unassigned order to reassign to this rider."}
+      onOpenChange={(v) => { if (!v) close(); }}
+      title={`Assign order — ${rider.name}`}
+      description="Orders waiting for a rider, oldest first. The rider gets the order in the app immediately."
       footer={
         <>
-          <Button onClick={onClose} disabled={assign.isPending}>Cancel</Button>
+          <Button onClick={close} disabled={assign.isPending}>Cancel</Button>
           <Button
             variant="primary"
             onClick={handleConfirm}
             disabled={!selectedOrderId || assign.isPending}
             isLoading={assign.isPending}
           >
-            Confirm Assignment
+            Confirm assignment
           </Button>
         </>
       }
     >
+      <input
+        className={styles.searchInput}
+        placeholder="Search order number or customer"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        maxLength={40}
+      />
+      {error ? <div className={styles.errorNote} role="alert">{error}</div> : null}
       {isLoading ? (
         <div style={{ padding: "16px 0", color: "var(--mu)", fontSize: 13 }}>Loading orders…</div>
+      ) : isError ? (
+        <div style={{ padding: "16px 0", color: "var(--red-tx)", fontSize: 13 }}>Couldn't load orders.</div>
       ) : !orders?.length ? (
-        <div style={{ padding: "16px 0", color: "var(--mu)", fontSize: 13 }}>No unassigned orders right now.</div>
+        <div style={{ padding: "16px 0", color: "var(--mu)", fontSize: 13 }}>No orders are waiting for a rider.</div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 320, overflowY: "auto" }}>
           {(orders as UnassignedOrder[]).map((o) => (
@@ -118,14 +134,14 @@ function AssignOrderModal({
                 style={{ marginTop: 2 }}
               />
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{o.id}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{o.orderNumber}</div>
                 <div style={{ fontSize: 12, color: "var(--mu)", marginTop: 2 }}>{o.customerName}</div>
-                <div style={{ fontSize: 11, color: "var(--mu)", marginTop: 1 }}>
-                  {o.pickupLocation} → {o.dropLocation}
-                </div>
+                <div style={{ fontSize: 11, color: "var(--mu)", marginTop: 1 }}>{o.address}</div>
                 <div style={{ marginTop: 4, display: "flex", gap: 6, alignItems: "center" }}>
                   <Badge label={o.priority} tone={priorityTone(o.priority)} />
-                  <span style={{ fontSize: 11, color: "var(--mu)" }}>~{o.etaMinutes} min · {o.zone}</span>
+                  <span style={{ fontSize: 11, color: "var(--mu)" }}>
+                    waiting {o.waitingMinutes} min · {o.items} item{o.items === 1 ? "" : "s"} · ₹{o.total.toLocaleString("en-IN")}
+                  </span>
                 </div>
               </div>
             </label>
@@ -170,7 +186,6 @@ function SimpleTable({ cols, rows }: { cols: string[]; rows: (string | BadgeType
 export function RidersLivePage() {
   const [tab, setTab] = useState(TABS[0] as string);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [assignMode, setAssignMode] = useState<"assign" | "reassign">("assign");
   const pushToast = useUiStore((s) => s.pushToast);
 
   const { data: liveData } = useRidersLive();
@@ -251,22 +266,17 @@ export function RidersLivePage() {
                 </div>
                 <div className={styles.actionsRow}>
                   {canAssign && (
-                    <>
-                      <button
-                        type="button"
-                        className={styles.actionBtn}
-                        onClick={() => { setAssignMode("assign"); setAssignModalOpen(true); }}
-                      >
-                        Assign order
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.actionBtn}
-                        onClick={() => { setAssignMode("reassign"); setAssignModalOpen(true); }}
-                      >
-                        Reassign order
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      className={styles.actionBtn}
+                      disabled={!selected.appRider || selected.currentOrder !== "—"}
+                      title={!selected.appRider
+                        ? "Legacy dispatch rider — not on the rider app"
+                        : selected.currentOrder !== "—" ? `On delivery ${selected.currentOrder}` : undefined}
+                      onClick={() => setAssignModalOpen(true)}
+                    >
+                      Assign order
+                    </button>
                   )}
                   {OTHER_ACTIONS.map((a) => (
                     <button
@@ -350,7 +360,6 @@ export function RidersLivePage() {
           open={assignModalOpen}
           onClose={() => setAssignModalOpen(false)}
           rider={selected}
-          mode={assignMode}
         />
       )}
     </div>

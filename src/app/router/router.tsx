@@ -247,6 +247,15 @@ const StallConversionsPage = lazy(() =>
 const StallAdsPage = lazy(() =>
   import("@/modules/stallNetwork/pages/StallAdsPage").then((m) => ({ default: m.StallAdsPage }))
 );
+const StallSamplesPage = lazy(() =>
+  import("@/modules/stallNetwork/pages/StallSamplesPage").then((m) => ({ default: m.StallSamplesPage }))
+);
+const StallIncentiveRulesPage = lazy(() =>
+  import("@/modules/stallNetwork/pages/StallIncentiveRulesPage").then((m) => ({ default: m.StallIncentiveRulesPage }))
+);
+const StallEarningsPage = lazy(() =>
+  import("@/modules/stallNetwork/pages/StallEarningsPage").then((m) => ({ default: m.StallEarningsPage }))
+);
 const StallRecordsPage = lazy(() =>
   import("@/modules/stallManager/pages/StallRecordsPage").then((m) => ({ default: m.StallRecordsPage }))
 );
@@ -256,6 +265,15 @@ const StallHomePage = lazy(() =>
 const MyRecordsPage = lazy(() =>
   import("@/modules/stallManager/pages/MyRecordsPage").then((m) => ({ default: m.MyRecordsPage }))
 );
+
+const FleetPage = lazy(() => import("@/modules/bulkDelivery/pages/FleetPage").then((m) => ({ default: m.FleetPage })));
+const QueuePage = lazy(() => import("@/modules/bulkDelivery/pages/QueuePage").then((m) => ({ default: m.QueuePage })));
+const BatchesPage = lazy(() => import("@/modules/bulkDelivery/pages/BatchesPage").then((m) => ({ default: m.BatchesPage })));
+const LoadPlanPage = lazy(() => import("@/modules/bulkDelivery/pages/LoadPlanPage").then((m) => ({ default: m.LoadPlanPage })));
+const StopsPage = lazy(() => import("@/modules/bulkDelivery/pages/StopsPage").then((m) => ({ default: m.StopsPage })));
+const RoutesPage = lazy(() => import("@/modules/bulkDelivery/pages/RoutesPage").then((m) => ({ default: m.RoutesPage })));
+const OperatorsPage = lazy(() => import("@/modules/bulkDelivery/pages/OperatorsPage").then((m) => ({ default: m.OperatorsPage })));
+const ExceptionsPage = lazy(() => import("@/modules/bulkDelivery/pages/ExceptionsPage").then((m) => ({ default: m.ExceptionsPage })));
 
 function HomeRedirect() {
   const permissions = useSessionStore((s) => s.permissions);
@@ -270,6 +288,21 @@ const STALL_NETWORK_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   "stall-staff": StallEmployeesPage,
   "stall-conv": StallConversionsPage,
   "stall-ads": StallAdsPage,
+  "stall-samples": StallSamplesPage,
+  "stall-incentives": StallIncentiveRulesPage,
+  "stall-earnings": StallEarningsPage,
+};
+
+/** Bulk-delivery screens rebuilt on real models; they replace the ops-engine prototype. */
+const BULK_DELIVERY_PAGES: Partial<Record<ModuleId, ComponentType>> = {
+  vehicles: FleetPage,
+  "bd-queue": QueuePage,
+  "bd-batches": BatchesPage,
+  "bulk-dispatch": LoadPlanPage,
+  "bd-stops": StopsPage,
+  "bd-route": RoutesPage,
+  "bd-ops": OperatorsPage,
+  "bd-exceptions": ExceptionsPage,
 };
 
 /** Routes with a real page built so far — every other ModuleId falls back to the placeholder. */
@@ -351,6 +384,7 @@ const BUILT_PAGES: Partial<Record<ModuleId, ComponentType>> = {
   ...Object.fromEntries(WORKSPACE_MODULE_IDS.map((id) => [id, WorkspaceModulePage])),
   ...Object.fromEntries(OPS_ROUTE_IDS.map((id) => [id, OpsModulePage])),
   ...STALL_NETWORK_PAGES,
+  ...BULK_DELIVERY_PAGES,
   "bulk-orders": BulkOrdersPage,
 };
 
@@ -395,7 +429,7 @@ export const router = createBrowserRouter([
               </RequireModule>
             ),
           },
-          ...OPS_ROUTE_IDS.filter((id) => !STALL_NETWORK_PAGES[id]).map((id) => ({
+          ...OPS_ROUTE_IDS.filter((id) => !STALL_NETWORK_PAGES[id] && !BULK_DELIVERY_PAGES[id]).map((id) => ({
             path: `${id}/:recordId`,
             element: (
               <RequireModule moduleId={id}>

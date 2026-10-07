@@ -38,8 +38,11 @@ export interface StallManagerRow {
   stallId: string;
   stallCode: string;
   stallName: string;
+  darkStoreId: string;
   darkStoreName: string;
   areaName: string;
+  stalls: { id: string; code: string; name: string; status: ContainerStallRow["status"]; areaName: string }[];
+  updatedAt?: string;
 }
 
 export interface IssuedCredentials {
@@ -89,6 +92,7 @@ export interface AreaStallStat {
   code: string;
   name: string;
   status: "active" | "inactive";
+  canRecord?: boolean;
   total: number;
   appDownloaded: number;
   orderPlaced: number;
@@ -149,8 +153,10 @@ export const stallAdminApi = {
   deleteManager: (managerId: string) =>
     api.delete<{ id: string }>(`/api/v1/admin/container-stalls/managers/${managerId}`),
   managers: () => api.get<StallManagerRow[]>("/api/v1/admin/container-stalls/managers"),
-  createManager: (body: { name: string; email: string; password: string; phone: string; stallId: string }) =>
+  createManager: (body: { name: string; email: string; password: string; phone: string; stallIds: string[] }) =>
     api.post<{ manager: StallManagerRow; credentials: IssuedCredentials }>("/api/v1/admin/container-stalls/managers", body),
+  assignStalls: (managerId: string, body: { stallIds: string[]; note?: string }) =>
+    api.put<StallManagerRow>(`/api/v1/admin/container-stalls/managers/${managerId}/stalls`, body),
   updateManager: (managerId: string, body: { status?: "active" | "inactive"; password?: string }) =>
     api.patch<{ manager: StallManagerRow; credentials?: IssuedCredentials }>(
       `/api/v1/admin/container-stalls/managers/${managerId}`,

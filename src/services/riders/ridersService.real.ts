@@ -1,7 +1,7 @@
 import { api } from "@/lib/apiClient";
 import type { LiveRider, RiderDirectoryEntry } from "@/types/rider";
 import type { Tone } from "@/types/common";
-import type { RidersService, RiderStats, RiderPerformanceRow, RiderEarningsRow, RiderIncidentRow, UnassignedOrder } from "./ridersService";
+import type { RidersService, RiderStats, RiderPerformanceRow, RiderEarningsRow, RiderIncidentRow, UnassignedOrder, AssignOrderResult } from "./ridersService";
 
 function tone(status?: string): Tone {
   const s = (status ?? "").toLowerCase();
@@ -44,6 +44,7 @@ export const realRidersService: RidersService = {
           vehicle: String(r["vehicle"] ?? r["vehicleType"] ?? "—"),
           rating: String(r["rating"] ?? "—"),
           status: badge(String(r["status"] ?? "Online")),
+          appRider: r["source"] === "app",
           x: Number(r["x"] ?? loc?.lng ?? r["lng"] ?? 50),
           y: Number(r["y"] ?? loc?.lat ?? r["lat"] ?? 50),
         };
@@ -143,33 +144,12 @@ export const realRidersService: RidersService = {
     }
   },
 
-  async listUnassignedOrders(): Promise<UnassignedOrder[]> {
-    try {
-      const res = await api.get<unknown>("/api/v1/rider/dispatch/unassigned?limit=30");
-      const raw = res as Record<string, unknown>;
-      const orders: Record<string, unknown>[] = Array.isArray(raw["orders"])
-        ? (raw["orders"] as Record<string, unknown>[])
-        : extract<Record<string, unknown>>(res);
-      return orders.map((o) => ({
-        id: String(o["id"] ?? o["_id"] ?? ""),
-        customerName: String(o["customerName"] ?? o["customer_name"] ?? "Customer"),
-        pickupLocation: typeof o["pickupLocation"] === "object"
-          ? String((o["pickupLocation"] as Record<string, unknown>)?.["address"] ?? "—")
-          : String(o["pickupLocation"] ?? "—"),
-        dropLocation: typeof o["dropLocation"] === "object"
-          ? String((o["dropLocation"] as Record<string, unknown>)?.["address"] ?? "—")
-          : String(o["dropLocation"] ?? "—"),
-        priority: (o["priority"] as "high" | "medium" | "low") ?? "low",
-        etaMinutes: Number(o["etaMinutes"] ?? 0),
-        zone: String(o["zone"] ?? "—"),
-      })).filter((o) => o.id);
-    } catch {
-      return [];
-    }
+  async listUnassignedOrders(q?: string): Promise<UnassignedOrder[]> {
+    return api.get<UnassignedOrder[]>("/api/v1/admin/dispatch/assignable-orders", { limit: 50, ...(q ? { q } : {}) });
   },
 
-  async assignOrder(orderId: string, riderId: string): Promise<void> {
-    await api.post("/api/v1/rider/dispatch/assign", { orderId, riderId });
+  async assignOrder(orderId: string, riderId: string, note?: string): Promise<AssignOrderResult> {
+    return api.post<AssignOrderResult>("/api/v1/admin/dispatch/assign", { orderId, riderId, ...(note ? { note } : {}) });
   },
 
   async getIncidents(): Promise<RiderIncidentRow[]> {

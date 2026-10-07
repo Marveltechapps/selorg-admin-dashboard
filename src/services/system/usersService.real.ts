@@ -8,6 +8,8 @@ import type {
   OtpSentResult,
   OtpVerifiedResult,
   PasswordResetResult,
+  UserLocationAccess,
+  UserLocationAccessUpdate,
 } from "./usersService";
 
 function isDirectoryShape(raw: Record<string, unknown>): boolean {
@@ -82,6 +84,21 @@ export const realUsersService: UsersService = {
   async update(id: string, input: AdminUserUpdate): Promise<SystemUser> {
     const res = await api.put<unknown>(`/api/v1/admin/users/${id}`, input);
     return mapUser((res ?? {}) as Record<string, unknown>);
+  },
+
+  async getAccess(id: string): Promise<UserLocationAccess> {
+    const res = await api.get<Record<string, unknown>>(`/api/v1/admin/users/${id}`);
+    const raw = ((res as { data?: Record<string, unknown> })?.data ?? res) as Record<string, unknown>;
+    return {
+      role: typeof raw.role === "string" ? raw.role : "",
+      assignedStores: Array.isArray(raw.assignedStores) ? raw.assignedStores.map(String) : [],
+      primaryStoreId: typeof raw.primaryStoreId === "string" ? raw.primaryStoreId : "",
+      restrictToAssignment: raw.restrictToAssignment === true,
+    };
+  },
+
+  async updateAccess(id: string, input: UserLocationAccessUpdate): Promise<void> {
+    await api.put<unknown>(`/api/v1/admin/users/${id}`, input);
   },
 
   async assignRole(id: string, roleKey: string): Promise<SystemUser> {

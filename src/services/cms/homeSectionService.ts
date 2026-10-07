@@ -1,4 +1,4 @@
-import type { HomeBuilderInput, HomeCollectionOption, HomeSection } from "@/types/homeSection";
+import type { HomeBuilderInput, HomeCollectionOption, HomePublishState, HomeSection } from "@/types/homeSection";
 
 export interface HomeSectionService {
   list(): Promise<HomeSection[]>;
@@ -10,4 +10,10 @@ export interface HomeSectionService {
   removeSlide(sectionId: string, bannerId: string): Promise<HomeSection>;
   uploadImage(file: File): Promise<string>;
   collections(): Promise<HomeCollectionOption[]>;
+  /** Last published version and whether the builder has edits customers can't see yet. */
+  publishState(): Promise<HomePublishState>;
+  /** Makes the builder's current sections the customer home. */
+  publish(): Promise<HomePublishState>;
+  /** Discards unpublished edits and restores the last published sections. */
+  revert(): Promise<HomePublishState>;
 }

@@ -24,4 +24,18 @@ export const mockBagsService: BagsService = {
     if (!updated) throw new MockApiError(`Bag ${id} not found`);
     return updated;
   },
+
+  async handOver(orderId) {
+    await mockDelay(220);
+    let rack = "";
+    table.update((rows) =>
+      rows.map((bag) => {
+        if (bag.order !== orderId || bag.tab !== "Racked") return bag;
+        rack = bag.rack;
+        return { ...bag, tab: "Rider picked", status: { label: "Picked", tone: "green" } };
+      })
+    );
+    if (!rack) throw new MockApiError(`Order ${orderId} is not on a rack`);
+    return { orderId, rack };
+  },
 };

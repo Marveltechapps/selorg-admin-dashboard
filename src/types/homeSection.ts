@@ -50,3 +50,11 @@ export interface HomeCollectionOption {
   id: string;
   name: string;
 }
+
+export interface HomePublishState {
+  published: boolean;
+  version: number;
+  lastPublishedAt: string | null;
+  lastPublishedBy: string | null;
+  hasUnpublishedChanges: boolean;
+}

@@ -1,7 +1,7 @@
 import { api } from "@/lib/apiClient";
 import type { Badge } from "@/types/common";
 import type { PickingOrder, PickingStage } from "@/types/darkstore";
-import type { PickingService } from "./pickingService";
+import type { EligiblePicker, PickingService, StartPickingResult } from "./pickingService";
 
 interface RawPickTicket {
   status?: string;
@@ -103,5 +103,20 @@ export const realPickingService: PickingService = {
       ),
     );
     return pages.flat().map(normalizeToPickingOrder);
+  },
+
+  eligiblePickers(orderId) {
+    return api.get<EligiblePicker[]>(`/api/v1/admin/hhd/picking/${encodeURIComponent(orderId)}/pickers`);
+  },
+
+  start(orderId, input) {
+    return api.post<StartPickingResult>(`/api/v1/admin/hhd/picking/${encodeURIComponent(orderId)}/start`, input);
+  },
+
+  complete(orderId, input = {}) {
+    return api.post<{ orderId: string; linesMarkedPicked: number }>(
+      `/api/v1/admin/hhd/picking/${encodeURIComponent(orderId)}/complete`,
+      input,
+    );
   },
 };

@@ -58,28 +58,6 @@
   flex-wrap: wrap;
 }
 
-.search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border: 1px solid var(--bd);
-  border-radius: 9px;
-  background: var(--soft);
-  flex: 0 0 auto;
-  width: 220px;
-  color: var(--mu);
-}
-.search input {
-  border: 0;
-  background: transparent;
-  outline: none;
-  font-family: inherit;
-  font-size: 12.5px;
-  color: var(--tx);
-  width: 100%;
-}
-
 .iconBtn {
   position: relative;
   width: 34px;
@@ -199,9 +177,6 @@
   .header {
     padding: 12px 14px;
     gap: 10px;
-  }
-  .search {
-    display: none;
   }
 }
 

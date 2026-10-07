@@ -1,4 +1,4 @@
-import type { AdminUser, Role } from "@/types/auth";
+import type { AdminUser, OtpChallenge } from "@/types/auth";
 
 export interface LoginRequest {
   email: string;
@@ -15,6 +15,9 @@ export interface AuthService {
   login(req: LoginRequest): Promise<LoginResult>;
   /** Re-reads identity, permissions and location scope from the server. */
   fetchMe(): Promise<AdminUser>;
-  verifyOtp(email: string, code: string, role: Role): Promise<AdminUser>;
-  resendOtp(email: string): Promise<void>;
+  /** Texts a sign-in code to the mobile number on an admin profile. */
+  sendOtp(phone: string): Promise<OtpChallenge>;
+  /** Signs in with the code; the session cookie is set by the server. */
+  verifyOtp(challengeId: string, code: string): Promise<AdminUser>;
+  resendOtp(challengeId: string): Promise<OtpChallenge>;
 }

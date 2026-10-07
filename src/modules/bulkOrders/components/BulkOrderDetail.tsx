@@ -58,6 +58,7 @@ export function BulkOrderDetail({
   const t = bulkOrderTotals(o);
   const canEdit = can("bulk-orders", "edit");
   const canAssign = can("bulk-orders", "assign");
+  const canCancel = can("bulk-orders", "cancel");
   const closed = o.status === "Delivered" || o.status === "Cancelled";
 
   /** The next step in fulfilment, offered as the primary action. */
@@ -112,7 +113,12 @@ export function BulkOrderDetail({
                 Update status
               </Button>
             ) : null}
-            {canEdit && !closed ? (
+            {canEdit && o.canEdit ? (
+              <Button size="sm" onClick={() => onAction(o, "edit")}>
+                Edit order
+              </Button>
+            ) : null}
+            {canCancel && o.canCancel ? (
               <Button size="sm" variant="danger" onClick={() => onAction(o, "cancel")}>
                 Cancel order
               </Button>
@@ -144,7 +150,11 @@ export function BulkOrderDetail({
           <Row label="Delivery status">
             <Badge label={o.status} tone={BULK_STATUS_TONE[o.status]} />
           </Row>
+          {o.status === "Cancelled" && o.cancellationReason ? <Row label="Cancellation reason">{o.cancellationReason}</Row> : null}
+          {o.hold ? <Row label="On hold">{`${o.hold.reason.replace(/_/g, " ")} — ${o.hold.note}`}</Row> : null}
+          {o.batchId ? <Row label="Delivery batch">{o.batchId}</Row> : null}
           <Row label="Fulfilling store">{o.store}</Row>
+          <Row label="Stock">{o.stockReserved ? "Held at store" : o.status === "Cancelled" ? "Released" : "Not held"}</Row>
           <Row label="Assigned picker">{o.picker ?? "Not assigned"}</Row>
           <Row label="Assigned rider">{o.rider ?? "Not assigned"}</Row>
           <Row label="Delivery slot">

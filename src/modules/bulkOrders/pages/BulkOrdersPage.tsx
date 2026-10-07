@@ -3,21 +3,27 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
   useAssignBulkStaff,
   useBulkOrders,
+  useCancelBulkOrder,
   useCreateBulkOrder,
   useSetBulkOrderStatus,
   useSetBulkPaymentStatus,
+  useUpdateBulkOrder,
 } from "@/modules/bulkOrders/hooks/useBulkOrders";
 import { BulkOrderList } from "@/modules/bulkOrders/components/BulkOrderList";
 import { BulkOrderDetail } from "@/modules/bulkOrders/components/BulkOrderDetail";
-import { AssignBulkStaffDialog, CreateBulkOrderDialog, UpdateBulkStatusDialog } from "@/modules/bulkOrders/components/BulkOrderDialogs";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  AssignBulkStaffDialog,
+  BulkOrderFormDialog,
+  CancelBulkOrderDialog,
+  UpdateBulkStatusDialog,
+} from "@/modules/bulkOrders/components/BulkOrderDialogs";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
 import type { BulkOrder, BulkOrderStatus } from "@/types/bulkOrder";
 import styles from "@/components/workspace/RecordModule.module.css";
 
-export type BulkOrderAction = "status" | "assign-rider" | "assign-picker" | "cancel" | BulkOrderStatus;
+export type BulkOrderAction = "status" | "edit" | "assign-rider" | "assign-picker" | "cancel" | BulkOrderStatus;
 
 /**
  * Bulk Orders — B2B orders from institutional clients, managed end to end (processing, picking,
@@ -32,9 +38,12 @@ export function BulkOrdersPage() {
   const setPayment = useSetBulkPaymentStatus();
   const assignStaff = useAssignBulkStaff();
   const createOrder = useCreateBulkOrder();
+  const updateOrder = useUpdateBulkOrder();
+  const cancelOrder = useCancelBulkOrder();
   const pushToast = useUiStore((s) => s.pushToast);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [editFor, setEditFor] = useState<BulkOrder | null>(null);
   const [statusFor, setStatusFor] = useState<BulkOrder | null>(null);
   const [assignFor, setAssignFor] = useState<{ order: BulkOrder; role: "rider" | "picker" } | null>(null);
   const [cancelFor, setCancelFor] = useState<BulkOrder | null>(null);
@@ -68,6 +77,7 @@ export function BulkOrdersPage() {
 
   function onAction(o: BulkOrder, action: BulkOrderAction) {
     if (action === "status") setStatusFor(o);
+    else if (action === "edit") setEditFor(o);
     else if (action === "assign-rider") setAssignFor({ order: o, role: "rider" });
     else if (action === "assign-picker") setAssignFor({ order: o, role: "picker" });
     else if (action === "cancel" || action === "Cancelled") setCancelFor(o);
@@ -85,11 +95,17 @@ export function BulkOrdersPage() {
         <BulkOrderList orders={orders} onAction={onAction} onCreate={() => setCreateOpen(true)} />
       )}
 
-      <CreateBulkOrderDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        isSubmitting={createOrder.isPending}
-        onSubmit={(input) =>
+      <BulkOrderFormDialog
+        open={createOpen || Boolean(editFor)}
+        order={editFor}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCreateOpen(false);
+            setEditFor(null);
+          }
+        }}
+        isSubmitting={createOrder.isPending || updateOrder.isPending}
+        onCreate={(input) =>
           createOrder.mutate(input, {
             onSuccess: (o) => {
               pushToast(`Bulk order ${o.id} created`, "success");
@@ -99,6 +115,20 @@ export function BulkOrdersPage() {
             onError: onError("Couldn't create the order"),
           })
         }
+        onUpdate={(input) => {
+          if (!editFor) return;
+          const id = editFor.id;
+          updateOrder.mutate(
+            { id, input },
+            {
+              onSuccess: () => {
+                pushToast(`${id} updated`, "success");
+                setEditFor(null);
+              },
+              onError: onError("Couldn't update the order"),
+            }
+          );
+        }}
       />
 
       <UpdateBulkStatusDialog
@@ -146,15 +176,24 @@ export function BulkOrdersPage() {
         />
       ) : null}
 
-      <ConfirmDialog
-        open={Boolean(cancelFor)}
-        onOpenChange={(o) => (!o ? setCancelFor(null) : undefined)}
-        title={`Cancel ${cancelFor?.id ?? ""}?`}
-        description={`${cancelFor?.business ?? "The client"}'s order stops wherever it is in fulfilment. This can't be undone.`}
-        confirmLabel="Cancel order"
-        tone="danger"
-        isLoading={setStatus.isPending}
-        onConfirm={() => cancelFor && applyStatus(cancelFor, "Cancelled", "Cancelled by admin", () => setCancelFor(null))}
+      <CancelBulkOrderDialog
+        order={cancelFor}
+        onClose={() => setCancelFor(null)}
+        isSubmitting={cancelOrder.isPending}
+        onConfirm={(reason) => {
+          if (!cancelFor) return;
+          const id = cancelFor.id;
+          cancelOrder.mutate(
+            { id, reason },
+            {
+              onSuccess: () => {
+                pushToast(`${id} cancelled — stock released and customer notified`, "success");
+                setCancelFor(null);
+              },
+              onError: onError("Couldn't cancel the order"),
+            }
+          );
+        }}
       />
     </>
   );

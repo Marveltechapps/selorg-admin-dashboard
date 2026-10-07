@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, Plus, Upload, Search, ChevronLeft, ChevronRight, Pencil, Printer, Trash2 } from "lucide-react";
 import { useCatalogProductsPaged, useSetProductPublished, useCreateProduct, useBulkUpload, useGetProduct, useUpdateProduct, useDeleteProduct } from "@/modules/catalog/hooks/useCatalog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -34,8 +35,8 @@ export function CatalogPage() {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadResult, setUploadResult] = useState<BulkUploadResult | undefined>(undefined);
   const [page, setPage] = useState(1);
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedQ, setDebouncedQ] = useState("");
+  const [searchInput, setSearchInput] = useState(() => new URLSearchParams(window.location.search).get("q") ?? "");
+  const [debouncedQ, setDebouncedQ] = useState(() => (new URLSearchParams(window.location.search).get("q") ?? "").trim());
   const [filterWarehouseId, setFilterWarehouseId] = useState("");
   const [detailProduct, setDetailProduct] = useState<CatalogProduct | null>(null);
   const [printing, setPrinting] = useState(false);
@@ -57,13 +58,33 @@ export function CatalogPage() {
   });
   const warehouses = (warehouseData?.data ?? []).filter((w) => w.type === "warehouse");
 
-  const { data: paged, isLoading, isError, refetch } = useCatalogProductsPaged({
+  const { data: paged, isLoading, isFetching, isError, refetch } = useCatalogProductsPaged({
     page,
     limit: PAGE_SIZE,
     q: debouncedQ,
     warehouseId: filterWarehouseId || undefined,
   });
   const products = paged?.products ?? [];
+
+  // Global search links here as /catalog?q=<sku>&product=<id>: filter to it, then open its detail.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedQ = searchParams.get("q");
+  const linkedProduct = searchParams.get("product");
+  useEffect(() => {
+    if (linkedQ !== null) setSearchInput(linkedQ);
+  }, [linkedQ]);
+  useEffect(() => {
+    if (!linkedProduct || isFetching || (linkedQ !== null && debouncedQ !== linkedQ.trim())) return;
+    const hit = products.find((p) => p._id === linkedProduct);
+    if (hit) setDetailProduct(hit);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("product");
+      next.delete("q");
+      return next;
+    }, { replace: true });
+  }, [linkedProduct, linkedQ, debouncedQ, isFetching, products, setSearchParams]);
+
   const setPublished = useSetProductPublished();
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
@@ -86,6 +107,8 @@ export function CatalogPage() {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const canEdit = can("catalog", "edit");
+  const canCreate = can("catalog", "create");
+  const canDelete = can("catalog", "delete");
 
   const { data: editProductData } = useGetProduct(editProductId);
 
@@ -169,7 +192,7 @@ export function CatalogPage() {
         <Button size="sm" variant="secondary" isLoading={printing} onClick={() => void printMatchingBarcodes()}>
           <Printer size={13} /> Print barcodes
         </Button>
-        {canEdit ? (
+        {canCreate ? (
           <>
             <Button size="sm" variant="secondary" onClick={() => { setUploadResult(undefined); setUploadModalOpen(true); }}>
               <Upload size={13} /> Bulk upload
@@ -264,8 +287,10 @@ export function CatalogPage() {
                     <Button size="sm" variant="secondary" onClick={() => setDetailProduct(p)}>
                       Details
                     </Button>
-                  {canEdit ? (
+                  {canEdit || canDelete ? (
                       <div style={{ display: "flex", gap: 6 }}>
+                        {canEdit ? (
+                        <>
                         <Button
                           size="sm"
                           variant={isDraft ? "primary" : "secondary"}
@@ -283,6 +308,9 @@ export function CatalogPage() {
                         >
                           <Pencil size={13} />
                         </Button>
+                        </>
+                        ) : null}
+                        {canDelete ? (
                         <Button
                           size="sm"
                           variant="danger"
@@ -291,6 +319,7 @@ export function CatalogPage() {
                         >
                           <Trash2 size={13} />
                         </Button>
+                        ) : null}
                       </div>
                   ) : null}
                   </div>

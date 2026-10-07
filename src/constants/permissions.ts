@@ -42,6 +42,24 @@ function moduleLocationType(moduleId: ModuleId): LocationType | undefined {
   return parent ? moduleLocationType(parent) : undefined;
 }
 
+/**
+ * Pages whose data has no location link (customers, support queues, finance, payroll, bulk
+ * orders). The API marks these `networkWide` and refuses them to a location-restricted account,
+ * so they are hidden from it here too. Mirrors `networkWide` in selorg-service `rbac-routes.ts`.
+ */
+const NETWORK_WIDE_MODULES: ReadonlySet<ModuleId> = new Set<ModuleId>([
+  "customers",
+  "support",
+  "rider-support",
+  "picker-support",
+  "returns",
+  "payments",
+  "rider-earn",
+  "picker-earn",
+  "payouts",
+  "bulk-orders",
+]);
+
 function isOwnWorkspace(moduleId: ModuleId): boolean {
   return NAV_GROUPS.some((g) => g.ownWorkspace && g.items.some((i) => i.id === moduleId));
 }
@@ -57,6 +75,7 @@ export function moduleVisible(
 ): boolean {
   if (!hasPermission(permissions, moduleId, "view")) return false;
   if (isOwnWorkspace(moduleId) && !hasGrant(permissions?.filter((p) => p !== "*"), moduleId, "view")) return false;
+  if (scope?.mode === "location" && NETWORK_WIDE_MODULES.has(moduleId) && !permissions?.includes("*")) return false;
   const needed = moduleLocationType(moduleId);
   if (!needed || permissions?.includes("*")) return true;
   if (!scope) return false;

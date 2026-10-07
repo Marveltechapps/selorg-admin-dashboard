@@ -25,10 +25,10 @@ export function useRidersIncidents() {
   return useQuery({ queryKey: ["riders-incidents"], queryFn: () => ridersService.getIncidents(), staleTime: 60_000 });
 }
 
-export function useUnassignedOrders(enabled: boolean) {
+export function useUnassignedOrders(enabled: boolean, q?: string) {
   return useQuery({
-    queryKey: ["riders-unassigned-orders"],
-    queryFn: () => ridersService.listUnassignedOrders(),
+    queryKey: ["riders-unassigned-orders", q ?? ""],
+    queryFn: () => ridersService.listUnassignedOrders(q),
     enabled,
     staleTime: 15_000,
   });
@@ -37,8 +37,8 @@ export function useUnassignedOrders(enabled: boolean) {
 export function useAssignOrder() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ orderId, riderId }: { orderId: string; riderId: string }) =>
-      ridersService.assignOrder(orderId, riderId),
+    mutationFn: ({ orderId, riderId, note }: { orderId: string; riderId: string; note?: string }) =>
+      ridersService.assignOrder(orderId, riderId, note),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["riders-live"] });
       queryClient.invalidateQueries({ queryKey: ["riders-unassigned-orders"] });

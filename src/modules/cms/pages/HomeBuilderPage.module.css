@@ -8,6 +8,45 @@
   padding: 16px 18px;
 }
 
+.publishBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.publishInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.publishMeta {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.draftBadge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--amber-bg, #fdf3dc);
+  color: var(--amber-tx, #a3730f);
+}
+
+.publishActions {
+  display: flex;
+  gap: 8px;
+}
+
 .flowCard {
   display: flex;
   align-items: center;

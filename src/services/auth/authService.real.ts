@@ -1,5 +1,5 @@
 import { api } from "@/lib/apiClient";
-import type { AdminScope, AdminUser, Role, ScopedLocation } from "@/types/auth";
+import type { AdminScope, AdminUser, OtpChallenge, Role, ScopedLocation } from "@/types/auth";
 import type { AuthService, LoginRequest, LoginResult } from "@/services/auth/authService";
 
 interface LoginApiResponse {
@@ -14,7 +14,7 @@ interface LoginApiResponse {
 }
 
 interface MeApiResponse {
-  user: { id: string; email: string; name?: string; role: string; roleKey?: string | null; roleName?: string | null; uniqueId?: string };
+  user: { id: string; email: string; name?: string; phone?: string; role: string; roleKey?: string | null; roleName?: string | null; uniqueId?: string };
   /** The grants the API enforces for this account; the only input to dashboard access. */
   permissions: string[];
   scope: AdminScope;
@@ -82,6 +82,7 @@ function toAdminUser(me: MeApiResponse): AdminUser {
     id: me.user.id,
     name: me.user.name ?? me.user.email.split("@")[0]!,
     email: me.user.email,
+    phone: me.user.phone || undefined,
     role: mapRole(me.user.roleKey || me.user.role),
     permissions: Array.isArray(me.permissions) ? me.permissions : [],
     scope: scopeLabel(me.scope, me.locations),
@@ -109,11 +110,18 @@ export const realAuthService: AuthService = {
     return toAdminUser(me);
   },
 
-  async verifyOtp(): Promise<AdminUser> {
-    throw new Error("Session expired. Please login again.");
+  async sendOtp(phone: string): Promise<OtpChallenge> {
+    const res = await api.post<Omit<OtpChallenge, "receivedAt">>("/api/v1/admin/auth/otp/send", { phone });
+    return { ...res, receivedAt: Date.now() };
   },
 
-  async resendOtp(): Promise<void> {
-    // Backend does not support admin OTP; no-op.
+  async verifyOtp(challengeId: string, code: string): Promise<AdminUser> {
+    await api.post<LoginApiResponse>("/api/v1/admin/auth/otp/verify", { challengeId, otp: code });
+    return this.fetchMe();
+  },
+
+  async resendOtp(challengeId: string): Promise<OtpChallenge> {
+    const res = await api.post<Omit<OtpChallenge, "receivedAt">>("/api/v1/admin/auth/otp/resend", { challengeId });
+    return { ...res, receivedAt: Date.now() };
   },
 };

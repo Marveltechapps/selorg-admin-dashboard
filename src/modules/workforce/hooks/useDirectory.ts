@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { directoryService } from "@/services/workforce";
-import { riderDetailService } from "@/services/workforce/riderDetailService";
+import { riderDetailService, type RiderEarningsAdjustment, type RiderProfileInput } from "@/services/workforce/riderDetailService";
 import type { Badge } from "@/types/common";
 import type { WorkerKind } from "@/types/workforce";
 
@@ -71,6 +71,26 @@ export function useReviewRiderDocument(id: string) {
   });
 }
 
+export function useUpdateRiderProfile(id: string) {
+  const invalidate = useRiderInvalidate();
+  return useMutation({
+    mutationFn: (input: RiderProfileInput) => riderDetailService.updateProfile(id, input),
+    onSuccess: () => invalidate(id),
+  });
+}
+
+export function useAdjustRiderEarnings(id: string) {
+  const queryClient = useQueryClient();
+  const invalidate = useRiderInvalidate();
+  return useMutation({
+    mutationFn: (input: RiderEarningsAdjustment) => riderDetailService.adjustEarnings(id, input),
+    onSuccess: () => {
+      invalidate(id);
+      queryClient.invalidateQueries({ queryKey: ["workforce-earnings"] });
+    },
+  });
+}
+
 export function useAddRiderNote(id: string) {
   const invalidate = useRiderInvalidate();
   return useMutation({
@@ -82,11 +102,12 @@ export function useAddRiderNote(id: string) {
 export function useSetPersonStatus(kind: WorkerKind) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status, tab }: { id: string; status: Badge; tab: string }) =>
-      directoryService.setStatus(kind, id, status, tab),
+    mutationFn: ({ id, status, tab, note }: { id: string; status: Badge; tab: string; note?: string }) =>
+      directoryService.setStatus(kind, id, status, tab, note),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: key(kind) });
       queryClient.invalidateQueries({ queryKey: detailKey(kind, vars.id) });
+      queryClient.invalidateQueries({ queryKey: kind === "rider" ? riderHistoryKey(vars.id) : ["workforce-picker-activity", vars.id] });
     },
   });
 }

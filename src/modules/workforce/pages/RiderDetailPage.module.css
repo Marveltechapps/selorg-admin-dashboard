@@ -110,6 +110,14 @@
 }
 .textarea:focus { outline: 2px solid var(--brand); outline-offset: -1px; border-color: transparent; }
 
+.form { display: flex; flex-direction: column; gap: 8px; }
+.formRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.select {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; font-size: 13px;
+  background: var(--card); color: var(--tx); font-family: inherit;
+}
+.fieldError { font-size: 12px; color: var(--red-tx); font-weight: 600; margin-top: 4px; }
+
 .logDetails { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; font-size: 11.5px; color: var(--mu); }
 
 @media (max-width: 720px) {

@@ -118,7 +118,9 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 function PickerDropdown({ pickers, onSelect }: { pickers: import("@/modules/darkstore/hooks/useDarkStoreOrders").PickerOption[]; onSelect: (id: string) => void }) {
   return (
     <div className={styles.pickerDropdown}>
-      {pickers.length === 0 && <div className={styles.pickerDropdownEmpty}>No pickers available</div>}
+      {pickers.length === 0 && (
+        <div className={styles.pickerDropdownEmpty}>No other picker is checked in and available right now</div>
+      )}
       {pickers.map((p) => (
         <button key={p._id} className={styles.pickerOption} onClick={() => onSelect(p._id)}>
           <div className={styles.pickerOptionAvatar}>{getInitial(p.name)}</div>
@@ -158,7 +160,7 @@ function OrderDetailModal({
   const orderId = order.orderId || order.orderNumber;
 
   const { data: detail, isLoading } = useDarkStoreOrderDetail(storeId, orderId ?? null);
-  const { data: pickerOptions = [] } = useDarkStorePickers(storeId);
+  const { data: pickerOptions = [] } = useDarkStorePickers(storeId, orderId ?? null);
   const { data: assignLogs = [] } = useDarkStoreAssignmentLogs(storeId, orderId ?? null);
   const assignMut = useAssignPicker(storeId, orderId ?? "");
   const autoMut = useAutoAssignPicker(storeId, orderId ?? "");
@@ -567,6 +569,7 @@ function OrderDetailModal({
           title={`${rider ? "Reassign" : "Assign"} rider · ${customerOrder?.orderNumber ?? orderId}`}
           onClose={() => setRiderDialogOpen(false)}
           onSubmit={handleAssignRider}
+          orderId={customerOrder?.orderNumber}
           isSubmitting={riderAction.isPending}
         />
       </div>

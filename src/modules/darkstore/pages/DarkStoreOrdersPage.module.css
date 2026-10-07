@@ -820,8 +820,15 @@
   box-shadow: 0 8px 32px rgba(0,0,0,0.18);
   z-index: 10;
   min-width: 220px;
-  overflow: hidden;
+  /* Long lists scroll with a visible scrollbar instead of being clipped. */
+  max-height: 280px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bd) transparent;
 }
+.pickerDropdown::-webkit-scrollbar { width: 8px; }
+.pickerDropdown::-webkit-scrollbar-thumb { background: var(--bd); border-radius: 8px; }
 
 .pickerDropdownEmpty {
   padding: 12px 14px;

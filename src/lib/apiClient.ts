@@ -99,7 +99,8 @@ export const api = {
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
-    const isAuthEndpoint = path.includes("/auth/login") || path.includes("/auth/logout");
+    const isAuthEndpoint =
+      path.includes("/auth/login") || path.includes("/auth/logout") || path.includes("/auth/otp/");
     return handleResponse<T>(res, isAuthEndpoint);
   },
 

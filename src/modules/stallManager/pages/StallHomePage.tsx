@@ -31,7 +31,7 @@ export function StallHomePage() {
         <div>
           <div className={styles.title}>{areaLabel}</div>
           <div className={styles.sub}>
-            {manager.name}, these are the container stalls in {area?.darkStoreName || stall?.darkStoreName || "your dark store"} and the customers recorded there.
+            {manager.name}, these are your assigned container stalls in {area?.darkStoreName || stall?.darkStoreName || "your dark store"} and the customers recorded there.
           </div>
         </div>
         <Button variant="primary" onClick={() => navigate("/stall-my-records")}>
@@ -59,11 +59,11 @@ export function StallHomePage() {
         </div>
       </div>
 
-      <div className={styles.cardTitle}>Stalls in this area</div>
+      <div className={styles.cardTitle}>Your stalls</div>
       <div className={styles.kpis}>
         <div className={styles.kpi}>
           <div className={styles.kpiValue}>{stats.total}</div>
-          <div className={styles.kpiLabel}>Customers in the area</div>
+          <div className={styles.kpiLabel}>Customers at your stalls</div>
         </div>
         <div className={styles.kpi}>
           <div className={styles.kpiValue}>{stats.appDownloaded}</div>
@@ -94,7 +94,7 @@ export function StallHomePage() {
             {(stalls ?? []).length === 0 ? (
               <tr>
                 <td colSpan={5}>
-                  <div className={styles.empty}>No container stalls are mapped to this dark store yet.</div>
+                  <div className={styles.empty}>No container stalls are assigned to you yet. Ask an admin to assign one.</div>
                 </td>
               </tr>
             ) : (

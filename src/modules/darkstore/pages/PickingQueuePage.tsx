@@ -1,5 +1,15 @@
 import { useState, useMemo } from "react";
-import { usePickingOrders } from "@/modules/darkstore/hooks/usePicking";
+import {
+  useCompletePicking,
+  useEligiblePickers,
+  usePickingOrders,
+  useStartPicking,
+} from "@/modules/darkstore/hooks/usePicking";
+import { usePermission } from "@/hooks/usePermission";
+import { useUiStore } from "@/store/uiStore";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -25,7 +35,86 @@ function progressColor(pct: number): string {
   return "var(--red-tx)";
 }
 
-function ProgressCard({ order }: { order: PickingOrder }) {
+function errorText(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+function StartPickingDialog({ order, onClose }: { order: PickingOrder | null; onClose: () => void }) {
+  const [pickerId, setPickerId] = useState("");
+  const { data: pickers, isLoading, isError } = useEligiblePickers(order?.id ?? null);
+  const start = useStartPicking();
+  const pushToast = useUiStore((s) => s.pushToast);
+
+  const close = () => {
+    setPickerId("");
+    onClose();
+  };
+
+  const submit = async () => {
+    if (!order) return;
+    try {
+      const res = await start.mutateAsync({ orderId: order.id, pickerId: pickerId || undefined });
+      pushToast(`Picking started for ${order.id} by ${res.pickerName}.`, "success");
+      close();
+    } catch (error) {
+      pushToast(errorText(error, "Could not start picking"), "error");
+    }
+  };
+
+  return (
+    <Dialog
+      open={Boolean(order)}
+      onOpenChange={(open) => !open && close()}
+      title="Start picking"
+      description={order ? `${order.id} · ${order.store} · ${order.items} item(s)` : undefined}
+      footer={
+        <>
+          <Button size="sm" variant="ghost" onClick={close}>
+            Cancel
+          </Button>
+          <Button size="sm" variant="primary" isLoading={start.isPending} onClick={submit}>
+            Start picking
+          </Button>
+        </>
+      }
+    >
+      <label className={styles.dialogLabel} htmlFor="start-picker">
+        Picker
+      </label>
+      <select
+        id="start-picker"
+        className={styles.filterSelect}
+        value={pickerId}
+        disabled={isLoading}
+        onChange={(e) => setPickerId(e.target.value)}
+      >
+        <option value="">
+          {order && order.picker !== "—" ? `Keep ${order.picker}` : "Picker on shift (automatic)"}
+        </option>
+        {(pickers ?? []).map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name} · {p.onShift ? "on shift" : "off shift"} · {p.activeOrders} active
+          </option>
+        ))}
+      </select>
+      <p className={styles.dialogHint}>
+        {isError
+          ? "Couldn't load this store's pickers; the automatic choice still works."
+          : "The picker's handheld moves the order to In picking and the customer sees it being packed."}
+      </p>
+    </Dialog>
+  );
+}
+
+function ProgressCard({
+  order,
+  onStart,
+  onComplete,
+}: {
+  order: PickingOrder;
+  onStart?: (order: PickingOrder) => void;
+  onComplete?: (order: PickingOrder) => void;
+}) {
   const pct = order.items > 0 ? Math.round((order.picked / order.items) * 100) : 0;
   const remaining = order.items - order.picked;
   return (
@@ -57,6 +146,19 @@ function ProgressCard({ order }: { order: PickingOrder }) {
               : "All items picked"
             : `${remaining} item(s) still to pick`}
       </div>
+      {order.stage === "Pending pick" && onStart ? (
+        <div className={styles.cardActions}>
+          <Button size="sm" variant="primary" onClick={() => onStart(order)}>
+            Start picking
+          </Button>
+        </div>
+      ) : order.stage === "In picking" && onComplete ? (
+        <div className={styles.cardActions}>
+          <Button size="sm" variant="primary" onClick={() => onComplete(order)}>
+            Complete picking
+          </Button>
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -69,6 +171,29 @@ export function PickingQueuePage() {
 
   const { data: orders, isLoading, isError, refetch } = usePickingOrders(date);
   const [tab, setTab] = useState(TABS[0] ?? "Picking queue");
+  const { can } = usePermission();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const [starting, setStarting] = useState<PickingOrder | null>(null);
+  const [completing, setCompleting] = useState<PickingOrder | null>(null);
+  const complete = useCompletePicking();
+  const onStart = can("picking", "assign") ? setStarting : undefined;
+  const onComplete = can("picking", "edit") ? setCompleting : undefined;
+
+  const confirmComplete = async () => {
+    if (!completing) return;
+    try {
+      const res = await complete.mutateAsync(completing.id);
+      pushToast(
+        res.linesMarkedPicked > 0
+          ? `${completing.id} picked; ${res.linesMarkedPicked} open line(s) recorded as picked.`
+          : `${completing.id} picked.`,
+        "success",
+      );
+      setCompleting(null);
+    } catch (error) {
+      pushToast(errorText(error, "Could not complete picking"), "error");
+    }
+  };
 
   const allOrders = orders ?? [];
 
@@ -189,7 +314,7 @@ export function PickingQueuePage() {
         ) : (
           <div className={styles.cardGrid}>
             {queueOrders.map((order) => (
-              <ProgressCard key={order.id} order={order} />
+              <ProgressCard key={order.id} order={order} onStart={onStart} onComplete={onComplete} />
             ))}
           </div>
         )
@@ -254,6 +379,21 @@ export function PickingQueuePage() {
           ))}
         </div>
       )}
+
+      <StartPickingDialog order={starting} onClose={() => setStarting(null)} />
+      <ConfirmDialog
+        open={Boolean(completing)}
+        onOpenChange={(open) => !open && setCompleting(null)}
+        title="Complete picking"
+        description={
+          completing
+            ? `${completing.id}: ${completing.picked} of ${completing.items} item(s) scanned. Any open lines are recorded as picked, stock is consumed and the order moves to Picked.`
+            : undefined
+        }
+        confirmLabel="Complete picking"
+        isLoading={complete.isPending}
+        onConfirm={confirmComplete}
+      />
     </div>
   );
 }

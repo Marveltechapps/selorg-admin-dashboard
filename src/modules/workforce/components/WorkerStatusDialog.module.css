@@ -1,0 +1,6 @@
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 500; }
+.textarea {
+  padding: 7px 10px; border: 1px solid var(--bd); border-radius: 6px; font-size: 13px; resize: vertical;
+  background: var(--card); color: var(--tx); width: 100%; box-sizing: border-box; font-family: inherit;
+}
+.error { font-size: 12px; color: var(--red-tx); font-weight: 600; }

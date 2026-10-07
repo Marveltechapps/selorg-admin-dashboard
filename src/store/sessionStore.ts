@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { AdminScope, AdminUser, Role } from "@/types/auth";
+import type { AdminScope, AdminUser, OtpChallenge, Role } from "@/types/auth";
 import { api, removeToken } from "@/lib/apiClient";
 import { queryClient } from "@/lib/queryClient";
 import { authService } from "@/services/auth";
@@ -25,10 +25,10 @@ interface SessionState {
   scope: AdminScope;
   isAuthenticated: boolean;
   loginExpiry: number | null;
-  pendingOtpEmail: string | null;
-  pendingOtpRole: Role | null;
+  /** The sign-in code request the /otp page is completing. */
+  pendingOtp: OtpChallenge | null;
   login: (user: AdminUser) => void;
-  requireOtp: (email: string, role: Role) => void;
+  requireOtp: (challenge: OtpChallenge) => void;
   completeOtp: (user: AdminUser) => void;
   setRole: (role: Role) => void;
   logout: () => void;
@@ -49,8 +49,7 @@ function signedIn(user: AdminUser) {
     scope: user.locationScope ?? EMPTY_SCOPE,
     isAuthenticated: true,
     loginExpiry: Date.now() + SESSION_TTL_MS,
-    pendingOtpEmail: null,
-    pendingOtpRole: null,
+    pendingOtp: null,
   };
 }
 
@@ -63,14 +62,13 @@ export const useSessionStore = create<SessionState>()(
       scope: EMPTY_SCOPE,
       isAuthenticated: false,
       loginExpiry: null as number | null,
-      pendingOtpEmail: null as string | null,
-      pendingOtpRole: null as Role | null,
+      pendingOtp: null as OtpChallenge | null,
       login: (user) => {
         // Responses cached for a previous account must never render for this one.
         queryClient.clear();
         set(signedIn(user));
       },
-      requireOtp: (email, role) => set({ pendingOtpEmail: email, pendingOtpRole: role }),
+      requireOtp: (challenge) => set({ pendingOtp: challenge }),
       completeOtp: (user) => {
         queryClient.clear();
         set(signedIn(user));
@@ -90,8 +88,7 @@ export const useSessionStore = create<SessionState>()(
           scope: EMPTY_SCOPE,
           isAuthenticated: false,
           loginExpiry: null,
-          pendingOtpEmail: null,
-          pendingOtpRole: null,
+          pendingOtp: null,
         });
       },
       // Uses the initializer's own `get` rather than `useSessionStore.getState()`: referencing

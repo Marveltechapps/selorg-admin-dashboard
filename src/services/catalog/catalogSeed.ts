@@ -5,7 +5,7 @@ import type { Badge } from "@/types/common";
 const CONFIG = CATALOG_CONFIGS.catalog;
 
 /** Reshapes the already-transcribed `catalog` "Products" rows into product cards — same
- * "reuse the same transcribed data, reshaped" approach as storesSeed.ts. */
+ * "reuse the same transcribed data, reshaped" approach used by the other seeds. */
 function buildProducts(): CatalogProduct[] {
   if (!CONFIG) return [];
   const rows = CONFIG.rows.Products ?? [];

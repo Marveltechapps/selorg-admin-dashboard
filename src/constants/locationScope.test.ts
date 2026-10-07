@@ -100,6 +100,31 @@ describe("mapRole", () => {
   });
 });
 
+describe("moduleVisible — network-wide pages", () => {
+  const restrictedOps: AdminScope = {
+    mode: "location",
+    types: ["warehouse", "darkstore"],
+    warehouseKeys: ["WH-01"],
+    storeIds: ["DS-01"],
+    primary: { type: "darkstore", key: "DS-01" },
+  };
+
+  it("hides customer, support, finance and bulk-order pages from a restricted Operations Admin", () => {
+    for (const id of ["customers", "support", "payments", "bulk-orders"] as const) {
+      if (moduleVisible(OPS, globalScope, id)) expect(moduleVisible(OPS, restrictedOps, id)).toBe(false);
+    }
+  });
+
+  it("keeps location pages for the restricted account", () => {
+    expect(moduleVisible(OPS, restrictedOps, "orders")).toBe(moduleVisible(OPS, globalScope, "orders"));
+  });
+
+  it("leaves an unrestricted Operations Admin and Super Admin unchanged", () => {
+    expect(moduleVisible(OPS, globalScope, "customers")).toBe(true);
+    expect(moduleVisible(SUPER, restrictedOps, "customers")).toBe(true);
+  });
+});
+
 describe("scopeLabel", () => {
   it("describes a global scope", () => {
     expect(scopeLabel(globalScope, [])).toBe("All locations");

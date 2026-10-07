@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { bulkOrderService } from "@/services/bulkOrders";
 import { useSessionStore } from "@/store/sessionStore";
 import type { AdminUser } from "@/types/auth";
-import type { BulkOrderStatus, BulkPaymentStatus, CreateBulkOrderInput } from "@/types/bulkOrder";
+import type { BulkOrderStatus, BulkPaymentStatus, CreateBulkOrderInput, UpdateBulkOrderInput } from "@/types/bulkOrder";
 
 const KEY = ["bulk-orders"];
 
@@ -21,6 +21,37 @@ export function useCreateBulkOrder() {
   return useMutation({
     mutationFn: (input: CreateBulkOrderInput) => bulkOrderService.create(input, by),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useBulkOrderOptions(enabled: boolean) {
+  return useQuery({ queryKey: [...KEY, "options"], queryFn: () => bulkOrderService.options(), enabled, staleTime: 5 * 60_000 });
+}
+
+export function useBulkProducts(storeId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...KEY, "products", storeId],
+    queryFn: () => bulkOrderService.products(storeId),
+    enabled: enabled && Boolean(storeId),
+    staleTime: 30_000,
+  });
+}
+
+export function useUpdateBulkOrder() {
+  const queryClient = useQueryClient();
+  const by = useActor();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateBulkOrderInput }) => bulkOrderService.update(id, input, by),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export function useCancelBulkOrder() {
+  const queryClient = useQueryClient();
+  const by = useActor();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => bulkOrderService.cancel(id, reason, by),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
 }
 

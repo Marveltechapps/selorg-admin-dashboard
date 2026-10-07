@@ -314,10 +314,10 @@ function AssignReviewerModal({ open, onClose, selected, kind }: { open: boolean;
     if (!picked) return;
     const reviewer = reviewers?.find((r) => r.id === picked);
     assignReviewer.mutate(
-      { id: selected.id, reviewer: reviewer?.name ?? picked },
+      { id: selected.id, reviewer: picked },
       {
         onSuccess: () => { pushToast(`Assigned to ${reviewer?.name ?? picked}`, "success"); onClose(); },
-        onError: () => pushToast("Couldn't assign reviewer", "error"),
+        onError: (err) => pushToast(`Couldn't assign reviewer: ${err instanceof Error ? err.message : "request failed"}`, "error"),
       },
     );
   }
@@ -381,7 +381,7 @@ function statusTone(s: string): "green" | "red" | "amber" {
   return "amber";
 }
 
-function DocCard({ doc, pickerId, kind }: { doc: DocItem; pickerId: string; kind: WorkerKind }) {
+function DocCard({ doc, pickerId, kind, canReview }: { doc: DocItem; pickerId: string; kind: WorkerKind; canReview: boolean }) {
   const [rejectReason, setRejectReason] = useState("");
   const [showReject, setShowReject] = useState(false);
   const review = useReviewDocument(kind, pickerId);
@@ -426,6 +426,7 @@ function DocCard({ doc, pickerId, kind }: { doc: DocItem; pickerId: string; kind
           {doc.rejectionReason && <div className={styles.docRejectionReason}>{doc.rejectionReason}</div>}
         </div>
       </div>
+      {canReview ? (
       <div className={styles.docCardActions}>
         <button
           type="button"
@@ -446,7 +447,8 @@ function DocCard({ doc, pickerId, kind }: { doc: DocItem; pickerId: string; kind
           <XCircle size={12} /> Reject
         </button>
       </div>
-      {showReject && (
+      ) : null}
+      {canReview && showReject && (
         <div className={styles.docRejectRow}>
           <input
             className={styles.docRejectInput}
@@ -544,6 +546,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
   const isFinal = statusIs.active || statusIs.rejected;
 
   const canReject = can(labels.moduleId, "reject");
+  const canEdit = can(labels.moduleId, "edit");
   const workerLabel = kind === "rider" ? "Rider" : "Picker";
 
   function decideWith(decision: "Approve" | "Reject", text: string, done: () => void) {
@@ -717,7 +720,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                         type="button"
                         className={styles.docActionBtn}
                         data-tone="green"
-                        disabled={faceVerified || overrideFace.isPending}
+                        disabled={!canEdit || faceVerified || overrideFace.isPending}
                         onClick={() => overrideFace.mutate({ action: "approve" }, { onSuccess: () => pushToast("Face approved", "success"), onError: () => pushToast("Failed", "error") })}
                       >
                         <ShieldCheck size={12} /> Approve
@@ -726,7 +729,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                         type="button"
                         className={styles.docActionBtn}
                         data-tone="red"
-                        disabled={verificationData?.faceVerificationStatus === "overridden_rejected" || overrideFace.isPending}
+                        disabled={!canEdit || verificationData?.faceVerificationStatus === "overridden_rejected" || overrideFace.isPending}
                         onClick={() => overrideFace.mutate({ action: "reject" }, { onSuccess: () => pushToast("Face rejected", "success"), onError: () => pushToast("Failed", "error") })}
                       >
                         <ShieldX size={12} /> Reject
@@ -757,7 +760,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                         type="button"
                         className={styles.docActionBtn}
                         data-tone="green"
-                        disabled={vehicleCheckPassed || vehicleCheck.isPending}
+                        disabled={!canEdit || vehicleCheckPassed || vehicleCheck.isPending}
                         onClick={() => vehicleCheck.mutate({ action: "approve" }, { onSuccess: () => pushToast("Vehicle check approved", "success"), onError: () => pushToast("Failed", "error") })}
                       >
                         <ShieldCheck size={12} /> Approve
@@ -766,7 +769,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                         type="button"
                         className={styles.docActionBtn}
                         data-tone="red"
-                        disabled={verificationData?.vehicleCheckStatus === "rejected" || vehicleCheck.isPending}
+                        disabled={!canEdit || verificationData?.vehicleCheckStatus === "rejected" || vehicleCheck.isPending}
                         onClick={() => vehicleCheck.mutate({ action: "reject" }, { onSuccess: () => pushToast("Vehicle check rejected", "success"), onError: () => pushToast("Failed", "error") })}
                       >
                         <ShieldX size={12} /> Reject
@@ -793,7 +796,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                 ) : (
                   <div className={styles.docGrid}>
                     {verificationData.documents.map((doc) => (
-                      <DocCard key={doc._id} doc={doc} pickerId={selected.id} kind={kind} />
+                      <DocCard key={doc._id} doc={doc} pickerId={selected.id} kind={kind} canReview={canEdit} />
                     ))}
                   </div>
                 )}
@@ -916,7 +919,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
               </Button>
               <Button
                 onClick={() => setReviewOpen(true)}
-                disabled={isFinal || decide.isPending}
+                disabled={!(statusIs.underReview ? canApprove : canEdit) || isFinal || decide.isPending}
                 className={styles.decisionBtn}
               >
                 <ClipboardCheck size={14} />
@@ -924,15 +927,18 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
               </Button>
               <Button
                 onClick={() => setRequestInfoOpen(true)}
-                disabled={isFinal || decide.isPending}
+                disabled={!canEdit || isFinal || decide.isPending}
                 className={styles.decisionBtn}
               >
                 <MessageCircleQuestion size={14} /> Request information
               </Button>
-              {can(labels.moduleId, "assign") ? (
+              {/* Approvals modules have no separate "assign" grant — editors assign reviewers, only while the application is open. */}
+              {can(labels.moduleId, "edit") || can(labels.moduleId, "approve") ? (
                 <Button
                   className={styles.decisionBtn}
                   onClick={() => setAssignOpen(true)}
+                  disabled={isFinal}
+                  title={isFinal ? "This application is already decided" : undefined}
                 >
                   <UserPlus size={14} /> Assign reviewer
                 </Button>

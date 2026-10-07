@@ -40,6 +40,17 @@
 .viewport {
   max-height: inherit;
   overflow-y: auto;
+  /* Radix hides the scrollbar by default; long option lists need a visible one. */
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--bd) transparent;
+}
+.viewport::-webkit-scrollbar {
+  display: block !important;
+  width: 8px;
+}
+.viewport::-webkit-scrollbar-thumb {
+  background: var(--bd);
+  border-radius: 8px;
 }
 
 .item {

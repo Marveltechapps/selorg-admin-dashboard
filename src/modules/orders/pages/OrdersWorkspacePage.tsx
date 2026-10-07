@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Download, Plus } from "lucide-react";
-import { useOrders, useOrderLog, useAdvanceStage, useOrderAction, usePlaceOrder } from "@/modules/orders/hooks/useOrders";
+import { useOrder, useOrders, useOrderLog, useAdvanceStage, useOrderAction, usePlaceOrder } from "@/modules/orders/hooks/useOrders";
 import { PlaceOrderModal } from "@/modules/orders/components/PlaceOrderModal";
 import type { PlaceOrderInput } from "@/services/orders/orderService";
 import { OrderQueueList } from "@/modules/orders/components/OrderQueueList";
@@ -21,7 +21,7 @@ import styles from "./OrdersWorkspacePage.module.css";
 const FILTERS = ["All", "Picking", "Packing", "Ready", "Out for delivery", "Delivered", "Exception"] as const;
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 }
 
 export function OrdersWorkspacePage() {
@@ -50,8 +50,10 @@ export function OrdersWorkspacePage() {
   }, [orders, filter, query]);
 
   const routeOrderExists = routeOrderId ? orders?.some((o) => o.id === routeOrderId) : false;
-  const selectedId = (routeOrderExists ? routeOrderId : undefined) ?? filtered[0]?.id ?? orders?.[0]?.id;
-  const selectedOrder = orders?.find((o) => o.id === selectedId);
+  const linked = useOrder(routeOrderId, Boolean(orders) && !routeOrderExists);
+  const linkedOrder = !routeOrderExists && routeOrderId ? linked.data : undefined;
+  const selectedId = (routeOrderExists ? routeOrderId : undefined) ?? linkedOrder?.id ?? filtered[0]?.id ?? orders?.[0]?.id;
+  const selectedOrder = orders?.find((o) => o.id === selectedId) ?? (linkedOrder?.id === selectedId ? linkedOrder : undefined);
   const { data: log } = useOrderLog(selectedOrder?.id);
 
   if (isLoading) return <CardSkeleton />;
@@ -189,6 +191,7 @@ export function OrdersWorkspacePage() {
         onClose={() => setActiveAction(null)}
         onSubmit={handleActionSubmit}
         isSubmitting={orderAction.isPending}
+        orderId={selectedOrder?.id}
       />
 
       <PlaceOrderModal

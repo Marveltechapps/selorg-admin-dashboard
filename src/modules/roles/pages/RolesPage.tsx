@@ -7,8 +7,16 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import { useRbacCatalog, useRbacRoles, useResetRole, useSaveRolePermissions } from "@/modules/roles/hooks/useRoles";
+import {
+  useCreateRole,
+  useDeleteRole,
+  useRbacCatalog,
+  useRbacRoles,
+  useResetRole,
+  useSaveRolePermissions,
+} from "@/modules/roles/hooks/useRoles";
 import { expandGrants, sameGrants, toggleGrant } from "@/modules/roles/grants";
+import { CreateRoleDialog, type CreateRoleValues } from "@/modules/roles/components/CreateRoleDialog";
 import type { RbacModule, RbacRole } from "@/services/roles";
 import styles from "./RolesPage.module.css";
 
@@ -36,10 +44,15 @@ export function RolesPage() {
   const roles = useRbacRoles();
   const save = useSaveRolePermissions();
   const reset = useResetRole();
+  const create = useCreateRole();
+  const remove = useDeleteRole();
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [draft, setDraft] = useState<Set<string> | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const modules = catalog.data?.modules ?? [];
   const actions = catalog.data?.actions ?? [];
@@ -55,7 +68,11 @@ export function RolesPage() {
   const totalCells = modules.reduce((n, m) => n + m.actions.length, 0);
   const dirty = draft !== null && !sameGrants(draft, published);
   const canEdit = Boolean(role?.editable) && can("roles", "edit");
-  const busy = save.isPending || reset.isPending;
+  const canCreate = can("roles", "create");
+  const canDelete = Boolean(role?.custom) && can("roles", "delete");
+  const busy = save.isPending || reset.isPending || remove.isPending;
+  const baseKeys = catalog.data?.customRoleBases ?? [];
+  const bases = roleList.filter((r) => !r.custom && baseKeys.includes(r.key));
 
   const kpis = useMemo(() => {
     const withAction = (action: string) =>
@@ -97,6 +114,35 @@ export function RolesPage() {
     }
   }
 
+  async function onCreate(values: CreateRoleValues) {
+    setCreateError(null);
+    try {
+      const created = await create.mutateAsync({
+        name: values.name.trim(),
+        description: values.description.trim(),
+        baseRole: values.baseRole,
+      });
+      setCreateOpen(false);
+      selectRole(created.key);
+      pushToast(`${created.name} created with ${created.permissions.length} permissions from ${created.baseRoleName ?? "its base role"}.`, "success");
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : "Could not create this role");
+    }
+  }
+
+  async function onDelete() {
+    if (!role?.custom) return;
+    try {
+      await remove.mutateAsync(role.key);
+      setDeleteOpen(false);
+      selectRole(roleList[0]?.key ?? "");
+      pushToast(`${role.name} deleted.`, "success");
+    } catch (error) {
+      setDeleteOpen(false);
+      pushToast(error instanceof Error ? error.message : "Could not delete this role", "error");
+    }
+  }
+
   if (catalog.isLoading || roles.isLoading) return <CardSkeleton />;
   if (catalog.error || roles.error || !role) {
     const err = (catalog.error ?? roles.error) as Error | null;
@@ -120,6 +166,18 @@ export function RolesPage() {
         <Card className={styles.rolesCard}>
           <div className={styles.rolesHead}>
             <div className={styles.rolesTitle}>Roles</div>
+            {canCreate ? (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setCreateError(null);
+                  setCreateOpen(true);
+                }}
+              >
+                Create role
+              </Button>
+            ) : null}
           </div>
           <div className={styles.rolesList}>
             {roleList.map((r) => (
@@ -133,6 +191,7 @@ export function RolesPage() {
                 {r.name}
                 <span className={styles.roleMeta}>
                   {r.userCount} user{r.userCount === 1 ? "" : "s"}
+                  {r.custom ? " · Custom" : ""}
                 </span>
               </button>
             ))}
@@ -144,7 +203,9 @@ export function RolesPage() {
             <div>
               <div className={styles.matrixRole}>{role.name}</div>
               <div className={styles.matrixScope}>
-                {SCOPE_LABEL[role.scope]} · {role.description}
+                {SCOPE_LABEL[role.scope]}
+                {role.custom && role.baseRoleName ? ` · Custom role based on ${role.baseRoleName}` : ""}
+                {role.description ? ` · ${role.description}` : ""}
               </div>
             </div>
             <div className={styles.matrixHeaderRight}>
@@ -164,7 +225,18 @@ export function RolesPage() {
               ) : null}
               {canEdit && !dirty ? (
                 <Button size="sm" onClick={() => setResetOpen(true)} disabled={busy}>
-                  Reset to defaults
+                  {role.custom ? `Reset to ${role.baseRoleName ?? "base role"}` : "Reset to defaults"}
+                </Button>
+              ) : null}
+              {canDelete && !dirty ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => setDeleteOpen(true)}
+                  disabled={busy || role.userCount > 0}
+                  title={role.userCount > 0 ? "Move its users to another role before deleting it" : undefined}
+                >
+                  Delete role
                 </Button>
               ) : null}
             </div>
@@ -231,11 +303,36 @@ export function RolesPage() {
         open={resetOpen}
         onOpenChange={setResetOpen}
         title={`Reset ${role.name}?`}
-        description="Replaces this role's permissions with the shipped defaults. Every user with this role is affected on their next request."
+        description={
+          role.custom
+            ? `Replaces this role's permissions with the current permissions of ${role.baseRoleName ?? "its base role"}. Every user with this role is affected on their next request.`
+            : "Replaces this role's permissions with the shipped defaults. Every user with this role is affected on their next request."
+        }
         confirmLabel="Reset"
         tone="danger"
         isLoading={reset.isPending}
         onConfirm={() => void onReset()}
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete ${role.name}?`}
+        description="The role is removed permanently. Only roles with no users can be deleted."
+        confirmLabel="Delete role"
+        tone="danger"
+        isLoading={remove.isPending}
+        onConfirm={() => void onDelete()}
+      />
+
+      <CreateRoleDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        bases={bases}
+        existingNames={roleList.map((r) => r.name)}
+        isLoading={create.isPending}
+        error={createError}
+        onSubmit={(values) => void onCreate(values)}
       />
     </div>
   );

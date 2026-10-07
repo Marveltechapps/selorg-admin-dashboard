@@ -9,6 +9,7 @@ import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Icon } from "@/components/ui/Icon";
 import { ICONS } from "@/constants/icons";
+import { GlobalSearch } from "./GlobalSearch";
 import styles from "./Topbar.module.css";
 
 const notificationCount =
@@ -59,14 +60,7 @@ export function Topbar() {
       </div>
 
       <div className={styles.actions}>
-        <label className={styles.search}>
-          <Icon paths={ICONS.search as string[]} size={14} />
-          <input
-            type="text"
-            placeholder="Search order, SKU, rider…"
-            aria-label="Search order, SKU, rider"
-          />
-        </label>
+        <GlobalSearch />
 
         <button
           type="button"

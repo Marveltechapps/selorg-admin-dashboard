@@ -137,9 +137,9 @@ export const realDirectoryService: DirectoryService = {
     return api.get<PickerActivity>(`/api/v1/admin/picker/pickers/${id}/activity`, { month });
   },
 
-  async setStatus(kind: WorkerKind, id: string, status: { label: string; tone: string }, _tab: string): Promise<WorkforcePerson> {
+  async setStatus(kind: WorkerKind, id: string, status: { label: string; tone: string }, _tab: string, note?: string): Promise<WorkforcePerson> {
     const normalized = status.label.toUpperCase().replace(/\s+/g, "_");
-    const res = await api.patch<unknown>(statusPatch(kind, id), { status: normalized });
+    const res = await api.patch<unknown>(statusPatch(kind, id), { status: normalized, ...(note ? { note } : {}) });
     const r = res as Record<string, unknown>;
     const data = (r["data"] ?? r) as Record<string, unknown>;
     return mapPerson(data, kind);

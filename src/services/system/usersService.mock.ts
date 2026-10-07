@@ -3,6 +3,9 @@ import { SEED_SYSTEM_USERS } from "@/services/system/usersSeed";
 import type { SystemUser } from "@/types/system";
 import type { UsersService, AdminUserInput, OtpSentResult, OtpVerifiedResult } from "@/services/system/usersService";
 
+/** Location assignments kept in memory for the mock users service. */
+const mockAccess = new Map<string, import("./usersService").UserLocationAccess>();
+
 const table = createMockTable<SystemUser>("selorg.system.users", SEED_SYSTEM_USERS);
 
 export const mockUsersService: UsersService = {
@@ -69,6 +72,16 @@ export const mockUsersService: UsersService = {
     );
     if (!updated) throw new MockApiError(`User ${id} not found`);
     return updated;
+  },
+
+  async getAccess(id) {
+    await mockDelay(100);
+    return mockAccess.get(id) ?? { role: "", assignedStores: [], primaryStoreId: "", restrictToAssignment: false };
+  },
+
+  async updateAccess(id, input) {
+    await mockDelay(100);
+    mockAccess.set(id, { role: mockAccess.get(id)?.role ?? "", ...input });
   },
 
   async assignRole(id, roleKey) {

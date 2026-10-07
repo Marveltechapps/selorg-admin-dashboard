@@ -11,12 +11,15 @@ import styles from "./StoreInventoryPage.module.css";
 
 const ALL = "All stores";
 
+/** `quantity` is stock on hand; units in open orders are held in `reservedQty` until picked. */
+const availableOf = (i: { quantity: number; reservedQty: number }) => Math.max(0, i.quantity - i.reservedQty);
+
 function AvailabilityBar({ qty, reserved }: { qty: number; reserved: number }) {
-  const total = qty + reserved;
-  if (total === 0) return <span className={styles.barEmpty}>—</span>;
-  const availPct = Math.round((qty / total) * 100);
+  if (qty === 0) return <span className={styles.barEmpty}>—</span>;
+  const available = Math.max(0, qty - reserved);
+  const availPct = Math.round((available / qty) * 100);
   return (
-    <div className={styles.bar} title={`${qty} available · ${reserved} reserved`}>
+    <div className={styles.bar} title={`${available} available · ${Math.min(reserved, qty)} reserved for open orders`}>
       <div className={styles.barAvail} style={{ width: `${availPct}%` }} />
       <div className={styles.barReserved} style={{ width: `${100 - availPct}%` }} />
     </div>
@@ -68,10 +71,10 @@ export function StoreInventoryPage() {
   // KPIs computed from live data
   const kpis: KpiStat[] = useMemo(() => {
     const totalSkus = items.length;
-    const availableCount = items.filter((i) => i.isAvailable && i.quantity > 0).length;
+    const availableCount = items.filter((i) => i.isAvailable && availableOf(i) > 0).length;
     const totalReserved = items.reduce((s, i) => s + i.reservedQty, 0);
-    const outOfStock = items.filter((i) => i.quantity === 0).length;
-    const lowStock = items.filter((i) => i.quantity > 0 && i.quantity <= i.lowStockThreshold).length;
+    const outOfStock = items.filter((i) => availableOf(i) === 0).length;
+    const lowStock = items.filter((i) => availableOf(i) > 0 && availableOf(i) <= i.lowStockThreshold).length;
     return [
       { value: totalSkus.toLocaleString(), label: "SKUs stocked" },
       { value: availableCount.toLocaleString(), label: "Available" },
@@ -110,6 +113,7 @@ export function StoreInventoryPage() {
                   <th>Store</th>
                   <th>Qty on hand</th>
                   <th>Reserved</th>
+                  <th>Available</th>
                   <th>Stock level</th>
                   <th>Low stock at</th>
                   <th>Status</th>
@@ -118,7 +122,7 @@ export function StoreInventoryPage() {
               <tbody>
                 {visibleItems.map((item) => {
                   const storeName = storeNameById[String(item.storeId)] ?? String(item.storeId);
-                  const st = statusFor(item.quantity, item.lowStockThreshold, item.isAvailable);
+                  const st = statusFor(availableOf(item), item.lowStockThreshold, item.isAvailable);
                   return (
                     <tr key={item._id}>
                       <td className={styles.mono}>{item.product?.sku ?? "—"}</td>
@@ -126,6 +130,7 @@ export function StoreInventoryPage() {
                       <td>{storeName}</td>
                       <td className={styles.mono}>{item.quantity}</td>
                       <td className={styles.mono}>{item.reservedQty}</td>
+                      <td className={styles.mono}>{availableOf(item)}</td>
                       <td>
                         <AvailabilityBar qty={item.quantity} reserved={item.reservedQty} />
                       </td>

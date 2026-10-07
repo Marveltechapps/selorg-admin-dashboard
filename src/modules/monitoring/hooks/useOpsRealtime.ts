@@ -52,6 +52,15 @@ export function useOpsRealtime(): void {
       if (scope === "stall-network") {
         void queryClient.invalidateQueries({ queryKey: ["stall-network"] });
       }
+      if (scope === "darkstore-floor") {
+        void queryClient.invalidateQueries({ queryKey: ["darkstore-picking-orders"] });
+        void queryClient.invalidateQueries({ queryKey: ["darkstore-bags"] });
+        void queryClient.invalidateQueries({ queryKey: ["staging-racks"] });
+      }
+      if (scope === "bulk-delivery") {
+        void queryClient.invalidateQueries({ queryKey: ["bulk-delivery"] });
+        void queryClient.invalidateQueries({ queryKey: ["bulk-orders"] });
+      }
       if (!scope || scope === "scanner" || scope === "all") {
         void queryClient.invalidateQueries({ queryKey: ["scanner-live"] });
       }

@@ -11,11 +11,18 @@ describe("mockCustomerService", () => {
     const target = customers[0]!;
     const before = target.walletBalance;
 
-    const updated = await mockCustomerService.creditWallet(target.id, 250);
+    const updated = await mockCustomerService.creditWallet(target.id, 250, "Late delivery goodwill");
     expect(updated.walletBalance).toBe(before + 250);
   });
 
   it("throws for an unknown customer id", async () => {
-    await expect(mockCustomerService.creditWallet("0000000000", 100)).rejects.toThrow();
+    await expect(mockCustomerService.creditWallet("0000000000", 100, "Goodwill")).rejects.toThrow();
+  });
+
+  it("adds notes newest first", async () => {
+    await mockCustomerService.addNote("c-notes", "First call");
+    await mockCustomerService.addNote("c-notes", "Second call");
+    const notes = await mockCustomerService.listNotes("c-notes");
+    expect(notes.map((n) => n.note)).toEqual(["Second call", "First call"]);
   });
 });

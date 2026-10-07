@@ -38,13 +38,19 @@ export function MediaLibraryPage() {
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
+  const [search, setSearch] = useState("");
+
   const filtered = useMemo(() => {
     if (!assets) return [];
-    if (tab === "All assets") return assets;
-    if (tab === "Unused") return assets.filter((a) => a.status.label === "Unused" || a.categories.includes("Unused"));
-    if (tab === "Archived") return assets.filter((a) => a.status.label === "Archived" || a.categories.includes("Archived"));
-    return assets.filter((a) => a.categories.includes(tab));
-  }, [assets, tab]);
+    const byTab =
+      tab === "All assets" ? assets
+      : tab === "Unused" ? assets.filter((a) => a.status.label === "Unused" || a.categories.includes("Unused"))
+      : tab === "Archived" ? assets.filter((a) => a.status.label === "Archived" || a.categories.includes("Archived"))
+      : assets.filter((a) => a.categories.includes(tab));
+    const term = search.trim().toLowerCase();
+    if (!term) return byTab;
+    return byTab.filter((a) => [a.filename, a.usedIn, a.format].some((value) => value.toLowerCase().includes(term)));
+  }, [assets, tab, search]);
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !assets) return <ErrorState message="Couldn't load media." onRetry={() => refetch()} />;
@@ -99,12 +105,17 @@ export function MediaLibraryPage() {
   }
 
   function confirmDelete() {
-    if (!deleting) return;
+    if (!deleting || deleteAsset.isPending) return;
+    const asset = deleting;
+    const uses = asset.usageCount ?? 0;
     deleteAsset.mutate(
-      { id: deleting.id, currentUrl: deleting.imageUrl },
+      { id: asset.id, currentUrl: asset.imageUrl },
       {
         onSuccess: () => {
-          pushToast(`${deleting.filename} deleted`, "success");
+          pushToast(
+            uses ? `${asset.filename} deleted and removed from ${uses} record${uses === 1 ? "" : "s"}` : `${asset.filename} deleted`,
+            "success",
+          );
           setDeleting(null);
         },
         onError: (err) => pushToast(err instanceof Error ? err.message : "Couldn't delete that asset", "error"),
@@ -139,16 +150,26 @@ export function MediaLibraryPage() {
         onChange={(event) => void onReplaceFile(event.target.files?.[0])}
       />
 
-      <div className={styles.tabs}>
-        {TABS.map((t) => (
-          <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
-            {t}
-          </button>
-        ))}
+      <div className={styles.toolbar}>
+        <div className={styles.tabs}>
+          {TABS.map((t) => (
+            <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+        <Input
+          className={styles.search}
+          type="search"
+          placeholder="Search by file name or where it's used"
+          aria-label="Search media"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState title={`No assets in "${tab}"`} />
+        <EmptyState title={search.trim() ? `No assets match "${search.trim()}"` : `No assets in "${tab}"`} />
       ) : (
         <div className={styles.grid}>
           {filtered.map((asset) => {
@@ -210,7 +231,12 @@ export function MediaLibraryPage() {
         open={Boolean(deleting)}
         onOpenChange={(open) => { if (!open) setDeleting(null); }}
         title="Delete this asset?"
-        description={deleting ? `${deleting.filename} will be removed from ${deleting.usedIn}.` : undefined}
+        description={
+          !deleting ? undefined
+          : deleting.usageCount
+            ? `${deleting.filename} is used by ${deleting.usageCount} record${deleting.usageCount === 1 ? "" : "s"} (${deleting.usedIn}). Deleting removes it from all of them, and home promo blocks that only show this image are removed too. This can't be undone.`
+            : `${deleting.filename} isn't used anywhere. It will be permanently deleted.`
+        }
         confirmLabel="Delete"
         tone="danger"
         isLoading={deleteAsset.isPending}

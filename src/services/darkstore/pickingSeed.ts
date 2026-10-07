@@ -5,7 +5,7 @@ import type { Badge } from "@/types/common";
 const CONFIG = DARKSTORE_CONFIGS.picking;
 
 /** Reshapes the already-transcribed `picking` rows (workspace/data/darkstores.ts) into typed,
- * mutable orders for the progress-card tabs — same reuse pattern as warehouse/inventorySeed.ts. */
+ * mutable orders for the progress-card tabs — same reuse pattern as the other seeds. */
 function buildOrders(): PickingOrder[] {
   if (!CONFIG) return [];
   const tabs: Array<[string, PickingOrder["tab"]]> = [

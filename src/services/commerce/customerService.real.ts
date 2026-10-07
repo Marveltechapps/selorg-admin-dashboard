@@ -1,7 +1,9 @@
 import { api } from "@/lib/apiClient";
-import type { Customer } from "@/types/commerce";
 import type { Badge } from "@/types/common";
-import type { CustomerService, NewCustomerInput } from "./customerService";
+import type { Customer } from "@/types/commerce";
+import type { CustomerNote, CustomerProfileInput, CustomerService, CustomerWalletTxn, NewCustomerInput } from "./customerService";
+
+const base = (id: string) => `/api/v1/admin/customers/${id}`;
 
 export const realCustomerService: CustomerService = {
   async list(): Promise<Customer[]> {
@@ -11,13 +13,31 @@ export const realCustomerService: CustomerService = {
     return r.data ?? r.list ?? [];
   },
 
-  async creditWallet(id: string, amount: number): Promise<Customer> {
-    await api.post(`/api/v1/admin/customers/${id}/wallet/credit`, { amount });
-    return api.get<Customer>(`/api/v1/admin/customers/${id}`);
+  async creditWallet(id: string, amount: number, reason: string): Promise<Customer> {
+    await api.post(`${base(id)}/wallet/credit`, { amount, reason });
+    return api.get<Customer>(base(id));
   },
 
-  async setStatus(id: string, status: Badge): Promise<Customer> {
-    return api.patch<Customer>(`/api/v1/admin/customers/${id}`, { status });
+  async setStatus(id: string, status: Badge, reason?: string): Promise<Customer> {
+    return api.patch<Customer>(base(id), { status: status.label, ...(reason ? { reason } : {}) });
+  },
+
+  async updateProfile(id: string, input: CustomerProfileInput): Promise<Customer> {
+    return api.patch<Customer>(base(id), input);
+  },
+
+  async listNotes(id: string): Promise<CustomerNote[]> {
+    const res = await api.get<CustomerNote[]>(`${base(id)}/notes`, { limit: 100 });
+    return Array.isArray(res) ? res : [];
+  },
+
+  async addNote(id: string, note: string): Promise<CustomerNote> {
+    return api.post<CustomerNote>(`${base(id)}/notes`, { note });
+  },
+
+  async listWalletTransactions(id: string): Promise<CustomerWalletTxn[]> {
+    const res = await api.get<CustomerWalletTxn[]>(`${base(id)}/wallet/transactions`, { limit: 20 });
+    return Array.isArray(res) ? res : [];
   },
 
   async create(input: NewCustomerInput): Promise<Customer> {

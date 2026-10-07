@@ -13,6 +13,15 @@ export function useOrders(date?: string) {
   });
 }
 
+/** One order by id or order number, for links to orders outside the loaded list. */
+export function useOrder(orderId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["orders", "one", orderId ?? "none"],
+    queryFn: () => orderService.get(orderId as string),
+    enabled: Boolean(orderId) && enabled,
+  });
+}
+
 export function useOrderLog(orderId: string | undefined) {
   return useQuery({
     queryKey: orderId ? LOG_KEY(orderId) : ["orders", "log", "none"],

@@ -500,7 +500,10 @@ export function EarningsTab({ data }: { data: RiderHistory }) {
           <Stat label="Pending" value={inr(payout.wallet.pending)} />
           <Stat label="Reserved (withdrawals)" value={inr(payout.wallet.reserved)} />
           <Stat label="Lifetime earnings" value={inr(payout.wallet.totalEarnings)} />
-          <Stat label={`Delivery earnings · ${data.month}`} value={inr(summary.earnings)} />
+          <Stat label={`Earnings · ${data.month}`} value={inr(summary.earnings)} />
+          {summary.adjustments ? (
+            <Stat label={`Admin adjustments · ${data.month}`} value={inr(summary.adjustments)} tone={summary.adjustments < 0 ? "bad" : "good"} />
+          ) : null}
           <Stat label={`Wallet credits · ${data.month}`} value={inr(credits)} />
           <Stat label={`Wallet debits · ${data.month}`} value={inr(debits)} tone={debits ? "bad" : undefined} />
         </div>

@@ -194,7 +194,6 @@
       "name": "Warehouse Manager",
       "scope": "warehouse",
       "permissions": [
-        "dashboard.view",
         "wh-create.view",
         "wh-products.view",
         "wh-products.edit",
@@ -241,11 +240,7 @@
         "vendors.view",
         "vendors.create",
         "vendors.edit",
-        "vendors.export",
-        "barcodes.view",
-        "scanner.view",
-        "notifications.view",
-        "rpt-ops.view"
+        "vendors.export"
       ]
     },
     "dark_store_manager": {
@@ -489,7 +484,8 @@
         "stall-home.view",
         "stall-my-records.view",
         "stall-my-records.create",
-        "stall-my-records.edit"
+        "stall-my-records.edit",
+        "stall-my-records.delete"
       ]
     }
   }

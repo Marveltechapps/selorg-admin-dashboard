@@ -40,6 +40,26 @@ export function useUpdateAdminUser() {
   });
 }
 
+export function useUserAccess(id: string | undefined) {
+  return useQuery({
+    queryKey: ["user-access", id ?? ""],
+    queryFn: () => usersService.getAccess(id!),
+    enabled: Boolean(id),
+  });
+}
+
+export function useUpdateUserAccess() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: import("@/services/system/usersService").UserLocationAccessUpdate }) =>
+      usersService.updateAccess(id, input),
+    onSuccess: (_d, vars) => {
+      void queryClient.invalidateQueries({ queryKey: ["user-access", vars.id] });
+      void queryClient.invalidateQueries({ queryKey: ["system-users"] });
+    },
+  });
+}
+
 export function useAssignUserRole() {
   const queryClient = useQueryClient();
   return useMutation({

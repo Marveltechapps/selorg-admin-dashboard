@@ -11,7 +11,7 @@ import { DataTable } from "@/components/tables/DataTable";
 import { usePermission } from "@/hooks/usePermission";
 import { formatDate, formatInr, localDay } from "@/lib/format";
 import { bulkOrderTotals } from "@/services/bulkOrders/bulkOrderService";
-import { BULK_ORDER_STATUSES, BULK_PAYMENT_STATUSES } from "@/services/bulkOrders/mockBulkOrderData";
+import { BULK_ORDER_STATUSES, BULK_PAYMENT_STATUSES } from "@/types/bulkOrder";
 import { BULK_STATUS_TONE, PAYMENT_STATUS_TONE } from "@/modules/bulkOrders/tones";
 import type { BulkOrder } from "@/types/bulkOrder";
 import type { BulkOrderAction } from "@/modules/bulkOrders/pages/BulkOrdersPage";

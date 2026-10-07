@@ -225,7 +225,163 @@ export interface AdInput {
   budget: number;
 }
 
+export type SampleSource = "marketing_stock" | "warehouse_marketing" | "vendor_supply";
+export type SampleStatus = "active" | "exhausted" | "reconciled";
+export interface ProductOption {
+  id: string;
+  name: string;
+  sku: string;
+}
+export interface SampleRow {
+  id: string;
+  code: string;
+  product: ProductOption;
+  stall: Ref;
+  areaName: string;
+  employeeName: string;
+  source: SampleSource;
+  allocated: number;
+  distributed: number;
+  returned: number;
+  wastage: number;
+  remaining: number;
+  reached: number;
+  lastDistribution: { qty: number; date: string; by: string } | null;
+  distributions: { qty: number; date: string; interactions: number; note: string; by: string }[];
+  status: SampleStatus;
+  issuedOn: string;
+  issuedBy: string;
+  updatedAt: string;
+}
+export interface SampleListing {
+  rows: SampleRow[];
+  tabCounts: Record<"all" | SampleStatus, number>;
+  kpis: { activeAllocations: number; unitsAtStalls: number; distributedToday: number; distributedTotal: number; customersReached: number; exhausted: number };
+}
+
+export type RuleMetric = "first_orders" | "registrations" | "app_downloads" | "interactions";
+export type RuleType = "per_unit" | "threshold";
+export type RulePeriod = "daily" | "monthly";
+export type RuleStatus = "draft" | "active" | "expired";
+export interface RuleInput {
+  name: string;
+  metric: RuleMetric;
+  type: RuleType;
+  threshold: number;
+  amount: number;
+  period: RulePeriod;
+  areaId: string | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+}
+export interface RuleRow extends RuleInput {
+  id: string;
+  code: string;
+  areaName: string;
+  status: RuleStatus;
+  version: number;
+  history: { version: number; changedBy: string; changedAt: string; note: string; snapshot: Partial<RuleInput> }[];
+  monthToDate: { employees: number; payout: number };
+  activatedBy: string;
+  createdBy: string;
+  updatedAt: string;
+}
+export interface RuleListing {
+  rows: RuleRow[];
+  tabCounts: Record<"all" | RuleStatus, number>;
+  kpis: { active: number; drafts: number; expired: number; areaSpecific: number; monthToDatePayout: number; employeesEarning: number };
+}
+
+export type EarningStatus = "pending" | "approved" | "on_hold" | "paid";
+export type EarningTab = "all" | EarningStatus;
+export type EarningSort = "code" | "employeeName" | "fixedSalary" | "incentiveTotal" | "total" | "status";
+export type PaymentMethod = "bank_transfer" | "upi" | "cash";
+export interface EarningRow {
+  id: string;
+  code: string;
+  period: string;
+  employee: { id: string; code: string; name: string };
+  areaName: string;
+  stallCode: string;
+  workedDays: number;
+  periodDays: number;
+  monthlySalary: number;
+  fixedSalary: number;
+  incentives: { ruleId: string; ruleCode: string; ruleName: string; metric: string; units: number; amount: number }[];
+  incentiveTotal: number;
+  deduction: number;
+  deductionNote: string;
+  total: number;
+  status: EarningStatus;
+  calculatedAt: string;
+  calculatedBy: string;
+  approvedAt: string | null;
+  approvedBy: string;
+  holdReason: string;
+  paidOn: string | null;
+  paymentMethod: PaymentMethod | "";
+  paymentRef: string;
+  paidBy: string;
+  updatedAt: string;
+}
+export interface EarningFilter {
+  period?: string;
+  tab: EarningTab;
+  q?: string;
+  areaId?: string;
+  sort: EarningSort;
+  dir: "asc" | "desc";
+  page: number;
+  limit: number;
+}
+export interface EarningListing {
+  period: string;
+  periods: string[];
+  periodOpen: boolean;
+  rows: EarningRow[];
+  total: number;
+  page: number;
+  limit: number;
+  tabCounts: Record<EarningTab, number>;
+  kpis: { payable: number; fixedSalary: number; incentives: number; employees: number; onHold: number; avgIncentive: number; pendingPayout: number; paidOut: number };
+}
+const earningParams = (f: Partial<EarningFilter>) => ({
+  period: f.period || undefined,
+  tab: f.tab,
+  q: f.q?.trim() || undefined,
+  areaId: f.areaId || undefined,
+  sort: f.sort,
+  dir: f.dir,
+  page: f.page,
+  limit: f.limit,
+});
+
 export const stallNetworkApi = {
+  earnings: (f: EarningFilter) => api.get<EarningListing>(`${BASE}/earnings`, earningParams(f)),
+  exportEarnings: (f: Omit<EarningFilter, "page" | "limit">) => api.get<{ period: string; rows: EarningRow[] }>(`${BASE}/earnings/export`, earningParams(f)),
+  calculateEarnings: (period: string) => api.post<{ period: string; created: number; recalculated: number; locked: number }>(`${BASE}/earnings/calculate`, { period }),
+  adjustEarning: (id: string, body: { deduction: number; note: string; updatedAt?: string }) => api.patch<EarningRow>(`${BASE}/earnings/${id}`, body),
+  approveEarning: (id: string, updatedAt?: string) => api.post<EarningRow>(`${BASE}/earnings/${id}/approve`, { updatedAt }),
+  holdEarning: (id: string, body: { reason: string; updatedAt?: string }) => api.post<EarningRow>(`${BASE}/earnings/${id}/hold`, body),
+  releaseEarning: (id: string, updatedAt?: string) => api.post<EarningRow>(`${BASE}/earnings/${id}/release`, { updatedAt }),
+  payEarning: (id: string, body: { paidOn: string; method: PaymentMethod; reference: string; updatedAt?: string }) =>
+    api.post<EarningRow>(`${BASE}/earnings/${id}/pay`, body),
+
+  productOptions: (q?: string) => api.get<ProductOption[]>(`${BASE}/samples/product-options`, { q: q?.trim() || undefined }),
+  samples: (f: { tab: "all" | SampleStatus; q?: string; areaId?: string }) =>
+    api.get<SampleListing>(`${BASE}/samples`, { tab: f.tab, q: f.q?.trim() || undefined, areaId: f.areaId || undefined }),
+  issueSamples: (body: { productId: string; stallId: string; qty: number; source: SampleSource; note?: string }) => api.post<SampleRow>(`${BASE}/samples`, body),
+  recordDistribution: (id: string, body: { qty: number; date: string; interactions: number; note?: string }) =>
+    api.post<unknown>(`${BASE}/samples/${id}/distributions`, body),
+  reconcileSamples: (id: string, body: { returned: number; wastage: number; note: string }) => api.post<unknown>(`${BASE}/samples/${id}/reconcile`, body),
+
+  rules: (f: { tab: "all" | RuleStatus; q?: string }) => api.get<RuleListing>(`${BASE}/incentive-rules`, { tab: f.tab, q: f.q?.trim() || undefined }),
+  createRule: (body: RuleInput) => api.post<RuleRow>(`${BASE}/incentive-rules`, body),
+  updateRule: (id: string, body: Partial<RuleInput> & { changeNote?: string; updatedAt?: string }) => api.patch<RuleRow>(`${BASE}/incentive-rules/${id}`, body),
+  activateRule: (id: string) => api.post<RuleRow>(`${BASE}/incentive-rules/${id}/activate`, {}),
+  expireRule: (id: string, body: { note: string }) => api.post<RuleRow>(`${BASE}/incentive-rules/${id}/expire`, body),
+  deleteRule: (id: string) => api.delete<{ id: string }>(`${BASE}/incentive-rules/${id}`),
+
   conversions: (f: { tab: ConversionTab; q?: string; areaId?: string; stallId?: string; page: number; limit?: number }) =>
     api.get<ConversionListing>(`${BASE}/conversions`, {
       tab: f.tab,
@@ -317,6 +473,88 @@ export const AD_END_REASONS: Record<AdEndReason, string> = {
   low_roi: "Low ROI",
   replaced: "Replaced by a new campaign",
 };
+
+export const SAMPLE_STATUS: Record<SampleStatus, { label: string; tone: Tone }> = {
+  active: { label: "Distributing", tone: "green" },
+  exhausted: { label: "Exhausted", tone: "amber" },
+  reconciled: { label: "Reconciled", tone: "grey" },
+};
+export const SAMPLE_SOURCES: Record<SampleSource, string> = {
+  marketing_stock: "Marketing stock",
+  warehouse_marketing: "Warehouse — marketing account",
+  vendor_supply: "Vendor sample supply",
+};
+export const RULE_STATUS: Record<RuleStatus, { label: string; tone: Tone }> = {
+  draft: { label: "Draft", tone: "grey" },
+  active: { label: "Active", tone: "green" },
+  expired: { label: "Expired", tone: "amber" },
+};
+export const RULE_METRICS: Record<RuleMetric, { label: string; unit: string }> = {
+  first_orders: { label: "First orders", unit: "first order" },
+  registrations: { label: "Registrations", unit: "registration" },
+  app_downloads: { label: "App downloads", unit: "download" },
+  interactions: { label: "Customer interactions", unit: "customer" },
+};
+export function ruleCondition(r: Pick<RuleInput, "metric" | "type" | "threshold" | "amount" | "period">): string {
+  const m = RULE_METRICS[r.metric];
+  if (r.type === "per_unit") return `${inr(r.amount)} per ${m.unit}`;
+  return `${inr(r.amount)} when ≥ ${r.threshold} ${m.label.toLowerCase()} in a ${r.period === "daily" ? "day" : "month"}`;
+}
+
+export const EARNING_STATUS: Record<EarningStatus, { label: string; tone: Tone }> = {
+  pending: { label: "Pending approval", tone: "blue" },
+  approved: { label: "Approved", tone: "green" },
+  on_hold: { label: "On hold", tone: "amber" },
+  paid: { label: "Paid", tone: "grey" },
+};
+export const PAYMENT_METHODS: Record<PaymentMethod, string> = { bank_transfer: "Bank transfer (NEFT/IMPS)", upi: "UPI", cash: "Cash" };
+
+export const monthLabel = (period: string) =>
+  new Date(`${period}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** Spreadsheet apps execute cells starting with = + - @ as formulas. */
+const csvCell = (v: string | number) => {
+  const s = String(v);
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
+export function earningsCsv(rows: EarningRow[]): string {
+  const head = ["Earning", "Month", "Employee code", "Employee", "Area", "Stall", "Days worked", "Fixed salary", "Incentive", "Deduction", "Total payable", "Status", "Paid on", "Payment ref"];
+  const body = rows.map((r) => [
+    r.code,
+    r.period,
+    r.employee.code,
+    r.employee.name,
+    r.areaName,
+    r.stallCode,
+    `${r.workedDays}/${r.periodDays}`,
+    r.fixedSalary,
+    r.incentiveTotal,
+    r.deduction,
+    r.total,
+    EARNING_STATUS[r.status].label,
+    r.paidOn ?? "",
+    r.paymentRef,
+  ]);
+  return [head, ...body].map((line) => line.map(csvCell).join(",")).join("\n");
+}
+
+const html = (s: string | number) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export function payslipHtml(r: EarningRow): string {
+  const lines: [string, string][] = [
+    [`Fixed salary (${r.workedDays}/${r.periodDays} days of ${inr(r.monthlySalary)})`, inr(r.fixedSalary)],
+    ...r.incentives.map((l): [string, string] => [`${l.ruleName} (${l.ruleCode}) — ${l.units} counted`, inr(l.amount)]),
+    ...(r.deduction ? [[`Deduction${r.deductionNote ? ` — ${r.deductionNote}` : ""}`, `− ${inr(r.deduction)}`] as [string, string]] : []),
+  ];
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Payslip ${html(r.code)}</title>
+<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#111}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ddd}td:last-child{text-align:right}.total td{font-weight:700;border-top:2px solid #111}.muted{color:#666;font-size:13px}</style></head>
+<body><h2>Selorg — Payslip</h2>
+<p><b>${html(r.employee.name)}</b> (${html(r.employee.code)})<br><span class="muted">${html(r.areaName)}${r.stallCode ? ` · ${html(r.stallCode)}` : ""} · ${html(monthLabel(r.period))} · ${html(r.code)}</span></p>
+<table>${lines.map(([k, v]) => `<tr><td>${html(k)}</td><td>${html(v)}</td></tr>`).join("")}
+<tr class="total"><td>Net pay</td><td>${html(inr(r.total))}</td></tr></table>
+<p class="muted">${r.status === "paid" ? `Paid on ${html(r.paidOn ?? "")} via ${html(PAYMENT_METHODS[r.paymentMethod as PaymentMethod] ?? r.paymentMethod)}${r.paymentRef ? ` (ref ${html(r.paymentRef)})` : ""}` : `Status: ${html(EARNING_STATUS[r.status].label)}`}${r.approvedBy ? ` · Approved by ${html(r.approvedBy)}` : ""}</p>
+</body></html>`;
+}
 
 export const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export const errorText = (err: unknown, fallback = "Something went wrong") => (err instanceof Error && err.message ? err.message : fallback);

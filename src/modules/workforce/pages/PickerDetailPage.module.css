@@ -26,6 +26,11 @@
 .liveRow[data-state="break"] .liveValue { color: var(--amber-tx); }
 .liveRow[data-state="overrun"] { background: var(--red-bg); }
 .liveRow[data-state="overrun"] .liveValue { color: var(--red-tx); }
+.opsRow {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+  margin-top: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--bd);
+}
+.opsRow .sub { font-size: 11px; font-weight: 600; color: var(--mu); }
 .liveTimer { font-family: var(--font-mono); font-size: 14px; font-weight: 700; }
 
 .monthBar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
