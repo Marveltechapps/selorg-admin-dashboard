@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useWarehouseInventory } from "@/modules/warehouse/hooks/useWarehouseInventory";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import styles from "./WarehouseInventoryPage.module.css";
@@ -30,11 +31,23 @@ function AvailabilityBar({ available, reserved }: { available: string; reserved:
 
 export function WarehouseInventoryPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All SKUs");
-  const { data: apiInventory = [], isLoading } = useWarehouseInventory();
-  const rows = useMemo(() => apiInventory.filter((r) => r.tab === tab), [tab, apiInventory]);
+  const connected = useOpsConnection();
+  const { data: apiInventory = [], isLoading, isError, dataUpdatedAt } = useWarehouseInventory();
+  const rows = useMemo(() => apiInventory.filter((row) => {
+    if (tab === "Low stock") return row.status.label === "Low stock";
+    if (tab === "Out of stock") return row.status.label === "Out of stock" || row.status.label === "Unavailable";
+    return true;
+  }), [tab, apiInventory]);
 
   return (
     <div className={styles.wrap}>
+      <div className={styles.liveRow}>
+        <span className={styles.livePill} data-live={connected}>
+          {connected ? "Live stock" : "Refreshing every 10s"}
+          {dataUpdatedAt ? ` · ${new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}
+        </span>
+        <span className={styles.liveHint}>Available is on-hand stock minus units reserved for open orders.</span>
+      </div>
       <div className={styles.tabs}>
         {TABS.map((t) => (
           <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
@@ -47,8 +60,10 @@ export function WarehouseInventoryPage() {
         <div className={styles.tableScroll}>
           {isLoading ? (
             <p style={{ padding: "24px", color: "var(--mu)", fontSize: "13px" }}>Loading inventory…</p>
+          ) : isError ? (
+            <p style={{ padding: "24px", color: "var(--mu)", fontSize: "13px" }}>Couldn't load warehouse stock.</p>
           ) : rows.length === 0 ? (
-            <p style={{ padding: "24px", color: "var(--mu)", fontSize: "13px" }}>No inventory data available for this tab.</p>
+            <p style={{ padding: "24px", color: "var(--mu)", fontSize: "13px" }}>No live stock for this tab.</p>
           ) : (
             <table className={styles.table}>
               <thead>

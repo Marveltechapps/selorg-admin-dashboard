@@ -3,12 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ShieldCheck } from "lucide-react";
-import {
-  loginSchema,
-  otpPhoneSchema,
-  type LoginFormValues,
-  type OtpPhoneFormValues,
-} from "@/modules/auth/loginSchema";
+import { loginSchema, type LoginFormValues } from "@/modules/auth/loginSchema";
 import { authService } from "@/services/auth";
 import { useSessionStore } from "@/store/sessionStore";
 import { homePath } from "@/constants/permissions";
@@ -20,7 +15,7 @@ import styles from "./LoginPage.module.css";
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const completeOtp = useSessionStore((s) => s.completeOtp);
+  const login = useSessionStore((s) => s.login);
   const [authError, setAuthError] = useState<string | null>(() => {
     const notice = sessionStorage.getItem(AUTH_NOTICE_KEY);
     sessionStorage.removeItem(AUTH_NOTICE_KEY);
@@ -36,31 +31,12 @@ export function LoginPage() {
     defaultValues: { email: "", password: "" },
   });
 
-  const requireOtp = useSessionStore((s) => s.requireOtp);
-  const otpForm = useForm<OtpPhoneFormValues>({
-    resolver: zodResolver(otpPhoneSchema),
-    defaultValues: { phone: "" },
-  });
-
-  const [otpError, setOtpError] = useState<string | null>(null);
-
-  async function onSendOtp(values: OtpPhoneFormValues) {
-    setOtpError(null);
-    try {
-      const challenge = await authService.sendOtp(values.phone);
-      requireOtp(challenge);
-      navigate("/otp");
-    } catch (err) {
-      setOtpError(err instanceof Error ? err.message : "Unable to send the code.");
-    }
-  }
-
   async function onSubmit(values: LoginFormValues) {
     setAuthError(null);
     try {
       const result = await authService.login(values);
       const user = result.user as AdminUser;
-      completeOtp(user);
+      login(user);
       navigate(homePath(user.permissions, user.locationScope), { replace: true });
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "Unable to sign in.");
@@ -89,7 +65,6 @@ export function LoginPage() {
       </div>
 
       <div className={styles.formSide}>
-        <div className={styles.formStack}>
         <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className={styles.formTitle}>Sign in</div>
           <div className={styles.formSub}>
@@ -130,38 +105,12 @@ export function LoginPage() {
             <a href="#forgot">Forgot password?</a>
             <span className={styles.sso}>SSO available for admins</span>
           </div>
-        </form>
-
-        <form className={`${styles.form} ${styles.otpForm}`} onSubmit={otpForm.handleSubmit(onSendOtp)} noValidate>
-          <div className={styles.divider}>
-            <span>or sign in with a one-time code</span>
-          </div>
-          <FieldLabel>Mobile number</FieldLabel>
-          <Input
-            type="tel"
-            inputMode="numeric"
-            placeholder="98765 43210"
-            autoComplete="tel-national"
-            error={otpForm.formState.errors.phone?.message}
-            {...otpForm.register("phone")}
-          />
-          {otpError ? <div className={styles.errorBanner}>{otpError}</div> : null}
-          <Button
-            type="submit"
-            variant="secondary"
-            isLoading={otpForm.formState.isSubmitting}
-            className={styles.submit}
-          >
-            Send OTP
-          </Button>
 
           <div className={styles.securityNote}>
             <ShieldCheck size={13} />
-            Protected by two-factor authentication. Every sign-in and admin action is written to
-            the audit log.
+            Every sign-in and admin action is written to the audit log.
           </div>
         </form>
-        </div>
       </div>
     </div>
   );

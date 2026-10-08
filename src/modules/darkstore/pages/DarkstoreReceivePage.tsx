@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle, RefreshCw, ChevronDown, ChevronUp, PackageCheck, ArrowRight } from "lucide-react";
+import { CheckCircle, ChevronDown, ChevronUp, PackageCheck, ArrowRight } from "lucide-react";
 import { useDarkstoreWDRequests, useReceiveWDTransfer, useDarkstoreWDTransferLogs } from "@/modules/darkstore/hooks/useWDTransferRequests";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import { ReceiveShipmentDialog } from "@/modules/darkstore/components/ReceiveShipmentDialog";
@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/ui/EmptyState";
 import { ActionTimeline } from "@/components/ui/ActionTimeline";
 import { useUiStore } from "@/store/uiStore";
 import { usePermission } from "@/hooks/usePermission";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import type { WDTransferRequest } from "@/types/warehouse";
 
 // ── Awaiting receipt card ──────────────────────────────────────────────────────
@@ -156,10 +157,11 @@ export function DarkstoreReceivePage() {
 
   const [tab, setTab] = useState<"awaiting" | "received">("awaiting");
 
-  const { data: dispatched = [], isLoading: loadingDispatched, isError: errDispatched, refetch: refetchDispatched } =
+  const { data: dispatched = [], isLoading: loadingDispatched, isError: errDispatched, refetch: refetchDispatched, dataUpdatedAt } =
     useDarkstoreWDRequests(storeId, "dispatched");
   const { data: completed = [], isLoading: loadingCompleted, isError: errCompleted, refetch: refetchCompleted } =
     useDarkstoreWDRequests(storeId, "completed");
+  const connected = useOpsConnection();
 
   const receiveTransfer = useReceiveWDTransfer(storeId);
   const pushToast = useUiStore((s) => s.pushToast);
@@ -223,36 +225,29 @@ export function DarkstoreReceivePage() {
           </div>
         </div>
 
-        <Button size="sm" variant="ghost" onClick={() => { void refetchDispatched(); void refetchCompleted(); }}>
-          <RefreshCw size={13} /> Refresh
-        </Button>
+        <span style={{ fontSize: 11, fontWeight: 700, color: connected ? "#16a34a" : "var(--mu)" }}>
+          {connected ? "Live" : "Refreshing every 15s"}
+          {dataUpdatedAt ? ` · ${new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : ""}
+        </span>
       </div>
 
       {/* Content */}
       {tab === "awaiting" ? (
-        dispatched.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "48px 0", fontSize: 13, color: "var(--mu)" }}>
-            No dispatched shipments awaiting receipt
-          </div>
-        ) : (
+        dispatched.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {dispatched.map((r) => (
               <AwaitingCard key={r.transfer_id} request={r} storeId={storeId} onReceive={canReceive ? (req) => setReceiveTarget(req) : undefined} />
             ))}
           </div>
-        )
+        ) : null
       ) : (
-        completed.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "48px 0", fontSize: 13, color: "var(--mu)" }}>
-            No completed receipts yet
-          </div>
-        ) : (
+        completed.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {completed.map((r) => (
               <ReceivedCard key={r.transfer_id} request={r} />
             ))}
           </div>
-        )
+        ) : null
       )}
 
       {receiveTarget && (

@@ -75,21 +75,40 @@ export interface ReceiptLineCount {
 const BASE = "/api/v1/admin/goods-receipts";
 const KEY = ["goods-receipts"] as const;
 
+function grnPath(grn: string, suffix = "") {
+  return `${BASE}/${encodeURIComponent(grn)}${suffix}`;
+}
+
+function normalizeReceipt(r: GoodsReceipt): GoodsReceipt {
+  return {
+    ...r,
+    lines: (r.lines ?? []).map((l) => ({ ...l, productId: String(l.productId ?? "") })),
+  };
+}
+
 export function useGoodsReceipts(params: { warehouseId?: string; status?: GoodsReceiptStatus }) {
   return useQuery({
     queryKey: [...KEY, params.warehouseId ?? "", params.status ?? ""],
-    queryFn: () => api.get<GoodsReceiptList>(BASE, { warehouseId: params.warehouseId || undefined, status: params.status, limit: 100 }),
-    staleTime: 15_000,
+    queryFn: async () => {
+      const data = await api.get<GoodsReceiptList>(BASE, { warehouseId: params.warehouseId || undefined, status: params.status, limit: 100 });
+      return { ...data, items: (data.items ?? []).map(normalizeReceipt) };
+    },
+    staleTime: 0,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   });
 }
 
 function useReceiptMutation<TVars>(fn: (vars: TVars) => Promise<GoodsReceipt>, touchesStock = false) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: fn,
+    mutationFn: async (vars: TVars) => normalizeReceipt(await fn(vars)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: KEY });
-      if (touchesStock) qc.invalidateQueries({ queryKey: ["wh-inventory"] });
+      if (touchesStock) {
+        qc.invalidateQueries({ queryKey: ["wh-inventory"] });
+        qc.invalidateQueries({ queryKey: ["warehouse-inventory"] });
+      }
     },
   });
 }
@@ -99,21 +118,21 @@ export function useCreateGoodsReceipt() {
 }
 
 export function useStartReceiving() {
-  return useReceiptMutation((grn: string) => api.post<GoodsReceipt>(`${BASE}/${grn}/start`, {}));
+  return useReceiptMutation((grn: string) => api.post<GoodsReceipt>(grnPath(grn, "/start"), {}));
 }
 
 export function useRecordReceiptLines() {
   return useReceiptMutation(({ grn, lines }: { grn: string; lines: ReceiptLineCount[] }) =>
-    api.put<GoodsReceipt>(`${BASE}/${grn}/lines`, { lines }),
+    api.put<GoodsReceipt>(grnPath(grn, "/lines"), { lines }),
   );
 }
 
 export function useCompleteReceipt() {
-  return useReceiptMutation((grn: string) => api.post<GoodsReceipt>(`${BASE}/${grn}/complete`, {}), true);
+  return useReceiptMutation((grn: string) => api.post<GoodsReceipt>(grnPath(grn, "/complete"), {}), true);
 }
 
 export function useRejectReceipt() {
   return useReceiptMutation(({ grn, reason }: { grn: string; reason: string }) =>
-    api.post<GoodsReceipt>(`${BASE}/${grn}/reject`, { reason }),
+    api.post<GoodsReceipt>(grnPath(grn, "/reject"), { reason }),
   );
 }

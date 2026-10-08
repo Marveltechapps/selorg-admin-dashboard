@@ -27,8 +27,8 @@ export type WarehouseInput = Omit<Warehouse, "_id" | "id" | "createdAt" | "updat
 const BASE = "/api/v1/admin/warehouses";
 
 export const warehouseCreateService = {
-  async list(): Promise<{ data: Warehouse[]; pagination: { total: number; page: number; limit: number } }> {
-    return api.get(BASE);
+  async list(params?: { limit?: number; page?: number; type?: string; search?: string; status?: string }): Promise<{ data: Warehouse[]; pagination: { total: number; page: number; limit: number } }> {
+    return api.get(BASE, params);
   },
 
   async create(payload: WarehouseInput): Promise<Warehouse> {

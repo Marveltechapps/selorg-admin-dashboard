@@ -15,13 +15,74 @@ import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import type { OrderActionId } from "@/types/order";
+import { ORDER_STAGES, type Order, type OrderActionId } from "@/types/order";
 import styles from "./OrdersWorkspacePage.module.css";
 
 const FILTERS = ["All", "Picking", "Packing", "Ready", "Out for delivery", "Delivered", "Exception"] as const;
 
 function todayIso(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
+
+const CSV_COLUMNS = [
+  "Order",
+  "Customer",
+  "Phone",
+  "Address",
+  "Store",
+  "Date",
+  "Status",
+  "Stage",
+  "Payment",
+  "Picker",
+  "Rider",
+  "Zone",
+  "Value",
+  "SLA",
+  "Exception",
+  "Items",
+] as const;
+
+/** Spreadsheet apps execute cells starting with = + - @ as formulas. */
+function csvCell(value: string | number): string {
+  const text = String(value);
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function ordersCsv(orders: Order[]): string {
+  const body = orders.map((order) => [
+    order.id,
+    order.customer,
+    order.phone,
+    order.address,
+    order.store,
+    order.date,
+    order.status,
+    order.status === "Cancelled" ? "Cancelled" : (ORDER_STAGES[order.stage] ?? order.status),
+    order.paymentLabel || order.payment,
+    order.picker,
+    order.rider,
+    order.zone,
+    order.value,
+    order.sla,
+    order.exception,
+    order.items.map((item) => `${item.name} x ${item.qty}`).join("; "),
+  ]);
+  return [CSV_COLUMNS, ...body].map((line) => line.map(csvCell).join(",")).join("\n");
+}
+
+function downloadOrdersCsv(orders: Order[]) {
+  const stamp = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const blob = new Blob([`\uFEFF${ordersCsv(orders)}`], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `orders-${stamp}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function OrdersWorkspacePage() {
@@ -117,7 +178,17 @@ export function OrdersWorkspacePage() {
           </Button>
         ) : null}
         {can("orders", "export") ? (
-          <Button size="sm" onClick={() => pushToast("Orders view exported", "success")}>
+          <Button
+            size="sm"
+            onClick={() => {
+              if (filtered.length === 0) {
+                pushToast("Nothing to export for this view", "info");
+                return;
+              }
+              downloadOrdersCsv(filtered);
+              pushToast(`Exported ${filtered.length} order${filtered.length === 1 ? "" : "s"}`, "success");
+            }}
+          >
             <Download size={13} /> Export
           </Button>
         ) : null}

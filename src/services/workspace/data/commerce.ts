@@ -14,7 +14,7 @@ export const COMMERCE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
       ["₹8.4L", "Wallet float"],
       ["2.1%", "Refund rate"],
     ]),
-    tabs: ["Customers", "Wallets", "Activity", "Refund history"],
+    tabs: ["Customers", "Wallets", "Refund history"],
     columns: ["Customer", "Phone", "Orders", "Total spend", "Last order", "Wallet", "Tickets", "Status"],
     rows: {
       Customers: [
@@ -29,11 +29,6 @@ export const COMMERCE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
         ["Fatima Sheikh", "+91 97400 33218", "88", "₹64,900", "Today", "₹1,240", "Refund credit", b("Active", "green")],
         ["Priya Nair", "+91 98450 21118", "64", "₹48,210", "Today", "₹420", "Cashback", b("Active", "green")],
         ["Anjali Rao", "+91 99000 71122", "41", "₹32,110", "Today", "₹180", "Refund credit", b("Active", "green")],
-      ] as Row[],
-      Activity: [
-        ["Priya Nair", "Order placed", "SEL-104822", "₹1,284", "19:02", "Customer app", "—", b("Out for delivery", "blue")],
-        ["Rahul Desai", "Payment failed", "SEL-104821", "₹2,140", "18:59", "Card", "Retry sent", b("Exception", "red")],
-        ["Manoj Iyer", "Return raised", "SEL-104799", "₹980", "18:24", "Support", "RET-2210", b("Approved", "green")],
       ] as Row[],
       "Refund history": [
         ["Manoj Iyer", "+91 90080 66512", "19", "₹980", "Today", "UPI", "RFD-5510", b("Processing", "amber")],

@@ -1,5 +1,5 @@
 import { api } from "@/lib/apiClient";
-import type { AdminScope, AdminUser, OtpChallenge, Role, ScopedLocation } from "@/types/auth";
+import type { AdminScope, AdminUser, Role, ScopedLocation } from "@/types/auth";
 import type { AuthService, LoginRequest, LoginResult } from "@/services/auth/authService";
 
 interface LoginApiResponse {
@@ -108,20 +108,5 @@ export const realAuthService: AuthService = {
   async fetchMe(): Promise<AdminUser> {
     const me = await api.get<MeApiResponse>("/api/v1/admin/auth/me");
     return toAdminUser(me);
-  },
-
-  async sendOtp(phone: string): Promise<OtpChallenge> {
-    const res = await api.post<Omit<OtpChallenge, "receivedAt">>("/api/v1/admin/auth/otp/send", { phone });
-    return { ...res, receivedAt: Date.now() };
-  },
-
-  async verifyOtp(challengeId: string, code: string): Promise<AdminUser> {
-    await api.post<LoginApiResponse>("/api/v1/admin/auth/otp/verify", { challengeId, otp: code });
-    return this.fetchMe();
-  },
-
-  async resendOtp(challengeId: string): Promise<OtpChallenge> {
-    const res = await api.post<Omit<OtpChallenge, "receivedAt">>("/api/v1/admin/auth/otp/resend", { challengeId });
-    return { ...res, receivedAt: Date.now() };
   },
 };

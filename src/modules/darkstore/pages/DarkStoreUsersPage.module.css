@@ -5,7 +5,7 @@
 .title { font-size: 16px; font-weight: 700; color: var(--tx); margin: 0; }
 .subtitle { font-size: 12px; color: var(--mu); margin: 2px 0 0; }
 
-.filterRow { display: flex; align-items: center; gap: 10px; }
+.filterRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .filterSelect {
   flex: 1;
@@ -26,7 +26,7 @@
 /* ── Table ───────────────────────────────────────────── */
 .tableCard { padding: 0; overflow-x: auto; }
 
-.table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13px; }
+.table { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 13px; }
 .table th {
   text-align: left;
   padding: 10px 14px;
@@ -47,6 +47,17 @@
 
 .storeName { font-weight: 600; font-size: 13px; }
 .storeCode { font-family: monospace; font-size: 11px; color: var(--mu); }
+.storeDetail { margin-top: 3px; font-size: 11px; color: var(--mu); max-width: 280px; }
+
+.storeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.storeCard { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.storeCardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.storeCardName { font-size: 14px; font-weight: 800; color: var(--tx); }
+.storeFacts { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mu); }
 .nameCell { font-weight: 500; }
 .emailCell { font-size: 12px; color: var(--mu); }
 .phoneCell { font-size: 12px; color: var(--mu); }
@@ -123,3 +134,52 @@
 }
 
 .formActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.livePill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mu);
+}
+.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"]::before { background: var(--brand); }
+
+.liveCard { padding: 14px 16px; }
+.liveHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.liveTitle { font-size: 14px; font-weight: 800; }
+.liveMeta { margin-top: 2px; font-size: 12px; color: var(--mu); font-weight: 600; }
+.liveEmpty { margin: 12px 0 0; font-size: 12px; color: var(--mu); }
+.liveGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.livePerson {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.livePersonTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.liveName { font-size: 13px; font-weight: 800; }
+.livePersonMeta { margin-top: 3px; font-size: 11px; color: var(--mu); font-weight: 600; }

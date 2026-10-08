@@ -166,12 +166,11 @@ export const realDashboardService: DashboardService = {
   async getSnapshot(range: DashboardRange = "30d"): Promise<DashboardSnapshot> {
     const q = `?range=${range}`;
 
-    const [metrics, ops, payments, peakHours, alerts, storeOps] = await Promise.all([
+    const [metrics, ops, payments, peakHours, storeOps] = await Promise.all([
       safeGet<RealtimeMetrics>(`/api/v1/admin/analytics/realtime${q}`),
       safeGet<OperationalMetrics>(`/api/v1/admin/analytics/operational${q}`),
       safeGet<PaymentMethod[]>(`/api/v1/admin/analytics/payment-methods${q}`),
       safeGet<PeakHour[]>(`/api/v1/admin/analytics/peak-hours${q}`),
-      loadAlerts(),
       safeGet<StoreOperationsDto[]>(`/api/v1/admin/analytics/store-operations${q}`),
     ]);
 
@@ -240,7 +239,7 @@ export const realDashboardService: DashboardService = {
         pendingPct: 0,
       })),
 
-      alerts,
+      alerts: [],
 
       storeRows: (storeOps ?? []).map(mapStoreRow),
 

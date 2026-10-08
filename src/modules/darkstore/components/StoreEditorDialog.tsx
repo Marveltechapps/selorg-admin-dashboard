@@ -5,10 +5,12 @@ import { Input, FieldLabel } from "@/components/ui/Input";
 import { StoreLocationPicker } from "./StoreLocationPicker";
 import {
   useCreateStore,
+  useStoreRecords,
   useUpdateStore,
   type DarkStoreInput,
   type DarkStoreRecord,
 } from "@/modules/darkstore/hooks/useStores";
+import { DARKSTORE_SPACING_KM, STALLS_PER_DARKSTORE, spacingError } from "@/modules/darkstore/darkstoreNetwork";
 
 interface StoreEditorDialogProps {
   open: boolean;
@@ -54,6 +56,7 @@ export function StoreEditorDialog({ open, onOpenChange, existing }: StoreEditorD
   const [error, setError] = useState<string>("");
   const createMut = useCreateStore();
   const updateMut = useUpdateStore();
+  const stores = useStoreRecords();
   const busy = createMut.isPending || updateMut.isPending;
 
   useEffect(() => {
@@ -71,11 +74,21 @@ export function StoreEditorDialog({ open, onOpenChange, existing }: StoreEditorD
       setError("Name and code are required");
       return;
     }
+    const points = (stores.data ?? []).map((store) => {
+      const [storeLng, storeLat] = store.location?.coordinates ?? [0, 0];
+      return { id: store._id, code: store.code, name: store.name, lat: storeLat, lng: storeLng };
+    });
+    const tooClose = spacingError(lat, lng, points, existing?._id);
+    if (tooClose) {
+      setError(tooClose);
+      return;
+    }
+    const payload = { ...form, serviceRadius: DARKSTORE_SPACING_KM };
     try {
       if (existing) {
-        await updateMut.mutateAsync({ id: existing._id, patch: form });
+        await updateMut.mutateAsync({ id: existing._id, patch: payload });
       } else {
-        await createMut.mutateAsync(form);
+        await createMut.mutateAsync(payload);
       }
       onOpenChange(false);
     } catch (e) {
@@ -88,7 +101,7 @@ export function StoreEditorDialog({ open, onOpenChange, existing }: StoreEditorD
       open={open}
       onOpenChange={onOpenChange}
       title={existing ? `Edit dark store — ${existing.name}` : "Create dark store"}
-      description="Set location, service radius, and operating details"
+      description={`At least ${DARKSTORE_SPACING_KM} km from every other dark store, with ${STALLS_PER_DARKSTORE} container stores.`}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
@@ -126,7 +139,7 @@ export function StoreEditorDialog({ open, onOpenChange, existing }: StoreEditorD
           <StoreLocationPicker
             latitude={lat}
             longitude={lng}
-            radiusKm={form.serviceRadius}
+            radiusKm={DARKSTORE_SPACING_KM}
             onChange={({ latitude, longitude }) =>
               setForm({ ...form, location: { type: "Point", coordinates: [longitude, latitude] } })
             }
@@ -161,15 +174,8 @@ export function StoreEditorDialog({ open, onOpenChange, existing }: StoreEditorD
               />
             </div>
             <div>
-              <FieldLabel>Service radius (km)</FieldLabel>
-              <Input
-                type="number"
-                min={1}
-                max={50}
-                step={0.5}
-                value={form.serviceRadius}
-                onChange={(e) => setForm({ ...form, serviceRadius: Number(e.target.value) })}
-              />
+              <FieldLabel>Coverage</FieldLabel>
+              <Input value={`${DARKSTORE_SPACING_KM} km · ${STALLS_PER_DARKSTORE} container stores`} readOnly />
             </div>
           </div>
         </div>

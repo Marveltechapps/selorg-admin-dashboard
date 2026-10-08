@@ -20,6 +20,25 @@
   flex-wrap: wrap;
 }
 
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.livePill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mu);
+}
+.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"]::before { background: var(--brand); }
+
 .filterSelect {
   height: 32px;
   padding: 0 10px;

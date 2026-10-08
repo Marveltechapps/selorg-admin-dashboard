@@ -16,6 +16,7 @@ export interface DarkStoreOrder {
   riderStage?: string | null;
   hubKey?: string;
   paymentStatus: string;
+  customerOrderStatus?: string;
   totalBill: number;
   itemTotal: number;
   storeId?: string;

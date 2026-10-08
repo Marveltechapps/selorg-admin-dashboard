@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Printer, Trash2, ToggleLeft, ToggleRight, Plus, ChevronDown, ChevronUp, Barcode, Pencil } from "lucide-react";
 import {
   useRacks,
-  useRackStoreSummaries,
   useStagingRackReport,
   useCreateStagingRack,
   useUpdateStagingRack,
@@ -14,20 +13,18 @@ import {
 } from "@/modules/darkstore/hooks/useRacks";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
-import { DARKSTORE_CONFIGS } from "@/services/workspace/data/darkstores";
-import { KpiStrip } from "@/components/ui/KpiStrip";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { Dialog } from "@/components/ui/Dialog";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import { BarcodeLabel } from "@/components/barcode/BarcodeLabel";
 import { printBarcodeLabels } from "@/lib/printBarcodes";
 import type { DsRack } from "@/types/darkstore";
-import type { KpiStat } from "@/types/common";
+import type { Tone } from "@/types/common";
 import styles from "./RacksPage.module.css";
 
 function storeBarcode(rack: DsRack): string {
@@ -43,7 +40,12 @@ function rackIsOccupied(rack: DsRack): boolean {
   return rack.occupied > 0 || (rack.placements?.length ?? 0) > 0;
 }
 
-const CONFIG = DARKSTORE_CONFIGS.racks;
+function compareRacks(a: DsRack, b: DsRack): number {
+  const store = (a.store || "").localeCompare(b.store || "");
+  if (store !== 0) return store;
+  return (a.rackIdentifier || "").localeCompare(b.rackIdentifier || "", undefined, { numeric: true });
+}
+
 const TABS = ["All racks", "By store", "Near capacity", "Inactive", "Report"];
 const NEAR_CAPACITY_THRESHOLD = 0.85;
 
@@ -101,6 +103,19 @@ function RackCard({
       <div className={styles.cardMeta}>
         {rack.occupied}/{rack.capacity} slots · {rack.available} available
       </div>
+      {occupied && (rack.placements?.length ?? 0) > 0 && (
+        <div className={styles.placementList}>
+          {rack.placements!.slice(0, 3).map((placement) => (
+            <div key={`${placement.rackCode}-${placement.slotNumber}`} className={styles.placementRow}>
+              <span>{placement.orderId || "Order"}</span>
+              <span>{placement.picker}</span>
+            </div>
+          ))}
+          {rack.placements!.length > 3 && (
+            <div className={styles.placementMore}>+{rack.placements!.length - 3} more bags</div>
+          )}
+        </div>
+      )}
 
       <div className={styles.slotGrid}>
         {Array.from({ length: rack.capacity }).map((_, i) => (
@@ -304,12 +319,13 @@ function ReportPanel({ darkStoreId }: { darkStoreId?: string }) {
 export function RacksPage() {
   const [tab, setTab] = useState(TABS[0]);
   const [storeId, setStoreId] = useState("");
+  const [zone, setZone] = useState("");
   const [rackState, setRackState] = useState<"all" | "awaiting" | "occupied">("all");
+  const connected = useOpsConnection();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
-  const { data: apiRacks = [], isLoading, isError, refetch } = useRacks(storeId ? { darkStoreId: storeId } : undefined);
-  const { data: storeSummaries = [] } = useRackStoreSummaries();
+  const { data: apiRacks = [], isLoading, isError, refetch, dataUpdatedAt } = useRacks(storeId ? { darkStoreId: storeId } : undefined);
   const { data: darkStores = [] } = useStoreRecords();
 
   const createRack = useCreateStagingRack();
@@ -327,37 +343,73 @@ export function RacksPage() {
   const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
   const rackLabel = (rack: DsRack) => `${rack.name} (${rack.darkStoreCode}-${rack.rackIdentifier})`;
 
-  const visibleRacks = useMemo(() => {
-    return apiRacks.filter((rack) => {
-      if (rackState === "awaiting") return rack.statusRaw !== "inactive" && !rackIsOccupied(rack);
-      if (rackState === "occupied") return rack.statusRaw !== "inactive" && rackIsOccupied(rack);
-      return true;
-    });
-  }, [apiRacks, rackState]);
-  const selectedStore = darkStores.find((store) => store._id === storeId);
-  const nearCapacity = useMemo(
-    () => apiRacks.filter((r) => r.capacity > 0 && r.occupied / r.capacity >= NEAR_CAPACITY_THRESHOLD),
-    [apiRacks]
-  );
-  const inactive = useMemo(() => apiRacks.filter((r) => r.statusRaw === "inactive"), [apiRacks]);
-  const visibleSummaries = selectedStore
-    ? storeSummaries.filter((summary) => summary.store === selectedStore.name)
-    : storeSummaries;
+  const zones = useMemo(() => {
+    return [...new Set(apiRacks.map((rack) => rack.zone).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  }, [apiRacks]);
 
-  const liveKpis = useMemo((): KpiStat[] => {
-    const totalCapacity = apiRacks.reduce((s, r) => s + r.capacity, 0);
-    const totalOccupied = apiRacks.reduce((s, r) => s + r.occupied, 0);
-    const awaiting = apiRacks.filter((rack) => rack.statusRaw !== "inactive" && !rackIsOccupied(rack)).length;
-    const occupiedRacks = apiRacks.filter((rack) => rack.statusRaw !== "inactive" && rackIsOccupied(rack)).length;
-    return [
-      { label: "Racks", value: String(apiRacks.length) },
-      { label: "Awaiting", value: String(awaiting) },
-      { label: "Occupied", value: String(occupiedRacks), color: "var(--blue-tx)" },
-      { label: "Bag slots", value: String(totalCapacity) },
-      { label: "Slots in use", value: String(totalOccupied) },
-      { label: "Inactive", value: String(inactive.length), color: inactive.length > 0 ? "var(--amber-tx)" : undefined },
-    ];
-  }, [apiRacks, inactive]);
+  const scopedRacks = useMemo(() => {
+    return apiRacks.filter((rack) => !zone || rack.zone === zone);
+  }, [apiRacks, zone]);
+
+  const visibleRacks = useMemo(() => {
+    return scopedRacks
+      .filter((rack) => {
+        if (rackState === "awaiting") return rack.statusRaw !== "inactive" && !rackIsOccupied(rack);
+        if (rackState === "occupied") return rack.statusRaw !== "inactive" && rackIsOccupied(rack);
+        return true;
+      })
+      .sort(compareRacks);
+  }, [scopedRacks, rackState]);
+
+  const nearCapacity = useMemo(
+    () => visibleRacks.filter((r) => r.statusRaw !== "inactive" && r.capacity > 0 && r.occupied / r.capacity >= NEAR_CAPACITY_THRESHOLD),
+    [visibleRacks],
+  );
+  const inactive = useMemo(
+    () => scopedRacks.filter((r) => r.statusRaw === "inactive").sort(compareRacks),
+    [scopedRacks],
+  );
+  const storeSummaries = useMemo(() => {
+    const byStore = new Map<string, DsRack[]>();
+    for (const rack of scopedRacks) {
+      const list = byStore.get(rack.darkStoreId) ?? [];
+      list.push(rack);
+      byStore.set(rack.darkStoreId, list);
+    }
+    return [...byStore.entries()]
+      .map(([id, racks]) => {
+        const occupiedRacks = racks.filter((rack) => rack.statusRaw !== "inactive" && rackIsOccupied(rack)).length;
+        const inactiveCount = racks.filter((rack) => rack.statusRaw === "inactive").length;
+        const status: { label: string; tone: Tone } =
+          inactiveCount === racks.length
+            ? { label: "Inactive", tone: "amber" }
+            : occupiedRacks > 0
+              ? { label: "In use", tone: "blue" }
+              : { label: "Awaiting", tone: "grey" };
+        return {
+          id,
+          store: racks[0]?.store || "Store",
+          code: racks[0]?.darkStoreCode || "",
+          rackCount: `${racks.length} rack${racks.length === 1 ? "" : "s"}`,
+          zones: [...new Set(racks.map((rack) => rack.zone))].join(", "),
+          capacity: racks.reduce((sum, rack) => sum + rack.capacity, 0),
+          occupied: racks.reduce((sum, rack) => sum + rack.occupied, 0),
+          available: racks.reduce((sum, rack) => sum + rack.available, 0),
+          status,
+        };
+      })
+      .sort((a, b) => a.store.localeCompare(b.store));
+  }, [scopedRacks]);
+  const slotTotals = useMemo(() => {
+    const capacity = scopedRacks.reduce((sum, rack) => sum + rack.capacity, 0);
+    const occupied = scopedRacks.reduce((sum, rack) => sum + rack.occupied, 0);
+    const occupiedRacks = scopedRacks.filter((rack) => rack.statusRaw !== "inactive" && rackIsOccupied(rack)).length;
+    const awaiting = scopedRacks.filter((rack) => rack.statusRaw !== "inactive" && !rackIsOccupied(rack)).length;
+    return { capacity, occupied, occupiedRacks, awaiting };
+  }, [scopedRacks]);
+  const updatedLabel = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "";
 
   function openCreate() {
     setEditTarget(null);
@@ -481,12 +533,45 @@ export function RacksPage() {
     );
   }
 
+  const tabCount: Record<string, number> = {
+    "All racks": visibleRacks.length,
+    "By store": storeSummaries.length,
+    "Near capacity": nearCapacity.length,
+    Inactive: inactive.length,
+  };
+
   return (
     <div className={styles.wrap}>
-      <PurposeBanner moduleId="racks" flow={CONFIG?.flow} activeIndex={CONFIG?.flowAt} />
-
-      <div className={styles.headerRow}>
-        <KpiStrip kpis={liveKpis} moduleId="racks" />
+      <div className={styles.filterBar}>
+        <select
+          className={styles.filterSelect}
+          value={storeId}
+          onChange={(e) => {
+            setStoreId(e.target.value);
+            setZone("");
+          }}
+        >
+          <option value="">All dark stores</option>
+          {darkStores.map((store) => (
+            <option key={store._id} value={store._id}>
+              {store.name} ({store.code})
+            </option>
+          ))}
+        </select>
+        <select className={styles.filterSelect} value={zone} onChange={(e) => setZone(e.target.value)}>
+          <option value="">All zones</option>
+          {zones.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+        <select className={styles.filterSelect} value={rackState} onChange={(e) => setRackState(e.target.value as "all" | "awaiting" | "occupied")}>
+          <option value="all">Awaiting and occupied</option>
+          <option value="awaiting">Awaiting</option>
+          <option value="occupied">Occupied</option>
+        </select>
+        <span className={styles.livePill} data-live={connected ? "true" : "false"}>
+          {connected ? "Live" : "Refreshing"}{updatedLabel ? ` · ${updatedLabel}` : ""}
+        </span>
         <div className={styles.headerActions}>
           <Button variant="secondary" size="sm" onClick={printAllBarcodes} disabled={visibleRacks.length === 0}>
             <Printer size={13} /> Print barcodes
@@ -499,26 +584,14 @@ export function RacksPage() {
         </div>
       </div>
 
-      <div className={styles.filterBar}>
-        <select className={styles.filterSelect} value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-          <option value="">All dark stores</option>
-          {darkStores.map((store) => (
-            <option key={store._id} value={store._id}>
-              {store.name} ({store.code})
-            </option>
-          ))}
-        </select>
-        <select className={styles.filterSelect} value={rackState} onChange={(e) => setRackState(e.target.value as "all" | "awaiting" | "occupied")}>
-          <option value="all">All racks</option>
-          <option value="awaiting">Awaiting</option>
-          <option value="occupied">Occupied</option>
-        </select>
-      </div>
+      <p className={styles.summaryLine}>
+        {scopedRacks.length} racks · {slotTotals.awaiting} awaiting · {slotTotals.occupiedRacks} occupied · {slotTotals.occupied}/{slotTotals.capacity} slots in use
+      </p>
 
       <div className={styles.tabs}>
         {TABS.map((t) => (
           <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
-            {t}
+            {t}{tabCount[t] !== undefined ? ` (${tabCount[t]})` : ""}
           </button>
         ))}
       </div>
@@ -534,10 +607,21 @@ export function RacksPage() {
         <ReportPanel darkStoreId={storeId || undefined} />
       ) : tab === "By store" ? (
         <div className={styles.storeGrid}>
-          {visibleSummaries.map((s) => (
-            <Card key={s.store} className={styles.storeCard}>
+          {storeSummaries.length === 0 && <EmptyState title="No racks for this filter" />}
+          {storeSummaries.map((s) => (
+            <Card key={s.id} className={styles.storeCard}>
+              <button
+                type="button"
+                className={styles.storePick}
+                onClick={() => {
+                  setStoreId(s.id);
+                  setTab("All racks");
+                }}
+              >
+                <span className={styles.storeName}>{s.store}{s.code ? ` (${s.code})` : ""}</span>
+                <span className={styles.storePickHint}>View racks</span>
+              </button>
               <div className={styles.cardTop}>
-                <span className={styles.storeName}>{s.store}</span>
                 <Badge label={s.status.label} tone={s.status.tone} />
               </div>
               <div className={styles.cardMeta}>{s.rackCount} · {s.zones}</div>

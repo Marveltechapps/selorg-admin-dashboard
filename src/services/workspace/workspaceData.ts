@@ -21,8 +21,7 @@ import { SYSTEM_CONFIGS } from "./data/system";
  * `stores`, `catalog`, `customers`, `support`, `promotions`, `rider-dir`, `picker-dir`,
  * `rider-earn`, `picker-earn`, `payouts`, `shifts`, `roster`, `exceptions`, `scanner`,
  * `scan-history`, `audit`, `users`, `settings`, `reports` and `barcodes` are deliberately omitted below —
- * each has its own bespoke module now (their seeds reuse this same transcribed data, reshaped)
- * and the plain table route is no longer registered for them. Bulk Delivery and Container Stalls
+ * each has its own module now, and the plain table route is no longer registered for them. Bulk Delivery and Container Stalls
  * use the ops screen engine, so those configs are omitted too. `payments`, `returns` and `zones`
  * stay on the generic template — out of scope for the bespoke-module pass.
  */

@@ -1,6 +1,6 @@
-import { useState, useMemo } from "react";
+import { useRef, useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, Search, PackageCheck, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, Search, PackageCheck, AlertTriangle, Upload } from "lucide-react";
 import { warehouseInventoryService, type AddWarehouseInventoryPayload } from "@/services/warehouseInventory/warehouseInventoryService";
 import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
 import { api } from "@/lib/apiClient";
@@ -47,6 +47,11 @@ export function WarehouseInventoryProductsPage() {
   const [editQty, setEditQty] = useState(0);
   const [editThreshold, setEditThreshold] = useState(5);
   const [pendingRemove, setPendingRemove] = useState<WarehouseInventoryItem | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadWarehouseId, setUploadWarehouseId] = useState("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
   const pushToast = useUiStore((s) => s.pushToast);
   const productLabel = (item: WarehouseInventoryItem) => item.product?.name ?? item.product?.sku ?? "Product";
 
@@ -139,6 +144,37 @@ export function WarehouseInventoryProductsPage() {
     onError: (err: Error) => pushToast(`Couldn't remove: ${err.message}`, "error"),
   });
 
+  const uploadMutation = useMutation({
+    mutationFn: ({ warehouseId, file }: { warehouseId: string; file: File }) =>
+      warehouseInventoryService.importMasterSheet(warehouseId, file),
+    onSuccess: (result, { warehouseId }) => {
+      queryClient.invalidateQueries({ queryKey: ["wh-inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["products-for-select"] });
+      const failed = result.errors?.length ?? 0;
+      const warehouse = warehouses.find((w) => w._id === warehouseId);
+      if (warehouseId !== selectedWarehouseId) setSelectedWarehouseId(warehouseId);
+      pushToast(
+        `${result.stocked ?? 0} SKUs stocked at ${warehouse?.name ?? "this warehouse"} (${result.created} new products, ${result.updated} updated${failed ? `, ${failed} failed` : ""})`,
+        failed && !(result.stocked ?? 0) ? "error" : "success",
+      );
+      setUploadOpen(false);
+      setUploadFile(null);
+      setUploadError(failed ? result.errors.slice(0, 3).map((row) => `Row ${row.row}: ${row.error}`).join(" ") : null);
+    },
+    onError: (err: Error) => setUploadError(err.message ?? "Master sheet upload failed"),
+  });
+
+  function openUpload() {
+    if (warehouses.length === 0) {
+      pushToast("No warehouses are available yet", "error");
+      return;
+    }
+    setUploadWarehouseId(selectedWarehouseId || warehouses[0]!._id);
+    setUploadFile(null);
+    setUploadError(null);
+    setUploadOpen(true);
+  }
+
   function openForm() {
     setForm({ ...EMPTY_FORM, warehouseId: selectedWarehouseId });
     setProductSearch("");
@@ -180,9 +216,14 @@ export function WarehouseInventoryProductsPage() {
           <p className={styles.subtitle}>Manage which products are stocked at each warehouse and track quantities.</p>
         </div>
         {canCreate && (
-          <Button size="sm" onClick={openForm}>
-            <Plus size={14} /> Add Product
-          </Button>
+          <div className={styles.headerActions}>
+            <Button size="sm" variant="secondary" onClick={openUpload}>
+              <Upload size={14} /> Upload master sheet
+            </Button>
+            <Button size="sm" variant="primary" onClick={openForm}>
+              <Plus size={14} /> Add Product
+            </Button>
+          </div>
         )}
       </div>
 
@@ -233,7 +274,7 @@ export function WarehouseInventoryProductsPage() {
         <Card className={styles.emptyCard}>
           <p className={styles.empty}>
             {selectedWarehouseId
-              ? "No products added to this warehouse yet. Click Add Product to get started."
+              ? <>No products added to this warehouse yet. Click <strong>Add Product</strong> or upload a master sheet.</>
               : "No warehouse inventory records found. Add products to a warehouse to see them here."}
           </p>
         </Card>
@@ -480,6 +521,60 @@ export function WarehouseInventoryProductsPage() {
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog
+        open={uploadOpen}
+        onOpenChange={(open) => { if (!open && !uploadMutation.isPending) { setUploadOpen(false); setUploadError(null); } }}
+        title="Upload master sheet"
+        description="SKU Master rows are added to the selected warehouse. Products already stocked there keep their current quantity."
+      >
+        <div className={styles.form}>
+          <label className={styles.label}>
+            Warehouse *
+            <select
+              className={styles.input}
+              value={uploadWarehouseId}
+              onChange={(e) => setUploadWarehouseId(e.target.value)}
+            >
+              <option value="">— Select warehouse —</option>
+              {warehouses.map((w) => (
+                <option key={w._id} value={w._id}>{w.name} ({w.code})</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={styles.uploadPick} onClick={() => uploadRef.current?.click()}>
+            <Upload size={16} />
+            {uploadFile ? uploadFile.name : "Choose master sheet (.xlsx)"}
+          </button>
+          <input
+            ref={uploadRef}
+            type="file"
+            accept=".xlsx,.xls"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              setUploadFile(file);
+              setUploadError(null);
+              e.target.value = "";
+            }}
+          />
+          {uploadError && <p className={styles.error}>{uploadError}</p>}
+          <div className={styles.formActions}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setUploadOpen(false)} disabled={uploadMutation.isPending}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!uploadFile || !uploadWarehouseId || uploadMutation.isPending}
+              isLoading={uploadMutation.isPending}
+              onClick={() => uploadFile && uploadWarehouseId && uploadMutation.mutate({ warehouseId: uploadWarehouseId, file: uploadFile })}
+            >
+              Upload to this warehouse
+            </Button>
+          </div>
+        </div>
       </Dialog>
 
       <ConfirmDialog

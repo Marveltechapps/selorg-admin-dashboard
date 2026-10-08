@@ -206,7 +206,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "wh-transfer-approve", label: "Transfer Approvals" },
       { id: "wh-audit", label: "Warehouse Audit" },
       { id: "wh-users", label: "Warehouse Users" },
-      { id: "vendors", label: "Vendors" },
+      // { id: "vendors", label: "Vendors" },
     ],
   },
   {

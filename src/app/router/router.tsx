@@ -13,7 +13,6 @@ import { OPS_ROUTE_IDS } from "@/modules/ops/routeIds";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 const LoginPage = lazy(() => import("@/modules/auth/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
-const OtpPage = lazy(() => import("@/modules/auth/pages/OtpPage").then((m) => ({ default: m.OtpPage })));
 const DashboardPage = lazy(() =>
   import("@/modules/dashboard/pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
 );
@@ -59,6 +58,9 @@ const HomeBuilderPage = lazy(() =>
 );
 const NotificationsPage = lazy(() =>
   import("@/modules/notifications/pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage }))
+);
+const NotificationCenterPage = lazy(() =>
+  import("@/modules/notifications/pages/NotificationCenterPage").then((m) => ({ default: m.NotificationCenterPage }))
 );
 const MediaLibraryPage = lazy(() =>
   import("@/modules/cms/pages/MediaLibraryPage").then((m) => ({ default: m.MediaLibraryPage }))
@@ -135,6 +137,9 @@ const StoreInventoryPage = lazy(() =>
   import("@/modules/darkstore/pages/StoreInventoryPage").then((m) => ({ default: m.StoreInventoryPage }))
 );
 const StoresPage = lazy(() => import("@/modules/darkstore/pages/StoresPage").then((m) => ({ default: m.StoresPage })));
+const StoreDetailPage = lazy(() =>
+  import("@/modules/darkstore/pages/StoreDetailPage").then((m) => ({ default: m.StoreDetailPage }))
+);
 const DarkStoreNetworkPage = lazy(() =>
   import("@/modules/darkstore/pages/DarkStoreNetworkPage").then((m) => ({ default: m.DarkStoreNetworkPage }))
 );
@@ -405,7 +410,7 @@ const ALL_MODULE_IDS = (Object.keys(MODULE_BREADCRUMBS) as ModuleId[]).filter(
 
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
-  { path: "/otp", element: <OtpPage /> },
+  { path: "/otp", element: <Navigate to="/login" replace /> },
   {
     element: <RequireAuth />,
     children: [
@@ -428,6 +433,10 @@ export const router = createBrowserRouter([
                 <OrdersWorkspacePage />
               </RequireModule>
             ),
+          },
+          {
+            path: "notification-center",
+            element: <NotificationCenterPage />,
           },
           ...OPS_ROUTE_IDS.filter((id) => !STALL_NETWORK_PAGES[id] && !BULK_DELIVERY_PAGES[id]).map((id) => ({
             path: `${id}/:recordId`,
@@ -458,6 +467,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireModule moduleId="rider-dir">
                 <RiderDetailPage />
+              </RequireModule>
+            ),
+          },
+          {
+            path: "stores/:storeId",
+            element: (
+              <RequireModule moduleId="stores">
+                <StoreDetailPage />
               </RequireModule>
             ),
           },

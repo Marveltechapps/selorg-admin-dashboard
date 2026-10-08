@@ -24,10 +24,12 @@ export interface PromoCard {
 
 export type CampaignAction = "pause" | "activate" | "end";
 
+export type DiscountType = "percent" | "flat" | "free_delivery" | "bogo" | "cashback" | "tiered_flat";
+
 export interface CouponFormValues {
   code: string;
   name: string;
-  discountType: "percent" | "flat" | "free_delivery";
+  discountType: DiscountType;
   discountValue: number;
   minOrderAmount: number;
   /** yyyy-mm-dd, or "" when unset */
@@ -35,12 +37,27 @@ export interface CouponFormValues {
   validTo: string;
 }
 
-/** A banner in the "Banners" tab — rendered as a simpler card row (name, slot, views, window,
- * status) rather than the full campaign card used for coupons/promotions. */
+export interface BannerFormValues {
+  title: string;
+  imageUrl: string;
+  slot: string;
+  link: string;
+  isActive: boolean;
+  /** yyyy-mm-dd, or "" when unset */
+  startDate: string;
+  endDate: string;
+}
+
+/** A banner in the "Banners" tab. `views` is kept for older seed rows; live banners use the image and schedule. */
 export interface PromoBanner {
+  id?: string;
   name: string;
+  imageUrl?: string;
+  link?: string;
   slot: string;
   views: string;
   window: string;
   status: Badge;
+  isActive?: boolean;
+  form?: BannerFormValues;
 }

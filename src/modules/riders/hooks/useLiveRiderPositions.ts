@@ -15,10 +15,11 @@ export interface LiveRiderPosition {
  * `rider:location` broadcasts. Positions older than 90s are dropped so the
  * map doesn't retain ghost pins after a rider goes offline.
  */
-export function useLiveRiderPositions(pollMs = 30_000): LiveRiderPosition[] {
+export function useLiveRiderPositions(enabled = true, pollMs = 30_000): LiveRiderPosition[] {
   const [positions, setPositions] = useState<LiveRiderPosition[]>([]);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
 
     async function pull() {
@@ -60,7 +61,7 @@ export function useLiveRiderPositions(pollMs = 30_000): LiveRiderPosition[] {
       window.clearInterval(sweep);
       socket?.off("rider:location", handler);
     };
-  }, [pollMs]);
+  }, [enabled, pollMs]);
 
-  return positions;
+  return enabled ? positions : [];
 }

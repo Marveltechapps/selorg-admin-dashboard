@@ -6,6 +6,7 @@ export function useWDTransferLogs(id: string, enabled = false) {
     queryKey: ["wd-transfer-logs", "warehouse", id],
     queryFn: () => wdTransferService.fetchLogs(id, "warehouse"),
     enabled: !!id && enabled,
+    refetchInterval: enabled ? 15_000 : false,
   });
 }
 
@@ -15,6 +16,8 @@ export function useWDTransferRequests(status?: string) {
   return useQuery({
     queryKey: [...KEY, status],
     queryFn: () => wdTransferService.listIncoming(status ? { status } : undefined),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 }
 

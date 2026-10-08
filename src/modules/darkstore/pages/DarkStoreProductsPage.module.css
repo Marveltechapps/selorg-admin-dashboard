@@ -25,6 +25,42 @@
   margin: 2px 0 0;
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.barSearch {
+  flex: 1;
+  min-width: 180px;
+  max-width: 280px;
+}
+
+.uploadStore {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.uploadPick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 18px 12px;
+  border: 1px dashed var(--bd);
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--tx);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 /* ── Store selector bar ──────────────────────────────────── */
 .storeBar {
   display: flex;

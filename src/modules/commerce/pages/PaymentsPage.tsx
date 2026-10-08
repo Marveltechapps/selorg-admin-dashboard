@@ -33,6 +33,7 @@ interface Payment {
   riderName: string;
   riderPhone: string;
   gatewayRef: string;
+  merchantTxnId?: string;
   gatewayStatus: string;
   createdAt: string;
 }
@@ -195,7 +196,7 @@ export function PaymentsPage() {
         </div>
         <input
           className={styles.search}
-          placeholder="Search order number, customer name or phone…"
+          placeholder="Search order, customer, phone or gateway ref…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -205,6 +206,7 @@ export function PaymentsPage() {
         <EmptyState title="No payments match this filter" />
       ) : (
         <Card className={styles.tableCard}>
+          <div className={styles.tableScroll}>
           <table className={styles.table} data-loading={isFetching}>
             <thead>
               <tr>
@@ -248,7 +250,10 @@ export function PaymentsPage() {
                     </td>
                     <td>{p.methodLabel || METHOD_LABEL[p.methodType] || p.methodType || "—"}</td>
                     <td>
-                      <div className={styles.mono}>{p.gatewayRef || "—"}</div>
+                      <div className={styles.gateway} title={p.gatewayRef || undefined}>{p.gatewayRef || "—"}</div>
+                      {p.merchantTxnId && p.merchantTxnId !== p.gatewayRef ? (
+                        <div className={styles.email}>{p.merchantTxnId}</div>
+                      ) : null}
                       {p.gatewayStatus && <div className={styles.email}>{p.gatewayStatus}</div>}
                     </td>
                     <td className={styles.meta}>
@@ -272,6 +277,7 @@ export function PaymentsPage() {
               })}
             </tbody>
           </table>
+          </div>
         </Card>
       )}
 

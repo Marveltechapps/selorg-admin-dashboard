@@ -188,13 +188,13 @@ export function RidersLivePage() {
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const pushToast = useUiStore((s) => s.pushToast);
 
-  const { data: liveData } = useRidersLive();
-  const { data: dirData } = useRidersDirectory();
+  const { data: liveData } = useRidersLive(tab === "Live deliveries");
+  const { data: dirData } = useRidersDirectory(tab === "Rider directory");
   const { data: stats } = useRidersStats();
-  const { data: performanceData } = useRidersPerformance();
-  const { data: earningsData } = useRidersEarnings();
-  const { data: incidentsData } = useRidersIncidents();
-  const gpsPositions = useLiveRiderPositions();
+  const { data: performanceData } = useRidersPerformance(tab === "Performance");
+  const { data: earningsData } = useRidersEarnings(tab === "Earnings");
+  const { data: incidentsData } = useRidersIncidents(tab === "Incidents");
+  const gpsPositions = useLiveRiderPositions(tab === "Live GPS");
 
   const liveRiders = liveData ?? [];
   const directory = dirData ?? [];

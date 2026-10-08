@@ -76,6 +76,139 @@
   color: var(--tx);
 }
 
+.noticeWrap {
+  position: relative;
+}
+
+.noticePanel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(440px, 70vh);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+  z-index: 50;
+  overflow: hidden;
+}
+
+.noticeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--bd);
+  font-size: 13px;
+}
+
+.noticeClear,
+.noticeAll {
+  border: 0;
+  background: transparent;
+  color: var(--mu);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.noticeClear:hover,
+.noticeAll:hover,
+.noticeItem:hover {
+  color: var(--tx);
+}
+
+.noticeEmpty {
+  margin: 0;
+  padding: 16px 14px 18px;
+  color: var(--mu);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.noticeList {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+}
+
+.noticeItem {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tx);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.noticeTitle {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.noticeTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.sevDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+  background: var(--mu);
+}
+
+.sevCritical { background: var(--red-tx, #d9534f); }
+.sevHigh { background: var(--amber-tx, #d97706); }
+.sevSuccess { background: var(--brand); }
+.sevInfo { background: var(--blue-tx, #3b82f6); }
+
+.noticeItem[data-unread="true"] {
+  background: var(--soft);
+}
+
+.noticeMeta {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--mu);
+  text-transform: capitalize;
+}
+
+.noticeAction {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.noticeBody,
+.noticeTime {
+  font-size: 12px;
+  color: var(--mu);
+}
+
+.noticeAll {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--bd);
+  text-align: left;
+}
+
 .bellBadge {
   position: absolute;
   top: -4px;

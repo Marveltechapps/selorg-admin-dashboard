@@ -26,8 +26,7 @@ function validate(f: Form): Partial<Record<keyof Form, string>> {
   const e: Partial<Record<keyof Form, string>> = {};
   if (f.name.trim().length < 2) e.name = "Area name must be at least 2 characters";
   if (!f.darkStoreId) e.darkStoreId = "Choose the main dark store";
-  const t = Number(f.targetStalls);
-  if (!Number.isInteger(t) || t < 1 || t > 20) e.targetStalls = "Enter 1 to 20 stalls";
+  if (Number(f.targetStalls) !== 9) e.targetStalls = "Each dark store has exactly 9 container stores";
   if (f.notes.length > 300) e.notes = "Notes must be 300 characters or fewer";
   return e;
 }
@@ -56,13 +55,13 @@ export function StallAreasPage() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const body = { name: form.name.trim(), darkStoreId: form.darkStoreId, targetStalls: Number(form.targetStalls), notes: form.notes.trim() };
+      const body = { name: form.name.trim(), darkStoreId: form.darkStoreId, targetStalls: 9, notes: form.notes.trim() };
       if (editing === "new") return stallNetworkApi.createArea(body);
       const row = editing as AreaRow;
       const patch: Record<string, unknown> = { updatedAt: row.updatedAt };
       if (body.name !== row.name) patch.name = body.name;
       if (body.darkStoreId !== row.darkStoreId) patch.darkStoreId = body.darkStoreId;
-      if (body.targetStalls !== row.targetStalls) patch.targetStalls = body.targetStalls;
+      if (row.targetStalls !== 9 && row.stalls.open <= 9) patch.targetStalls = 9;
       if (body.notes !== row.notes) patch.notes = body.notes;
       if (form.status !== row.status) patch.status = form.status;
       if (Object.keys(patch).length === 1) throw new Error("Nothing changed");
@@ -83,7 +82,7 @@ export function StallAreasPage() {
   });
 
   const open = (row: AreaRow | "new") => {
-    setForm(row === "new" ? EMPTY : { name: row.name, darkStoreId: row.darkStoreId, targetStalls: String(row.targetStalls), status: row.status, notes: row.notes });
+    setForm(row === "new" ? EMPTY : { name: row.name, darkStoreId: row.darkStoreId, targetStalls: "9", status: row.status, notes: row.notes });
     setTouched(false);
     setServerError(null);
     setEditing(row);
@@ -103,7 +102,7 @@ export function StallAreasPage() {
       <div className={base.intro}>
         <div>
           <div className={base.title}>Areas &amp; mapping</div>
-          <div className={base.sub}>Each area has one main dark store that holds all stock, plus the container stalls that promote it.</div>
+          <div className={base.sub}>Each area is one main dark store at least 5 km from the next, plus 9 container stores that promote it.</div>
         </div>
         {can("stall-areas", "create") ? (
           <Button variant="primary" onClick={() => open("new")}>
@@ -248,8 +247,8 @@ export function StallAreasPage() {
               })}
             </Select>
           </Field>
-          <Field label="Target stalls" error={errors.targetStalls} hint="Usually 9 per area">
-            <Input type="number" min={1} max={20} value={form.targetStalls} onChange={(e) => setForm({ ...form, targetStalls: e.target.value })} />
+          <Field label="Container stores" error={errors.targetStalls} hint="Fixed at 9. A dark store cannot be added within 5 km of another.">
+            <Input value="9" readOnly />
           </Field>
           {editing !== "new" ? (
             <Field label="Status">

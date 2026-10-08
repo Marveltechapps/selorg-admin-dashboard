@@ -15,7 +15,8 @@
 }
 
 .tableCard { padding: 0; overflow: hidden; }
-.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tableScroll { overflow-x: auto; }
+.table { width: 100%; min-width: 960px; border-collapse: collapse; font-size: 13px; }
 .table th { padding: 10px 14px; text-align: left; font-weight: 600; font-size: 11px; color: var(--mu); border-bottom: 1px solid var(--border); background: var(--surface-raised); }
 .table td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .table tr:last-child td { border-bottom: none; }
@@ -24,7 +25,15 @@
 .name { font-weight: 600; color: var(--fg); }
 .email { font-size: 11px; color: var(--mu); margin-top: 2px; }
 .amount { font-weight: 700; color: var(--fg); }
-.mono { font-family: monospace; font-size: 12px; color: var(--mu); }
+.mono { font-family: ui-monospace, monospace; font-size: 12px; color: var(--mu); }
+.gateway {
+  min-width: 128px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
 .meta { font-size: 12px; color: var(--mu); }
 
 .table[data-loading="true"] { opacity: 0.6; transition: opacity 0.15s; }

@@ -77,17 +77,20 @@ export interface WarehouseStockRow {
 const BASE = "/api/v1/admin/stock-transfers";
 const KEY = ["stock-transfers"] as const;
 
-export function useStockTransfers(params: { warehouseId?: string; status?: StockTransferStatus; page?: number }) {
+export function useStockTransfers(params: { warehouseId?: string; status?: StockTransferStatus; live?: boolean; page?: number }) {
   const search = new URLSearchParams();
   if (params.warehouseId) search.set("warehouseId", params.warehouseId);
   if (params.status) search.set("status", params.status);
+  if (params.live) search.set("live", "true");
   search.set("page", String(params.page ?? 1));
   search.set("limit", "20");
   const qs = search.toString();
   return useQuery({
     queryKey: [...KEY, qs],
     queryFn: () => api.get<StockTransferList>(`${BASE}?${qs}`),
-    staleTime: 15_000,
+    staleTime: 0,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -111,7 +114,9 @@ export function useWarehouseStock(warehouseId: string) {
         .sort((a, b) => a.name.localeCompare(b.name));
     },
     enabled: !!warehouseId,
-    staleTime: 15_000,
+    staleTime: 0,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   });
 }
 

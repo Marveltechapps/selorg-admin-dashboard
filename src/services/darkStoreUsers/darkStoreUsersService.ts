@@ -14,7 +14,24 @@ export interface DarkStoreStaff {
   role: DarkStoreRole;
   shift: DarkStoreShift;
   isActive: boolean;
+  online?: boolean;
+  onBreak?: boolean;
   createdAt: string;
+}
+
+export interface LiveStorePerson {
+  id: string;
+  name: string;
+  role: "manager" | "picker" | "rider";
+  source: "login" | "store_staff" | "picker_app" | "handheld";
+  contact: string;
+  shift: string | null;
+  active: boolean;
+  online: boolean;
+  onBreak: boolean;
+  darkStoreId: string;
+  darkStoreName: string;
+  darkStoreCode: string;
 }
 
 export interface CreateDarkStoreStaffPayload {
@@ -30,9 +47,10 @@ export interface CreateDarkStoreStaffPayload {
 const BASE = "/api/v1/admin/darkstore-users";
 
 export const darkStoreUsersService = {
-  async list(darkStoreId?: string): Promise<{ items: DarkStoreStaff[]; total: number }> {
-    const params = darkStoreId ? `?darkStoreId=${encodeURIComponent(darkStoreId)}` : "";
-    return api.get<{ items: DarkStoreStaff[]; total: number }>(BASE + params);
+  async list(darkStoreId?: string): Promise<{ items: DarkStoreStaff[]; total: number; live: LiveStorePerson[] }> {
+    const params = new URLSearchParams({ limit: "100" });
+    if (darkStoreId) params.set("darkStoreId", darkStoreId);
+    return api.get<{ items: DarkStoreStaff[]; total: number; live: LiveStorePerson[] }>(`${BASE}?${params.toString()}`);
   },
 
   async create(payload: CreateDarkStoreStaffPayload): Promise<DarkStoreStaff> {

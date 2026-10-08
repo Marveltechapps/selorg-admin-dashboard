@@ -109,15 +109,18 @@ function SimpleTab({ tab, customers, onOpen }: { tab: string; customers: Custome
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, i) => (
-                <tr key={String(row._id || row.id || i)}>
-                  <td>{String(row.customerName || "—")}</td>
-                  <td>{String(row.orderNumber || "—")}</td>
-                  <td>{formatRupees(Number(row.amount || 0))}</td>
-                  <td>{String(row.status || "—")}</td>
-                  <td>{row.requestedAt ? new Date(String(row.requestedAt)).toLocaleString("en-IN") : "—"}</td>
-                </tr>
-              ))}
+              {rows.map((row, i) => {
+                const requested = row.requestedAt || row.createdAt;
+                return (
+                  <tr key={String(row._id || row.id || i)}>
+                    <td>{String(row.customerName || "—")}</td>
+                    <td>{String(row.orderNumber || "—")}</td>
+                    <td>{formatRupees(Number(row.amount || 0))}</td>
+                    <td>{String(row.status || "—")}</td>
+                    <td>{requested ? new Date(String(requested)).toLocaleString("en-IN") : "—"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -1,5 +1,14 @@
 import type { Badge } from "@/types/common";
 
+/** One SKU sitting in a rack or in the live stock book. */
+export interface WhStockItem {
+  sku: string;
+  name: string;
+  qty: number;
+  reserved: number;
+  status: string;
+}
+
 /** A single rack within a warehouse zone (hierarchy layout, `wh`). */
 export interface WhRack {
   id: string;
@@ -7,15 +16,25 @@ export interface WhRack {
   used: number;
   skus: number;
   note: string;
+  items?: WhStockItem[];
 }
 
-/** A warehouse zone — Zone A–D plus Quarantine — each holding a handful of racks. */
+/** A warehouse zone — physical bins or a live stock group. */
 export interface WhZone {
   zone: string;
   desc: string;
   cap: number;
   used: number;
+  warehouseId?: string;
+  warehouseName?: string;
+  warehouseCode?: string;
   racks: WhRack[];
+}
+
+export interface WarehouseFloor {
+  warehouses: { id: string; name: string; code: string }[];
+  live: { skus: number; units: number; reserved: number; lowStock: number; outOfStock: number };
+  zones: WhZone[];
 }
 
 /** One occupied bin's contents, shown in the rack detail bin grid. */

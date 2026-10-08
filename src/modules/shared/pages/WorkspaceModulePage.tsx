@@ -36,14 +36,14 @@ export function WorkspaceModulePage() {
       moduleId={moduleId}
       searchPlaceholder={`Search ${(breadcrumb?.[1] ?? "records").toLowerCase()}…`}
       toolbar={
-        can(moduleId, "export") ? (
+        moduleId === "inbound-asn" || !can(moduleId, "export") ? undefined : (
           <Button
             size="sm"
             onClick={() => pushToast("Export is not connected for this module.", "error")}
           >
             <Download size={13} /> Export
           </Button>
-        ) : undefined
+        )
       }
     />
   );

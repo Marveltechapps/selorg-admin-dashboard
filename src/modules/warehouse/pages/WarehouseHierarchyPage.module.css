@@ -4,6 +4,94 @@
   gap: 14px;
 }
 
+.filterBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filterSelect,
+.search {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--tx);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  outline: none;
+}
+
+.filterSelect { cursor: pointer; }
+
+.search { width: min(280px, 100%); }
+
+.summaryLine {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.livePill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mu);
+}
+.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"]::before { background: var(--brand); }
+
+.errorCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.itemList {
+  display: flex;
+  flex-direction: column;
+  max-height: 420px;
+  overflow: auto;
+  border-top: 1px solid var(--bd);
+}
+
+.itemRow {
+  display: grid;
+  grid-template-columns: 110px 1fr 70px 80px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--bd);
+  font-size: 12px;
+}
+
+.itemSku { font-weight: 800; }
+.itemName { color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemQty { font-weight: 800; text-align: right; }
+.itemStatus { font-size: 10px; font-weight: 800; color: var(--mu); text-align: right; }
+.itemStatus[data-status="Low"],
+.itemStatus[data-status="Out"] { color: var(--amber-tx); }
+.itemStatus[data-status="On hand"],
+.itemStatus[data-status="Occupied"] { color: var(--brand); }
+
 .breadcrumb {
   font-size: 12px;
   font-weight: 700;

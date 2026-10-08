@@ -23,63 +23,57 @@ interface RawWhInvItem {
   warehouse?: { name?: string; code?: string } | null;
 }
 
-function stockTone(qty: number, threshold: number, isAvailable: boolean): Tone {
-  if (!isAvailable || qty === 0) return "red";
-  if (qty <= threshold) return "amber";
+function stockTone(available: number, threshold: number, isAvailable: boolean): Tone {
+  if (!isAvailable || available <= 0) return "red";
+  if (available <= threshold) return "amber";
   return "green";
 }
 
-function stockLabel(qty: number, threshold: number, isAvailable: boolean): string {
+function stockLabel(available: number, threshold: number, isAvailable: boolean): string {
   if (!isAvailable) return "Unavailable";
-  if (qty === 0) return "Out of stock";
-  if (qty <= threshold) return "Low stock";
+  if (available <= 0) return "Out of stock";
+  if (available <= threshold) return "Low stock";
   return "In stock";
-}
-
-function inferTab(qty: number, threshold: number, isAvailable: boolean): string {
-  if (!isAvailable || qty === 0) return "Out of stock";
-  if (qty <= threshold) return "Low stock";
-  return "All SKUs";
 }
 
 export function useWarehouseInventory() {
   return useQuery({
     queryKey: ["warehouse-inventory"],
     queryFn: async (): Promise<WhInventoryRow[]> => {
-      try {
-        const res = await api.get<{ items?: RawWhInvItem[]; data?: RawWhInvItem[] } | RawWhInvItem[]>(
-          "/api/v1/admin/store-warehouse/warehouse-inventory?limit=200",
-        );
-        const rawItems: RawWhInvItem[] = Array.isArray(res)
-          ? res
-          : ((res as { items?: RawWhInvItem[] }).items ?? (res as { data?: RawWhInvItem[] }).data ?? []);
+      const res = await api.get<{ items?: RawWhInvItem[]; data?: RawWhInvItem[] } | RawWhInvItem[]>(
+        "/api/v1/admin/store-warehouse/warehouse-inventory",
+        { limit: 1000, live: true },
+      );
+      const rawItems: RawWhInvItem[] = Array.isArray(res)
+        ? res
+        : ((res as { items?: RawWhInvItem[] }).items ?? (res as { data?: RawWhInvItem[] }).data ?? []);
 
-        return rawItems.map((item, i) => {
-          const qty = item.quantity ?? 0;
-          const reserved = item.reservedQty ?? 0;
-          const threshold = item.lowStockThreshold ?? 5;
-          const available = item.isAvailable !== false;
-          const p = item.product;
-          return {
-            id: String(item._id ?? item.id ?? `wh-${i}`),
-            tab: inferTab(qty, threshold, available),
-            sku: String(p?.sku ?? "—"),
-            product: String(p?.name ?? "Unknown"),
-            batch: "—",
-            expiry: "—",
-            available: String(qty),
-            reserved: String(reserved),
-            location: item.warehouse?.name ?? item.warehouse?.code ?? "—",
-            status: {
-              label: stockLabel(qty, threshold, available),
-              tone: stockTone(qty, threshold, available),
-            },
-          };
-        });
-      } catch {
-        return [];
-      }
+      return rawItems.map((item, i) => {
+        const qty = item.quantity ?? 0;
+        const reserved = item.reservedQty ?? 0;
+        const availableQty = Math.max(0, qty - reserved);
+        const threshold = item.lowStockThreshold ?? 5;
+        const available = item.isAvailable !== false;
+        const p = item.product;
+        return {
+          id: String(item._id ?? item.id ?? `wh-${i}`),
+          tab: "All SKUs",
+          sku: String(p?.sku ?? "—"),
+          product: String(p?.name ?? "Unknown"),
+          batch: "—",
+          expiry: "—",
+          available: String(availableQty),
+          reserved: String(reserved),
+          location: item.warehouse?.name ?? item.warehouse?.code ?? "—",
+          status: {
+            label: stockLabel(availableQty, threshold, available),
+            tone: stockTone(availableQty, threshold, available),
+          },
+        };
+      });
     },
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   });
 }
