@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { bulkOrderService } from "@/services/bulkOrders";
 import { useSessionStore } from "@/store/sessionStore";
 import type { AdminUser } from "@/types/auth";
@@ -7,7 +8,13 @@ import type { BulkOrderStatus, BulkPaymentStatus, CreateBulkOrderInput, UpdateBu
 const KEY = ["bulk-orders"];
 
 export function useBulkOrders() {
-  return useQuery({ queryKey: KEY, queryFn: () => bulkOrderService.list() });
+  const connected = useOpsConnection();
+  return useQuery({
+    queryKey: KEY,
+    queryFn: () => bulkOrderService.list(),
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
+  });
 }
 
 function useActor() {

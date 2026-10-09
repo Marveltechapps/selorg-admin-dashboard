@@ -138,10 +138,10 @@ export function StopsPage() {
                           <Badge label={`${s.failureLabel ?? "Failed"} · ${s.failedTime ?? ""}`} tone="red" />
                           <div className={base.muted}>{s.failureNote}</div>
                         </>
-                      ) : s.batchStatus === "ready" ? (
-                        <span className={base.muted}>Not dispatched yet</span>
-                      ) : (
+                      ) : s.batchStatus === "dispatched" || s.batchStatus === "in_transit" ? (
                         <span>{s.eta != null ? `+${s.eta} min` : "—"}</span>
+                      ) : (
+                        <span className={base.muted}>Not dispatched yet</span>
                       )}
                     </td>
                     <td>

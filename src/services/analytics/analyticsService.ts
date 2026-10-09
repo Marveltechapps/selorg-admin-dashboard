@@ -48,6 +48,10 @@ export interface OperationalMetrics {
   orderFulfillmentRate: number;
   averageDeliveryTime: number;
   onTimeDeliveryRate: number;
+  refundRate?: number;
+  totalOrders?: number;
+  deliveredOrders?: number;
+  cancelledOrders?: number;
 }
 
 export interface PeakHourRow {
@@ -70,6 +74,8 @@ export interface CustomerMetrics {
   customerRetentionRate: number;
   averageLifetimeValue: number;
   churnRate: number;
+  /** New app sign-ups in the period, whether or not they ordered. */
+  signups?: number;
 }
 
 export interface PaymentMethodRow {

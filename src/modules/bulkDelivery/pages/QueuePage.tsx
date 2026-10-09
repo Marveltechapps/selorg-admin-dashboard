@@ -7,7 +7,8 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import { HOLD_REASONS, KEY, errorText, inr, opsApi, type HoldReason, type PageFilter, type QueueRow, type QueueTab } from "@/modules/bulkDelivery/api";
-import { SearchAndStore, TableRows, TextArea, noteError, useDone } from "@/modules/bulkDelivery/opsParts";
+import { LiveBar, SearchAndStore, TableRows, TextArea, noteError, useDone } from "@/modules/bulkDelivery/opsParts";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { Field, Pager, Select, Tabs } from "@/modules/stallNetwork/parts";
 import base from "@/modules/stallManager/stall.module.css";
 import styles from "@/modules/stallNetwork/network.module.css";
@@ -22,11 +23,17 @@ const PRIORITY_TONE = { High: "red", Normal: "amber", Low: "grey" } as const;
 export function QueuePage() {
   const toast = useUiStore((s) => s.pushToast);
   const done = useDone();
+  const connected = useOpsConnection();
   const { can } = usePermission();
   const canHold = can("bd-queue", "edit");
   const [filter, setFilter] = useState<PageFilter<QueueTab>>({ tab: "queued", page: 1 });
   const deferred = useDeferredValue(filter);
-  const list = useQuery({ queryKey: [...KEY, "queue", deferred], queryFn: () => opsApi.queue(deferred), refetchInterval: 30_000 });
+  const list = useQuery({
+    queryKey: [...KEY, "queue", deferred],
+    queryFn: () => opsApi.queue(deferred),
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
+  });
 
   const [holding, setHolding] = useState<QueueRow | null>(null);
   const [hold, setHold] = useState<{ reason: HoldReason | ""; note: string }>({ reason: "", note: "" });
@@ -61,6 +68,11 @@ export function QueuePage() {
           <div className={base.sub}>B2B orders waiting for a delivery batch. Held orders are kept out of batching and rider assignment.</div>
         </div>
       </div>
+      <LiveBar
+        connected={connected}
+        updatedAt={list.dataUpdatedAt}
+        hint={connected ? "Updates as soon as a bulk order is held, released, or batched." : "Socket reconnecting — refreshing on a short timer."}
+      />
 
       <KpiStrip
         moduleId="bd-queue"

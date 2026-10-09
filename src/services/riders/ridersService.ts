@@ -45,4 +45,7 @@ export interface RidersService {
   getIncidents(): Promise<RiderIncidentRow[]>;
   listUnassignedOrders(q?: string): Promise<UnassignedOrder[]>;
   assignOrder(orderId: string, riderId: string, note?: string): Promise<AssignOrderResult>;
+  setBreak(riderId: string, onBreak: boolean): Promise<{ name: string; onBreak: boolean }>;
+  raiseIncident(riderId: string, detail: string): Promise<{ name: string }>;
+  approveSettlement(riderId: string): Promise<{ name: string; amount: number }>;
 }

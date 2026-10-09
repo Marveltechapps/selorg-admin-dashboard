@@ -171,7 +171,7 @@ export function StallEarningsPage() {
         <div>
           <div className={base.title}>Employee earnings</div>
           <div className={base.sub}>
-            Fixed salary (pro-rated for days worked) plus incentives from active rules. Calculate the month, review, approve once the month closes, then mark paid.
+            Fixed salary (pro-rated for days worked) plus incentives from active rules. Calculate the month, review, approve, then mark paid. Approving locks that row so a later recalculation does not change it.
           </div>
         </div>
         <div className={base.rowActions}>
@@ -237,7 +237,7 @@ export function StallEarningsPage() {
         ) : null}
       </div>
       {list.data?.periodOpen && list.data.tabCounts.all ? (
-        <div className={styles.hint}>{monthLabel(shown)} is still running — figures are month-to-date and can be approved once the month closes.</div>
+        <div className={styles.hint}>{monthLabel(shown)} is still running — figures are month-to-date. Approving a row locks it at the current total.</div>
       ) : null}
 
       <div className={base.tableWrap}>
@@ -327,7 +327,7 @@ export function StallEarningsPage() {
                         View breakdown
                       </Button>
                       {r.status === "pending" && can("stall-earnings", "approve") ? (
-                        <Button size="sm" variant="primary" onClick={() => setApproving(r)} disabled={list.data?.periodOpen} title={list.data?.periodOpen ? "Approve after the month closes" : undefined}>
+                        <Button size="sm" variant="primary" onClick={() => setApproving(r)}>
                           Approve payout
                         </Button>
                       ) : null}
@@ -410,7 +410,7 @@ export function StallEarningsPage() {
         title={`Approve payout for ${approving?.employee.name ?? ""}?`}
         description={
           approving
-            ? `${approving.code} · ${monthLabel(approving.period)}: ${inr(approving.fixedSalary)} fixed + ${inr(approving.incentiveTotal)} incentive${approving.deduction ? ` − ${inr(approving.deduction)} deduction` : ""} = ${inr(approving.total)}. ${approving.calculatedBy ? `${approving.calculatedBy} (who calculated it) will be notified.` : ""}`
+            ? `${approving.code} · ${monthLabel(approving.period)}: ${inr(approving.fixedSalary)} fixed + ${inr(approving.incentiveTotal)} incentive${approving.deduction ? ` − ${inr(approving.deduction)} deduction` : ""} = ${inr(approving.total)}. ${list.data?.periodOpen ? "This month is still open, so this locks the month-to-date total. " : ""}${approving.calculatedBy ? `${approving.calculatedBy} (who calculated it) will be notified.` : ""}`
             : undefined
         }
         confirmLabel="Approve payout"

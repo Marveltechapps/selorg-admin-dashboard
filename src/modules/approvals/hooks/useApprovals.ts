@@ -2,12 +2,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { approvalService } from "@/services/approvals";
 import type { ApprovalDecision } from "@/services/approvals/approvalService";
 import type { WorkerKind } from "@/types/approval";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
 const key = (kind: WorkerKind) => ["approvals", kind];
 const docsKey = (kind: WorkerKind, pickerId: string) => ["approvals-docs", kind, pickerId];
 
+/** Socket pushes refresh instantly; polling is the safety net and tightens while the socket is down. */
+function useLiveInterval() {
+  return useOpsConnection() ? 15_000 : 8_000;
+}
+
 export function useApplications(kind: WorkerKind) {
-  return useQuery({ queryKey: key(kind), queryFn: () => approvalService.list(kind) });
+  const refetchInterval = useLiveInterval();
+  return useQuery({
+    queryKey: key(kind),
+    queryFn: () => approvalService.list(kind),
+    staleTime: 0,
+    refetchInterval,
+  });
 }
 
 export function useDecideApplication(kind: WorkerKind) {
@@ -18,6 +30,7 @@ export function useDecideApplication(kind: WorkerKind) {
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: key(kind) });
       queryClient.invalidateQueries({ queryKey: ["action-logs", kind, vars.id] });
+      queryClient.invalidateQueries({ queryKey: ["workforce-directory", kind] });
     },
   });
 }
@@ -31,10 +44,13 @@ export function useAssignReviewer(kind: WorkerKind) {
 }
 
 export function usePickerVerification(kind: WorkerKind, pickerId: string | undefined) {
+  const refetchInterval = useLiveInterval();
   return useQuery({
     queryKey: docsKey(kind, pickerId ?? ""),
     queryFn: () => approvalService.getVerificationData(kind, pickerId!),
     enabled: !!pickerId,
+    staleTime: 0,
+    refetchInterval: pickerId ? refetchInterval * 2 : false,
   });
 }
 
@@ -92,9 +108,12 @@ export function useAvailableReviewers(kind: WorkerKind, pickerId: string | undef
 }
 
 export function useActionLogs(kind: WorkerKind, pickerId: string | undefined) {
+  const refetchInterval = useLiveInterval();
   return useQuery({
     queryKey: ["action-logs", kind, pickerId ?? ""],
     queryFn: () => approvalService.getActionLogs(kind, pickerId!),
     enabled: !!pickerId,
+    staleTime: 0,
+    refetchInterval: pickerId ? refetchInterval * 2 : false,
   });
 }

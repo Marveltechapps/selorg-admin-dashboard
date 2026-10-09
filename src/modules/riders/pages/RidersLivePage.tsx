@@ -8,6 +8,7 @@ import {
   useRidersIncidents,
   useUnassignedOrders,
   useAssignOrder,
+  useRiderAction,
 } from "@/modules/riders/hooks/useRidersData";
 import { RiderFleetMap } from "@/modules/riders/components/RiderFleetMap";
 import { LiveGpsMap } from "@/modules/riders/components/LiveGpsMap";
@@ -25,8 +26,6 @@ import type { UnassignedOrder } from "@/services/riders/ridersService";
 import styles from "./RidersLivePage.module.css";
 
 const TABS = ["Live deliveries", "Live GPS", "Rider directory", "Performance", "Earnings", "Incidents"];
-
-const OTHER_ACTIONS = ["Call rider", "Mark on break", "Approve settlement", "Raise incident"];
 
 function priorityTone(p: string): "red" | "amber" | "grey" {
   if (p === "high") return "red";
@@ -186,9 +185,12 @@ function SimpleTable({ cols, rows }: { cols: string[]; rows: (string | BadgeType
 export function RidersLivePage() {
   const [tab, setTab] = useState(TABS[0] as string);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [incidentOpen, setIncidentOpen] = useState(false);
+  const [incidentNote, setIncidentNote] = useState("");
   const pushToast = useUiStore((s) => s.pushToast);
+  const actions = useRiderAction();
 
-  const { data: liveData } = useRidersLive(tab === "Live deliveries");
+  const { data: liveData, isError: liveError } = useRidersLive(tab === "Live deliveries" || tab === "Live GPS");
   const { data: dirData } = useRidersDirectory(tab === "Rider directory");
   const { data: stats } = useRidersStats();
   const { data: performanceData } = useRidersPerformance(tab === "Performance");
@@ -201,6 +203,18 @@ export function RidersLivePage() {
   const performanceRows = performanceData ?? [];
   const earningsRows = earningsData ?? [];
   const incidentRows = incidentsData ?? [];
+  const knownPositions = liveRiders
+    .filter((r) => r.lat != null && r.lng != null)
+    .map((r) => ({ riderId: r.id, lat: r.lat as number, lng: r.lng as number, ts: Date.now() }));
+  const mapPositions = gpsPositions.length ? gpsPositions : knownPositions;
+
+  function runAction(label: string, work: Promise<unknown>, ok: string) {
+    if (!selected?.appRider) {
+      pushToast(`${label} is available for rider-app accounts`, "error");
+      return;
+    }
+    void work.then(() => pushToast(ok, "success")).catch((e: Error) => pushToast(e.message || `${label} failed`, "error"));
+  }
 
   const { can } = usePermission();
   const canAssign = can("riders", "assign") || can("deliveries", "assign") || can("orders", "assign");
@@ -278,16 +292,51 @@ export function RidersLivePage() {
                       Assign order
                     </button>
                   )}
-                  {OTHER_ACTIONS.map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      className={styles.actionBtn}
-                      onClick={() => pushToast(`${a}: ${selected.name}`, "info")}
-                    >
-                      {a}
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    className={styles.actionBtn}
+                    onClick={() => {
+                      const phone = (selected.phone || "").replace(/\s/g, "");
+                      if (!phone || phone === "—") {
+                        pushToast(`${selected.name} has no phone number`, "error");
+                        return;
+                      }
+                      window.location.href = `tel:${phone}`;
+                    }}
+                  >
+                    Call rider
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.actionBtn}
+                    disabled={actions.breakMut.isPending}
+                    onClick={() =>
+                      runAction(
+                        "Break",
+                        actions.breakMut.mutateAsync({ riderId: selected.id, onBreak: !selected.onBreak }),
+                        selected.onBreak ? `${selected.name} is back from break` : `${selected.name} is on break`,
+                      )
+                    }
+                  >
+                    {selected.onBreak ? "End break" : "Mark on break"}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.actionBtn}
+                    disabled={actions.settlementMut.isPending}
+                    onClick={() =>
+                      runAction(
+                        "Settlement",
+                        actions.settlementMut.mutateAsync(selected.id),
+                        `Settlement approved for ${selected.name}`,
+                      )
+                    }
+                  >
+                    Approve settlement
+                  </button>
+                  <button type="button" className={styles.actionBtn} onClick={() => { setIncidentNote(""); setIncidentOpen(true); }}>
+                    Raise incident
+                  </button>
                 </div>
               </Card>
             ) : null}
@@ -296,6 +345,8 @@ export function RidersLivePage() {
           <Card className={styles.queueCard}>
             <div className={styles.queueTitle}>Delivery queue</div>
             <div className={styles.queueList}>
+              {liveError ? <div className={styles.queueMeta}>Couldn't load riders.</div> : null}
+              {!liveError && !liveRiders.length ? <div className={styles.queueMeta}>No riders in the directory yet.</div> : null}
               {liveRiders.map((r) => (
                 <button
                   key={r.id}
@@ -319,16 +370,21 @@ export function RidersLivePage() {
       ) : tab === "Live GPS" ? (
         <Card>
           <div style={{ marginBottom: 8, fontSize: 13, color: "#6b7280" }}>
-            {gpsPositions.length === 0
-              ? "No riders currently transmitting GPS. Riders push positions every 15–30s while on shift."
-              : `${gpsPositions.length} rider${gpsPositions.length === 1 ? "" : "s"} live`}
+            {mapPositions.length === 0
+              ? "No rider has shared a GPS position yet."
+              : `${mapPositions.length} rider${mapPositions.length === 1 ? "" : "s"} on the map`}
           </div>
-          <LiveGpsMap positions={gpsPositions} onSelect={(id) => pushToast(`Rider ${id}`, "info")} />
+          <LiveGpsMap positions={mapPositions} onSelect={(id) => {
+            const rider = liveRiders.find((r) => r.id === id);
+            setSelectedId(id);
+            setTab("Live deliveries");
+            pushToast(rider ? rider.name : "Rider", "info");
+          }} />
         </Card>
       ) : tab === "Rider directory" ? (
         <Card>
           <SimpleTable
-            cols={["Rider", "Hub", "Phone", "Zone", "KYC", "Vehicle", "Rating", "Status"]}
+            cols={["Rider", "Hub", "Phone", "Zone", "Duty", "Vehicle", "Rating", "Status"]}
             rows={directory.map((r) => [r.name, r.hub, r.phone, r.zone, r.kyc, r.vehicle, r.rating, r.status])}
           />
         </Card>
@@ -362,6 +418,38 @@ export function RidersLivePage() {
           rider={selected}
         />
       )}
+      <Dialog
+        open={incidentOpen && !!selected}
+        onOpenChange={(v) => { if (!v) setIncidentOpen(false); }}
+        title={selected ? `Raise incident — ${selected.name}` : "Raise incident"}
+        description="Saved on the rider's record and listed under Incidents."
+        footer={
+          <>
+            <Button onClick={() => setIncidentOpen(false)} disabled={actions.incidentMut.isPending}>Cancel</Button>
+            <Button
+              variant="primary"
+              isLoading={actions.incidentMut.isPending}
+              disabled={incidentNote.trim().length < 5}
+              onClick={() => {
+                if (!selected?.appRider) {
+                  pushToast("Raise incident is available for rider-app accounts", "error");
+                  return;
+                }
+                void actions.incidentMut.mutateAsync({ riderId: selected.id, detail: incidentNote.trim() })
+                  .then(() => {
+                    pushToast(`Incident recorded for ${selected.name}`, "success");
+                    setIncidentOpen(false);
+                  })
+                  .catch((e: Error) => pushToast(e.message || "Couldn't save the incident", "error"));
+              }}
+            >
+              Save incident
+            </Button>
+          </>
+        }
+      >
+        <textarea className={styles.searchInput} value={incidentNote} maxLength={300} placeholder="What happened?" onChange={(e) => setIncidentNote(e.target.value)} />
+      </Dialog>
     </div>
   );
 }

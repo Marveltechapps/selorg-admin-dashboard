@@ -34,6 +34,30 @@ export function useUnassignedOrders(enabled: boolean, q?: string) {
   });
 }
 
+export function useRiderAction() {
+  const queryClient = useQueryClient();
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["riders-live"] });
+    queryClient.invalidateQueries({ queryKey: ["riders-stats"] });
+    queryClient.invalidateQueries({ queryKey: ["riders-incidents"] });
+    queryClient.invalidateQueries({ queryKey: ["riders-earnings"] });
+    queryClient.invalidateQueries({ queryKey: ["riders-directory"] });
+  };
+  const breakMut = useMutation({
+    mutationFn: ({ riderId, onBreak }: { riderId: string; onBreak: boolean }) => ridersService.setBreak(riderId, onBreak),
+    onSuccess: refresh,
+  });
+  const incidentMut = useMutation({
+    mutationFn: ({ riderId, detail }: { riderId: string; detail: string }) => ridersService.raiseIncident(riderId, detail),
+    onSuccess: refresh,
+  });
+  const settlementMut = useMutation({
+    mutationFn: (riderId: string) => ridersService.approveSettlement(riderId),
+    onSuccess: refresh,
+  });
+  return { breakMut, incidentMut, settlementMut };
+}
+
 export function useAssignOrder() {
   const queryClient = useQueryClient();
   return useMutation({

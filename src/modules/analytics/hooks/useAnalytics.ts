@@ -1,101 +1,58 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { analyticsService } from "@/services/analytics";
 import type { AnalyticsRange } from "@/services/analytics";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
-export function useRealtimeMetrics(range: AnalyticsRange) {
+/** Live reports: pushed refreshes while connected, polling as the fallback; the old range stays on screen while a new one loads. */
+function useLiveReport<T>(name: string, range: AnalyticsRange, fetch: (range: AnalyticsRange) => Promise<T>) {
+  const connected = useOpsConnection();
   return useQuery({
-    queryKey: ["analytics", "realtime", range],
-    queryFn: () => analyticsService.getRealtimeMetrics(range),
+    queryKey: ["analytics", name, range],
+    queryFn: () => fetch(range),
+    staleTime: 0,
+    refetchInterval: connected ? 60_000 : 30_000,
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useTimeSeries(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "timeseries", range],
-    queryFn: () => analyticsService.getTimeSeries(range),
-  });
-}
+export const useRealtimeMetrics = (range: AnalyticsRange) =>
+  useLiveReport("realtime", range, (r) => analyticsService.getRealtimeMetrics(r));
 
-export function useProducts(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "products", range],
-    queryFn: () => analyticsService.getProducts(range),
-  });
-}
+export const useTimeSeries = (range: AnalyticsRange) =>
+  useLiveReport("timeseries", range, (r) => analyticsService.getTimeSeries(r));
 
-export function useCategories(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "categories", range],
-    queryFn: () => analyticsService.getCategories(range),
-  });
-}
+export const useProducts = (range: AnalyticsRange) =>
+  useLiveReport("products", range, (r) => analyticsService.getProducts(r));
 
-export function useGrowthTrends(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "growth", range],
-    queryFn: () => analyticsService.getGrowthTrends(range),
-  });
-}
+export const useCategories = (range: AnalyticsRange) =>
+  useLiveReport("categories", range, (r) => analyticsService.getCategories(r));
 
-export function useOperationalMetrics(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "operational", range],
-    queryFn: () => analyticsService.getOperationalMetrics(range),
-  });
-}
+export const useGrowthTrends = (range: AnalyticsRange) =>
+  useLiveReport("growth", range, (r) => analyticsService.getGrowthTrends(r));
 
-export function usePeakHours(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "peak-hours", range],
-    queryFn: () => analyticsService.getPeakHours(range),
-  });
-}
+export const useOperationalMetrics = (range: AnalyticsRange) =>
+  useLiveReport("operational", range, (r) => analyticsService.getOperationalMetrics(r));
 
-export function useRegional(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "regional", range],
-    queryFn: () => analyticsService.getRegional(range),
-  });
-}
+export const usePeakHours = (range: AnalyticsRange) =>
+  useLiveReport("peak-hours", range, (r) => analyticsService.getPeakHours(r));
 
-export function useCustomerMetrics(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "customers", range],
-    queryFn: () => analyticsService.getCustomerMetrics(range),
-  });
-}
+export const useRegional = (range: AnalyticsRange) =>
+  useLiveReport("regional", range, (r) => analyticsService.getRegional(r));
 
-export function usePaymentMethods(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "payment-methods", range],
-    queryFn: () => analyticsService.getPaymentMethods(range),
-  });
-}
+export const useCustomerMetrics = (range: AnalyticsRange) =>
+  useLiveReport("customers", range, (r) => analyticsService.getCustomerMetrics(r));
 
-export function useFinancialSummary(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "financial-summary", range],
-    queryFn: () => analyticsService.getFinancialSummary(range),
-  });
-}
+export const usePaymentMethods = (range: AnalyticsRange) =>
+  useLiveReport("payment-methods", range, (r) => analyticsService.getPaymentMethods(r));
 
-export function usePickerReport(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "pickers", range],
-    queryFn: () => analyticsService.getPickerReport(range),
-  });
-}
+export const useFinancialSummary = (range: AnalyticsRange) =>
+  useLiveReport("financial-summary", range, (r) => analyticsService.getFinancialSummary(r));
 
-export function useRiderReport(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "riders", range],
-    queryFn: () => analyticsService.getRiderReport(range),
-  });
-}
+export const usePickerReport = (range: AnalyticsRange) =>
+  useLiveReport("pickers", range, (r) => analyticsService.getPickerReport(r));
 
-export function useRevenueBreakdown(range: AnalyticsRange) {
-  return useQuery({
-    queryKey: ["analytics", "revenue", range],
-    queryFn: () => analyticsService.getRevenueBreakdown(range),
-  });
-}
+export const useRiderReport = (range: AnalyticsRange) =>
+  useLiveReport("riders", range, (r) => analyticsService.getRiderReport(r));
+
+export const useRevenueBreakdown = (range: AnalyticsRange) =>
+  useLiveReport("revenue", range, (r) => analyticsService.getRevenueBreakdown(r));

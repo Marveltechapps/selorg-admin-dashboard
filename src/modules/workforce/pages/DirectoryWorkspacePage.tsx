@@ -15,6 +15,8 @@ import { useUiStore } from "@/store/uiStore";
 import type { KpiStat } from "@/types/common";
 import type { WorkforcePerson, WorkerKind } from "@/types/workforce";
 import type { ModuleId } from "@/constants/nav";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./DirectoryWorkspacePage.module.css";
 
 const MODULE_BY_KIND: Record<WorkerKind, ModuleId> = { rider: "rider-dir", picker: "picker-dir" };
@@ -131,7 +133,8 @@ function PickerDuty({ person, now }: { person: WorkforcePerson; now: number }) {
 export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
   const moduleId = MODULE_BY_KIND[kind];
   const config = WORKFORCE_CONFIGS[moduleId];
-  const { data: people, isLoading, isError, refetch } = useDirectory(kind);
+  const { data: people, isLoading, isError, refetch, dataUpdatedAt } = useDirectory(kind);
+  const connected = useOpsConnection();
   const setStatus = useSetPersonStatus(kind);
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
@@ -178,6 +181,11 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId={moduleId} />
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint={connected ? `Updates as soon as a ${kind} is approved, edited, suspended, or goes on duty.` : "Socket reconnecting — refreshing on a short timer."}
+      />
 
       <div className={styles.tabs}>
         {tabs.map((t) => {

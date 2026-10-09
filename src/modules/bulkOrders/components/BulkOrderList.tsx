@@ -13,6 +13,7 @@ import { formatDate, formatInr, localDay } from "@/lib/format";
 import { bulkOrderTotals } from "@/services/bulkOrders/bulkOrderService";
 import { BULK_ORDER_STATUSES, BULK_PAYMENT_STATUSES } from "@/types/bulkOrder";
 import { BULK_STATUS_TONE, PAYMENT_STATUS_TONE } from "@/modules/bulkOrders/tones";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import type { BulkOrder } from "@/types/bulkOrder";
 import type { BulkOrderAction } from "@/modules/bulkOrders/pages/BulkOrdersPage";
 import styles from "@/components/workspace/RecordModule.module.css";
@@ -33,10 +34,12 @@ export function BulkOrderList({
   orders,
   onAction,
   onCreate,
+  live,
 }: {
   orders: BulkOrder[];
   onAction: (o: BulkOrder, action: BulkOrderAction) => void;
   onCreate: () => void;
+  live?: { connected: boolean; updatedAt?: number };
 }) {
   const navigate = useNavigate();
   const { can } = usePermission();
@@ -181,6 +184,13 @@ export function BulkOrderList({
           ) : null}
         </div>
       </div>
+      {live ? (
+        <LiveBar
+          connected={live.connected}
+          updatedAt={live.updatedAt}
+          hint={live.connected ? "Updates as soon as a bulk order is created or its status changes." : "Socket reconnecting — refreshing on a short timer."}
+        />
+      ) : null}
 
       <KpiStrip
         moduleId="bulk-orders"

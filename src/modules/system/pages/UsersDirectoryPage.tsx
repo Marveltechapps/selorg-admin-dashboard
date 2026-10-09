@@ -8,14 +8,18 @@ import {
   useUpdateAdminUser,
   useAssignUserRole,
   useResetUserPassword,
+  useUserActivity,
+  useExportUserAccess,
 } from "@/modules/system/hooks/useUsers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AdminUserFormModal } from "@/modules/system/components/AdminUserFormModal";
 import { EditAdminUserDialog, EditUserRoleDialog } from "@/modules/system/components/AdminUserEditDialogs";
 import { UserLocationAccessDialog } from "@/modules/system/components/UserLocationAccessDialog";
 import type { AdminUserInput } from "@/services/system/usersService";
-import { SYSTEM_CONFIGS } from "@/services/workspace/data/system";
 import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { downloadTable } from "@/lib/tableExport";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
@@ -29,15 +33,29 @@ import type { SystemUser } from "@/types/system";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./UsersDirectoryPage.module.css";
 
-const CONFIG = SYSTEM_CONFIGS.users;
-const TABS = CONFIG?.tabs ?? [];
+const TABS = ["All users", "Active", "Access review", "Deactivated"];
+const COLUMNS = ["User / role", "Scope", "Email", "Modules", "Sensitive rights", "Last login", "Status"];
+const WEEK_MS = 7 * 86_400_000;
 
 function matchesTab(user: SystemUser, tab: string): boolean {
-  if (tab === "Admin users") return user.accountStatus === "active";
-  if (tab === "Invites") return user.accountStatus === "invited";
-  if (tab === "Access review") return user.flagged;
+  if (tab === "Active") return user.accountStatus === "active";
+  if (tab === "Access review") return user.accountStatus === "active" && (Boolean(user.reviewReason) || !user.hasLogin);
   if (tab === "Deactivated") return user.accountStatus === "deactivated";
   return true;
+}
+
+function signedInWithinWeek(user: SystemUser): boolean {
+  return Boolean(user.lastLoginAt) && Date.now() - new Date(user.lastLoginAt!).getTime() <= WEEK_MS;
+}
+
+function fmtWhen(iso: string): string {
+  return new Date(iso).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function initials(name: string): string {
@@ -50,14 +68,16 @@ function initials(name: string): string {
 }
 
 export function UsersDirectoryPage() {
-  const { data: users, isLoading, isError, refetch } = useSystemUsers();
+  const { data: users, isLoading, isError, refetch, dataUpdatedAt } = useSystemUsers();
+  const connected = useOpsConnection();
+  const exportAccess = useExportUserAccess();
   const setActive = useSetUserActive();
   const deleteUser = useDeleteUser();
   const createUser = useCreateAdminUser();
   const queryClient = useQueryClient();
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
-  const [tab, setTab] = useState(TABS[0] ?? "Admin users");
+  const [tab, setTab] = useState(TABS[0]!);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ViewMode>("workspace");
   const [newUserOpen, setNewUserOpen] = useState(false);
@@ -72,12 +92,14 @@ export function UsersDirectoryPage() {
   const resetPassword = useResetUserPassword();
 
   const filtered = useMemo(() => (users ?? []).filter((u) => matchesTab(u, tab)), [users, tab]);
+  const selected = filtered.find((u) => u.id === selectedId) ?? filtered[0];
+  const activity = useUserActivity(selected?.id);
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !users) return <ErrorState message="Couldn't load admin users." onRetry={() => refetch()} />;
 
   const canEdit = can("users", "edit");
-  const selected = filtered.find((u) => u.id === selectedId) ?? filtered[0];
+  const canExport = can("users", "export") || can("users", "view");
   const userRows: WorkspaceRow[] = filtered.map((u) => [
     `${u.uniqueId ? `${u.uniqueId} · ` : ""}${u.name} · ${u.role}`,
     u.scope,
@@ -85,9 +107,25 @@ export function UsersDirectoryPage() {
     u.moduleCount,
     u.sensitiveRights,
     u.lastLogin,
-    u.twoFactor,
     u.status,
   ]);
+
+  function exportAccessList(user: SystemUser) {
+    exportAccess.mutate(user.id, {
+      onSuccess: (list) => {
+        const rows = list.modules.map((m) => [m.group, m.label, m.actions.join(", "), m.sensitive.join(", ") || "—"]);
+        downloadTable(
+          `access-${list.user.uniqueId || list.user.name}`,
+          "csv",
+          `${list.user.name} (${list.user.role}) — ${list.scope}`,
+          ["Section", "Module", "Allowed actions", "Sensitive actions"],
+          rows,
+        );
+        pushToast(`Access list for ${user.name} downloaded (${rows.length} modules)`, "success");
+      },
+      onError: (err) => pushToast(errorMessage(err, "Couldn't export the access list"), "error"),
+    });
+  }
 
   function toggleActive(user: SystemUser) {
     const activating = user.accountStatus === "deactivated";
@@ -109,14 +147,23 @@ export function UsersDirectoryPage() {
 
   return (
     <div className={styles.wrap}>
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint="Accounts, roles, sign-ins and activity update as they happen"
+      />
       <KpiStrip
         moduleId="users"
         kpis={[
           { value: String(users.length), label: "Admin users" },
           { value: String(users.filter((u) => u.accountStatus === "active").length), label: "Active" },
-          { value: String(users.filter((u) => u.accountStatus === "invited").length), label: "Invited" },
+          { value: String(users.filter(signedInWithinWeek).length), label: "Signed in (7 days)" },
+          {
+            value: String(users.filter((u) => matchesTab(u, "Access review")).length),
+            label: "Needs review",
+            color: "var(--amber-tx)",
+          },
           { value: String(users.filter((u) => u.accountStatus === "deactivated").length), label: "Deactivated" },
-          { value: String(users.filter((u) => u.flagged).length), label: "Flagged", color: "var(--amber-tx)" },
         ]}
       />
 
@@ -149,7 +196,7 @@ export function UsersDirectoryPage() {
         <EmptyState title={`Nobody in "${tab}"`} />
       ) : view === "list" ? (
         <RecordsListTable
-          columns={CONFIG?.columns ?? []}
+          columns={COLUMNS}
           rows={userRows}
           onRowClick={(i) => {
             setSelectedId(filtered[i]!.id);
@@ -212,8 +259,10 @@ export function UsersDirectoryPage() {
                     <span className={styles.statValue}>{selected.lastLogin}</span>
                   </div>
                   <div className={styles.statCell}>
-                    <span className={styles.statLabel}>2FA</span>
-                    <span className={styles.statValue}>{selected.twoFactor}</span>
+                    <span className={styles.statLabel}>Access review</span>
+                    <span className={styles.statValue}>
+                      {!selected.hasLogin ? "No dashboard login" : selected.reviewReason ?? "Up to date"}
+                    </span>
                   </div>
                   <div className={styles.statCell}>
                     <span className={styles.statLabel}>Status</span>
@@ -232,33 +281,27 @@ export function UsersDirectoryPage() {
                     <Button size="sm" onClick={() => setEditingAccess(selected)}>
                       Location access
                     </Button>
-                    {selected.accountStatus === "invited" ? (
-                      <Button size="sm" onClick={() => pushToast("Invite resend is not connected for this user", "error")}>
-                        Resend invite
-                      </Button>
-                    ) : null}
                     <Button size="sm" onClick={() => setPendingReset(selected)}>
                       Reset password
                     </Button>
-                    <Button size="sm" onClick={() => pushToast("2FA enforcement is not connected for this user", "error")}>
-                      Force 2FA
+                    <Button
+                      size="sm"
+                      variant={selected.accountStatus === "deactivated" ? "primary" : "danger"}
+                      isLoading={setActive.isPending}
+                      onClick={() =>
+                        selected.accountStatus === "deactivated" ? toggleActive(selected) : setPendingDeactivate(selected)
+                      }
+                    >
+                      {selected.accountStatus === "deactivated" ? "Reactivate user" : "Deactivate user"}
                     </Button>
-                    {selected.accountStatus !== "invited" ? (
-                      <Button
-                        size="sm"
-                        variant={selected.accountStatus === "deactivated" ? "primary" : "danger"}
-                        isLoading={setActive.isPending}
-                        onClick={() =>
-                          selected.accountStatus === "deactivated" ? toggleActive(selected) : setPendingDeactivate(selected)
-                        }
-                      >
-                        {selected.accountStatus === "deactivated" ? "Reactivate user" : "Deactivate user"}
-                      </Button>
-                    ) : null}
                     <Button size="sm" variant="danger" onClick={() => setPendingDelete(selected)}>
                       Delete user
                     </Button>
-                    <Button size="sm" onClick={() => pushToast("Access export is not connected for this user", "error")}>
+                  </div>
+                ) : null}
+                {canExport ? (
+                  <div className={styles.actionsRow}>
+                    <Button size="sm" isLoading={exportAccess.isPending} onClick={() => exportAccessList(selected)}>
                       Export access list
                     </Button>
                   </div>
@@ -268,7 +311,41 @@ export function UsersDirectoryPage() {
               <Card className={styles.activityCard}>
                 <div className={styles.activityTitle}>Recent activity</div>
                 <div className={styles.activityList}>
-                  <div className={styles.activityMeta}>No activity has been recorded for this user.</div>
+                  {activity.isLoading ? (
+                    <div className={styles.activityMeta}>Loading activity…</div>
+                  ) : activity.isError ? (
+                    <div className={styles.activityMeta}>
+                      Couldn't load activity.{" "}
+                      <button type="button" className={styles.linkBtn} onClick={() => activity.refetch()}>
+                        Retry
+                      </button>
+                    </div>
+                  ) : !activity.data?.length ? (
+                    <div className={styles.activityMeta}>No activity has been recorded for this user.</div>
+                  ) : (
+                    activity.data.map((event) => (
+                      <div key={event.id} className={styles.activityRow}>
+                        <span
+                          className={styles.activityDot}
+                          style={
+                            event.severity === "warning" || event.severity === "critical" || event.severity === "error"
+                              ? { background: "var(--amber)" }
+                              : undefined
+                          }
+                        />
+                        <div>
+                          <div className={styles.activityEvent}>
+                            {event.label}
+                            {event.entity ? ` · ${event.entity}` : ""}
+                          </div>
+                          <div className={styles.activityMeta}>
+                            {fmtWhen(event.at)}
+                            {event.ipAddress ? ` · ${event.ipAddress}` : ""}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </Card>
             </div>

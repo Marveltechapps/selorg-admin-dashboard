@@ -11,6 +11,7 @@ import { useUiStore } from "@/store/uiStore";
 import {
   RULE_METRICS,
   RULE_STATUS,
+  STALL_STATUS,
   errorText,
   inr,
   ruleCondition,
@@ -23,7 +24,7 @@ import {
   type RuleStatus,
   type RuleType,
 } from "@/modules/stallNetwork/api";
-import { Field, KEY, Select, Tabs, useAreaOptions } from "@/modules/stallNetwork/parts";
+import { Field, KEY, Select, Tabs } from "@/modules/stallNetwork/parts";
 import base from "@/modules/stallManager/stall.module.css";
 import styles from "@/modules/stallNetwork/network.module.css";
 
@@ -42,6 +43,7 @@ interface Form {
   amount: string;
   period: RulePeriod;
   areaId: string;
+  stallId: string;
   effectiveFrom: string;
   effectiveTo: string;
   changeNote: string;
@@ -54,6 +56,7 @@ const empty = (): Form => ({
   amount: "",
   period: "monthly",
   areaId: "",
+  stallId: "",
   effectiveFrom: todayIst(),
   effectiveTo: "",
   changeNote: "",
@@ -92,7 +95,8 @@ export function StallIncentiveRulesPage() {
   const [expireNote, setExpireNote] = useState("");
   const [deleting, setDeleting] = useState<RuleRow | null>(null);
   const [historyOf, setHistoryOf] = useState<RuleRow | null>(null);
-  const areas = useAreaOptions(editing !== null);
+  const stallOptions = useQuery({ queryKey: [...KEY, "stall-options"], queryFn: () => stallNetworkApi.stallOptions(), enabled: editing !== null });
+  const openStalls = stallOptions.data ?? [];
 
   const editingRow = editing && editing !== "new" ? editing : null;
   const errors = touched ? validate(form, editingRow) : {};
@@ -110,7 +114,8 @@ export function StallIncentiveRulesPage() {
         threshold: form.type === "per_unit" ? 1 : Number(form.threshold),
         amount: Number(form.amount),
         period: form.period,
-        areaId: form.areaId || null,
+        areaId: form.stallId ? (openStalls.find((s) => s.id === form.stallId)?.areaId ?? form.areaId) || null : null,
+        stallId: form.stallId || null,
         effectiveFrom: form.effectiveFrom,
         effectiveTo: form.effectiveTo || null,
       };
@@ -169,6 +174,7 @@ export function StallIncentiveRulesPage() {
             amount: String(row.amount),
             period: row.period,
             areaId: row.areaId ?? "",
+            stallId: row.stallId ?? "",
             effectiveFrom: row.effectiveFrom,
             effectiveTo: row.effectiveTo ?? "",
             changeNote: "",
@@ -186,6 +192,7 @@ export function StallIncentiveRulesPage() {
   };
 
   const k = list.data?.kpis;
+  const ruleRows = list.data?.rows ?? [];
   const preview = form.metric && whole(form.amount, 1, 50000) ? ruleCondition({ ...form, metric: form.metric, amount: Number(form.amount), threshold: Number(form.threshold) || 1 }) : null;
 
   return (
@@ -193,7 +200,7 @@ export function StallIncentiveRulesPage() {
       <div className={base.intro}>
         <div>
           <div className={base.title}>Incentive rules</div>
-          <div className={base.sub}>How stall employees earn on top of their fixed salary. Rules start as drafts; editing an active rule creates a new version.</div>
+          <div className={base.sub}>How stall employees earn on top of their fixed salary. A rule can cover every stall, or one stall such as a planned site. Rules start as drafts.</div>
         </div>
         {can("stall-incentives", "create") ? (
           <Button variant="primary" onClick={() => open("new")}>
@@ -254,14 +261,14 @@ export function StallIncentiveRulesPage() {
                   </div>
                 </td>
               </tr>
-            ) : !list.data?.rows.length ? (
+            ) : !ruleRows.length ? (
               <tr>
                 <td colSpan={9}>
                   <div className={base.empty}>{q || tab !== "all" ? "No rules match this view." : "No incentive rules yet."}</div>
                 </td>
               </tr>
             ) : (
-              list.data.rows.map((r) => (
+              ruleRows.map((r) => (
                 <tr key={r.id}>
                   <td>
                     <div>{r.name}</div>
@@ -269,7 +276,7 @@ export function StallIncentiveRulesPage() {
                   </td>
                   <td>{RULE_METRICS[r.metric].label}</td>
                   <td>{ruleCondition(r)}</td>
-                  <td>{r.areaName}</td>
+                  <td>{r.stallName || r.areaName}</td>
                   <td className={styles.num}>
                     <div>{r.effectiveFrom}</div>
                     <div className={base.muted}>{r.effectiveTo ? `to ${r.effectiveTo}` : "no end date"}</div>
@@ -278,7 +285,10 @@ export function StallIncentiveRulesPage() {
                     {r.status === "active" ? (
                       <>
                         <div>{inr(r.monthToDate.payout)}</div>
-                        <div className={base.muted}>{r.monthToDate.employees} employee(s)</div>
+                        <div className={base.muted}>
+                          {r.monthToDate.units} {RULE_METRICS[r.metric].unit}
+                          {r.monthToDate.units === 1 ? "" : "s"} · {r.monthToDate.employees} employee(s)
+                        </div>
                       </>
                     ) : (
                       <span className={base.muted}>—</span>
@@ -387,16 +397,24 @@ export function StallIncentiveRulesPage() {
               </Field>
             </>
           ) : null}
-          <Field label="Scope" full>
-            <Select value={form.areaId} onChange={(areaId) => setForm({ ...form, areaId })}>
-              <option value="">All areas</option>
-              {(areas.data ?? [])
-                .filter((a) => a.status !== "inactive" || a.id === form.areaId)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.code})
-                  </option>
-                ))}
+          <Field label="Stall" full>
+            <Select
+              value={form.stallId}
+              onChange={(id) => {
+                const stall = openStalls.find((s) => s.id === id);
+                setForm({ ...form, stallId: id, areaId: stall?.areaId ?? "" });
+              }}
+            >
+              <option value="">{stallOptions.isLoading ? "Loading stalls…" : "All stalls"}</option>
+              {form.stallId && !openStalls.some((s) => s.id === form.stallId) ? (
+                <option value={form.stallId}>{editingRow?.stallName || "Selected stall"}</option>
+              ) : null}
+              {openStalls.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.code}){s.areaName ? ` · ${s.areaName}` : ""}
+                  {s.status === "active" ? "" : ` · ${STALL_STATUS[s.status]?.label ?? s.status}`}
+                </option>
+              ))}
             </Select>
           </Field>
           <Field label="Effective from" error={errors.effectiveFrom}>
@@ -418,7 +436,7 @@ export function StallIncentiveRulesPage() {
         open={activating !== null}
         onOpenChange={(o) => !o && setActivating(null)}
         title={`Activate ${activating?.name ?? "rule"}?`}
-        description={activating ? `Employees${activating.areaId ? ` in ${activating.areaName}` : ""} start earning ${ruleCondition(activating)} from ${activating.effectiveFrom}.` : undefined}
+        description={activating ? `Employees${activating.stallName ? ` at ${activating.stallName}` : ""} start earning ${ruleCondition(activating)} from ${activating.effectiveFrom}.` : undefined}
         confirmLabel="Activate"
         isLoading={activate.isPending}
         onConfirm={() => activate.mutate()}

@@ -271,12 +271,14 @@ const MyRecordsPage = lazy(() =>
   import("@/modules/stallManager/pages/MyRecordsPage").then((m) => ({ default: m.MyRecordsPage }))
 );
 
+const BoardPage = lazy(() => import("@/modules/bulkDelivery/pages/BoardPage").then((m) => ({ default: m.BoardPage })));
 const FleetPage = lazy(() => import("@/modules/bulkDelivery/pages/FleetPage").then((m) => ({ default: m.FleetPage })));
 const QueuePage = lazy(() => import("@/modules/bulkDelivery/pages/QueuePage").then((m) => ({ default: m.QueuePage })));
 const BatchesPage = lazy(() => import("@/modules/bulkDelivery/pages/BatchesPage").then((m) => ({ default: m.BatchesPage })));
 const LoadPlanPage = lazy(() => import("@/modules/bulkDelivery/pages/LoadPlanPage").then((m) => ({ default: m.LoadPlanPage })));
 const StopsPage = lazy(() => import("@/modules/bulkDelivery/pages/StopsPage").then((m) => ({ default: m.StopsPage })));
 const RoutesPage = lazy(() => import("@/modules/bulkDelivery/pages/RoutesPage").then((m) => ({ default: m.RoutesPage })));
+const TrackingPage = lazy(() => import("@/modules/bulkDelivery/pages/TrackingPage").then((m) => ({ default: m.TrackingPage })));
 const OperatorsPage = lazy(() => import("@/modules/bulkDelivery/pages/OperatorsPage").then((m) => ({ default: m.OperatorsPage })));
 const ExceptionsPage = lazy(() => import("@/modules/bulkDelivery/pages/ExceptionsPage").then((m) => ({ default: m.ExceptionsPage })));
 
@@ -300,12 +302,14 @@ const STALL_NETWORK_PAGES: Partial<Record<ModuleId, ComponentType>> = {
 
 /** Bulk-delivery screens rebuilt on real models; they replace the ops-engine prototype. */
 const BULK_DELIVERY_PAGES: Partial<Record<ModuleId, ComponentType>> = {
+  "bd-overview": BoardPage,
   vehicles: FleetPage,
   "bd-queue": QueuePage,
   "bd-batches": BatchesPage,
   "bulk-dispatch": LoadPlanPage,
   "bd-stops": StopsPage,
   "bd-route": RoutesPage,
+  "bd-track": TrackingPage,
   "bd-ops": OperatorsPage,
   "bd-exceptions": ExceptionsPage,
 };

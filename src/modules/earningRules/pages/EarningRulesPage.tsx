@@ -16,6 +16,8 @@ import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { EarningRuleAction } from "@/services/earningRules/earningRuleService";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./EarningRulesPage.module.css";
 
 const EMPTY_RULE: RuleDraft = { name: "", appliesTo: "Picker", component: "", condition: "", amount: "", scope: "Global" };
@@ -49,7 +51,8 @@ function withPickerComponent(draft: RuleDraft, component: string): RuleDraft {
 export function EarningRulesPage() {
   const location = useLocation();
   const requestedTab = (location.state as { tab?: string } | null)?.tab;
-  const { data: rules, isLoading, isError, refetch } = useEarningRules();
+  const { data: rules, isLoading, isError, refetch, dataUpdatedAt } = useEarningRules();
+  const connected = useOpsConnection();
   const [tab, setTab] = useState(requestedTab && TABS.includes(requestedTab) ? requestedTab : TABS[0]);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [previewUnits, setPreviewUnits] = useState("1");
@@ -169,19 +172,20 @@ export function EarningRulesPage() {
     );
   }
 
-  const salaryAmount = Number(
-    (rules.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active")?.amount ?? "₹13,000").replace(/[₹,]/g, ""),
-  );
+  const salaryRule = rules.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active");
+  const salaryAmount = Number((salaryRule?.amount ?? "0").replace(/[₹,]/g, ""));
   const isExpired = selected?.status.label === "Expired";
   const isPending = selected?.status.label === "Pending approval";
-  const preview = selected ? parseRuleAmount(selected, Number.isFinite(salaryAmount) ? salaryAmount : 13_000) : null;
+  const preview = selected ? parseRuleAmount(selected, Number.isFinite(salaryAmount) ? salaryAmount : 0) : null;
   const units = Number(previewUnits) || 0;
 
   return (
     <div className={styles.wrap}>
       <Card className={styles.hintCard}>
         <p className={styles.hint}>
-          Picker pay is a fixed monthly salary of ₹13,000 plus overtime. Add a Picker rule with component Overtime — use 1.5x, or a flat rate such as ₹75 per hour. The latest active Overtime rule is what payroll uses. Rider rules stay separate.
+          {salaryRule
+            ? `Picker pay is a fixed monthly salary of ${salaryRule.amount} plus overtime.`
+            : "No active Fixed salary rule — payroll pays pickers ₹0 base salary until one is active."} Add a Picker rule with component Overtime — use 1.5x, or a flat rate such as ₹75 per hour. The latest active Overtime rule is what payroll uses. Rider rules stay separate.
         </p>
       </Card>
 
@@ -193,8 +197,13 @@ export function EarningRulesPage() {
           { value: String(rules.filter((r) => r.appliesTo === "Picker").length), label: "Picker rules" },
           { value: String(rules.filter((r) => r.status.label.startsWith("Starts")).length), label: "Scheduled" },
           { value: String(conflicts), label: "Conflicts", color: conflicts ? "var(--red-tx)" : undefined },
-          { value: rules.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active")?.amount ?? "₹13,000", label: "Picker salary" },
+          { value: salaryRule?.amount ?? "Not set", label: "Picker salary", color: salaryRule ? undefined : "var(--red-tx)" },
         ]}
+      />
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint={connected ? "Updates as soon as a rule is created, edited, approved or expires." : "Socket reconnecting — refreshing on a short timer."}
       />
 
       <div className={styles.tabs}>

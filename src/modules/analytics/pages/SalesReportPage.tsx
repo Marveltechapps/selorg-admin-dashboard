@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { ReportExportButton } from "@/modules/analytics/components/ReportExportButton";
+import { ReportLiveBar } from "@/modules/analytics/components/ReportLiveBar";
 import {
   useRealtimeMetrics,
   useProducts,
@@ -72,6 +73,11 @@ export function SalesReportPage() {
           </div>
         </div>
       </Card>
+
+      <ReportLiveBar
+        updatedAt={[realtime.dataUpdatedAt, products.dataUpdatedAt, categories.dataUpdatedAt, growth.dataUpdatedAt]}
+        hint="Revenue, products and categories recalculate as orders are paid"
+      />
 
       {/* KPI Strip */}
       {realtime.isLoading ? (

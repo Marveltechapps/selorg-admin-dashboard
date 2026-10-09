@@ -19,141 +19,38 @@ import type {
 
 const BASE = "/api/v1/admin/analytics";
 
-const defaultRealtime: RealtimeMetrics = {
-  totalRevenue: 0,
-  totalOrders: 0,
-  activeUsers: 0,
-  averageOrderValue: 0,
-  revenueGrowth: 0,
-  ordersGrowth: 0,
-};
+const asList = <T>(res: T[] | null | undefined): T[] => (Array.isArray(res) ? res : []);
 
-const defaultOperational: OperationalMetrics = {
-  cancellationRate: 0,
-  orderFulfillmentRate: 0,
-  averageDeliveryTime: 0,
-  onTimeDeliveryRate: 0,
-};
-
-const defaultCustomer: CustomerMetrics = {
-  totalCustomers: 0,
-  newCustomers: 0,
-  returningCustomers: 0,
-  customerRetentionRate: 0,
-  averageLifetimeValue: 0,
-  churnRate: 0,
-};
-
-const defaultFinancial: FinancialSummary = {
-  totalRevenue: 0,
-  totalOrders: 0,
-  totalDiscount: 0,
-  totalDeliveryFee: 0,
-  averageOrderValue: 0,
-};
-
+/** Errors propagate so the report shows "couldn't load" instead of a row of zeros that looks like real data. */
 export const realAnalyticsService: IAnalyticsService = {
-  async getRealtimeMetrics(range: AnalyticsRange): Promise<RealtimeMetrics> {
-    try {
-      return await api.get<RealtimeMetrics>(`${BASE}/realtime`, { range });
-    } catch {
-      return { ...defaultRealtime };
-    }
-  },
+  getRealtimeMetrics: (range: AnalyticsRange) => api.get<RealtimeMetrics>(`${BASE}/realtime`, { range }),
 
-  async getTimeSeries(range: AnalyticsRange): Promise<TimeSeriesPoint[]> {
-    try {
-      return await api.get<TimeSeriesPoint[]>(`${BASE}/timeseries`, { range });
-    } catch {
-      return [];
-    }
-  },
+  getTimeSeries: async (range: AnalyticsRange) => asList(await api.get<TimeSeriesPoint[]>(`${BASE}/timeseries`, { range })),
 
-  async getProducts(range: AnalyticsRange): Promise<ProductRow[]> {
-    try {
-      return await api.get<ProductRow[]>(`${BASE}/products`, { range });
-    } catch {
-      return [];
-    }
-  },
+  getProducts: async (range: AnalyticsRange) => asList(await api.get<ProductRow[]>(`${BASE}/products`, { range })),
 
-  async getCategories(range: AnalyticsRange): Promise<CategoryRow[]> {
-    try {
-      return await api.get<CategoryRow[]>(`${BASE}/categories`, { range });
-    } catch {
-      return [];
-    }
-  },
+  getCategories: async (range: AnalyticsRange) => asList(await api.get<CategoryRow[]>(`${BASE}/categories`, { range })),
 
-  async getGrowthTrends(range: AnalyticsRange): Promise<GrowthRow[]> {
-    try {
-      return await api.get<GrowthRow[]>(`${BASE}/growth`, { range });
-    } catch {
-      return [];
-    }
-  },
+  getGrowthTrends: async (range: AnalyticsRange) => asList(await api.get<GrowthRow[]>(`${BASE}/growth`, { range })),
 
-  async getOperationalMetrics(range: AnalyticsRange): Promise<OperationalMetrics> {
-    try {
-      return await api.get<OperationalMetrics>(`${BASE}/operational`, { range });
-    } catch {
-      return { ...defaultOperational };
-    }
-  },
+  getOperationalMetrics: (range: AnalyticsRange) => api.get<OperationalMetrics>(`${BASE}/operational`, { range }),
 
-  async getPeakHours(range: AnalyticsRange): Promise<PeakHourRow[]> {
-    try {
-      return await api.get<PeakHourRow[]>(`${BASE}/peak-hours`, { range });
-    } catch {
-      return [];
-    }
-  },
+  getPeakHours: async (range: AnalyticsRange) => asList(await api.get<PeakHourRow[]>(`${BASE}/peak-hours`, { range })),
 
-  async getRegional(range: AnalyticsRange): Promise<RegionalRow[]> {
-    try {
-      return await api.get<RegionalRow[]>(`${BASE}/regional`, { range });
-    } catch {
-      return [];
-    }
-  },
+  getRegional: async (range: AnalyticsRange) => asList(await api.get<RegionalRow[]>(`${BASE}/regional`, { range })),
 
-  async getCustomerMetrics(range: AnalyticsRange): Promise<CustomerMetrics> {
-    try {
-      return await api.get<CustomerMetrics>(`${BASE}/customers`, { range });
-    } catch {
-      return { ...defaultCustomer };
-    }
-  },
+  getCustomerMetrics: (range: AnalyticsRange) => api.get<CustomerMetrics>(`${BASE}/customers`, { range }),
 
-  async getPaymentMethods(range: AnalyticsRange): Promise<PaymentMethodRow[]> {
-    try {
-      return await api.get<PaymentMethodRow[]>(`${BASE}/payment-methods`, { range });
-    } catch {
-      return [];
-    }
-  },
+  getPaymentMethods: async (range: AnalyticsRange) =>
+    asList(await api.get<PaymentMethodRow[]>(`${BASE}/payment-methods`, { range })),
 
-  async getFinancialSummary(range: AnalyticsRange): Promise<FinancialSummary> {
-    try {
-      return await api.get<FinancialSummary>(`${BASE}/financial-summary`, { range });
-    } catch {
-      return { ...defaultFinancial };
-    }
-  },
+  getFinancialSummary: (range: AnalyticsRange) => api.get<FinancialSummary>(`${BASE}/financial-summary`, { range }),
 
-  async getRevenueBreakdown(range: AnalyticsRange): Promise<RevenueBreakdownRow[]> {
-    try {
-      return await api.get<RevenueBreakdownRow[]>(`${BASE}/revenue`, { range });
-    } catch {
-      return [];
-    }
-  },
+  getRevenueBreakdown: async (range: AnalyticsRange) =>
+    asList(await api.get<RevenueBreakdownRow[]>(`${BASE}/revenue`, { range })),
 
-  async getPickerReport(range: AnalyticsRange): Promise<EmployeeReportRow[]> {
-    return api.get<EmployeeReportRow[]>(`${BASE}/pickers`, { range });
-  },
+  getPickerReport: async (range: AnalyticsRange) => asList(await api.get<EmployeeReportRow[]>(`${BASE}/pickers`, { range })),
 
-  async getRiderReport(range: AnalyticsRange): Promise<EmployeeReportRow[]> {
-    return api.get<EmployeeReportRow[]>(`${BASE}/rider-performance`, { range });
-  },
+  getRiderReport: async (range: AnalyticsRange) =>
+    asList(await api.get<EmployeeReportRow[]>(`${BASE}/rider-performance`, { range })),
 };

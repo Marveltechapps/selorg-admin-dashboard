@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { payrollService } from "@/services/workforce/payrollService";
 import type { WorkerKind } from "@/types/workforce";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
 const key = (kind: WorkerKind, month: string, q?: string) => ["workforce-payroll", kind, month, q ?? ""];
 
 export function usePayroll(kind: WorkerKind, month: string, q?: string) {
-  return useQuery({ queryKey: key(kind, month, q), queryFn: () => payrollService.list(kind, month, q) });
+  const connected = useOpsConnection();
+  return useQuery({
+    queryKey: key(kind, month, q),
+    queryFn: () => payrollService.list(kind, month, q),
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
+  });
 }
 
 export function usePayrollAction(kind: WorkerKind) {

@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { ReportExportButton } from "@/modules/analytics/components/ReportExportButton";
+import { ReportLiveBar } from "@/modules/analytics/components/ReportLiveBar";
 import {
   useOperationalMetrics,
   usePeakHours,
@@ -91,7 +92,7 @@ export function EmployeeReportPage() {
     ? [
         {
           label: "Total Orders Delivered",
-          value: "—",
+          value: ops.data.deliveredOrders != null ? ops.data.deliveredOrders.toLocaleString() : "—",
         },
         {
           label: "Fulfillment Rate",
@@ -149,6 +150,11 @@ export function EmployeeReportPage() {
           </div>
         </div>
       </Card>
+
+      <ReportLiveBar
+        updatedAt={[ops.dataUpdatedAt, peakHours.dataUpdatedAt, pickers.dataUpdatedAt, riders.dataUpdatedAt]}
+        hint="Shifts, hours and orders recalculate as pickers and riders work"
+      />
 
       {/* KPI Strip */}
       {ops.isLoading ? (

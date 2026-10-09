@@ -31,9 +31,15 @@ export function useOpsConnection(): boolean {
 const SCOPE_QUERIES: Record<string, string[][]> = {
   exceptions: [["monitoring-exceptions"]],
   scanner: [["scanner-live"]],
+  catalog: [["product-barcodes"], ["catalog-products"]],
+  audit: [["audit-log"]],
+  analytics: [["analytics"]],
+  users: [["system-users"], ["user-access"]],
+  "user-activity": [["user-activity"]],
+  roles: [["rbac-roles"]],
   alerts: [["dashboard"], ["notifications"], ["notifications-log"]],
   "stall-network": [["stall-network"], ["container-stalls"], ["stall-managers"]],
-  "bulk-delivery": [["bulk-delivery"], ["bulk-orders"]],
+  "bulk-delivery": [["bulk-delivery"], ["bulk-orders"], ["bulk-tracking"]],
   "darkstore-floor": [
     ["darkstore-picking-orders"],
     ["darkstore-eligible-pickers"],
@@ -57,6 +63,9 @@ const SCOPE_QUERIES: Record<string, string[][]> = {
     ["riders-live"],
     ["riders-stats"],
     ["riders-unassigned-orders"],
+    ["live-orders"],
+    ["bulk-delivery"],
+    ["bulk-orders"],
     ["darkstore-stores"],
     ["darkstore-users"],
   ],
@@ -110,7 +119,21 @@ const SCOPE_QUERIES: Record<string, string[][]> = {
     ["warehouse-putaway-tasks"],
   ],
   finance: [["finance-payments"], ["finance-summary"], ["finance-refunds"], ["finance-refunds-summary"]],
-  riders: [["riders-live"], ["riders-directory"], ["riders-stats"], ["riders-unassigned-orders"], ["riders-performance"], ["orders"], ["ds-orders"], ["ds-order-detail"], ["darkstore-stores"]],
+  zones: [["zones"], ["cities"]],
+  workforce: [
+    ["approvals"],
+    ["approvals-docs"],
+    ["action-logs"],
+    ["workforce-directory"],
+    ["workforce-directory-detail"],
+    ["workforce-rider-history"],
+    ["workforce-picker-activity"],
+    ["riders-directory"],
+  ],
+  shifts: [["workforce-shifts"], ["picker-slots"], ["workforce-roster"], ["roster-available-pickers"]],
+  support: [["support-tickets"], ["worker-chats"]],
+  earnings: [["workforce-earnings"], ["workforce-payroll"], ["earning-rules"], ["workforce-rider-history"], ["workforce-picker-activity"]],
+  riders: [["riders-live"], ["riders-directory"], ["riders-stats"], ["riders-unassigned-orders"], ["riders-performance"], ["live-orders"], ["orders"], ["ds-orders"], ["ds-order-detail"], ["darkstore-stores"]],
 };
 
 function queriesFor(scope: string | undefined): string[][] {
@@ -148,7 +171,12 @@ export function useOpsRealtime(): void {
       if (!payload?.title) return;
       pushAdminNotice({ ...payload, title: payload.title });
       if (payload.kind === "order" || payload.kind === "picker") {
-        for (const queryKey of [["orders"], ["ds-orders"], ["ds-order-kpis"], ["ds-order-detail"], ["dashboard"], ["darkstore-stores"]] as string[][]) {
+        for (const queryKey of [["orders"], ["live-orders"], ["bulk-delivery"], ["bulk-orders"], ["ds-orders"], ["ds-order-kpis"], ["ds-order-detail"], ["dashboard"], ["darkstore-stores"]] as string[][]) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      }
+      if (payload.kind === "support") {
+        for (const queryKey of queriesFor("support")) {
           void queryClient.invalidateQueries({ queryKey });
         }
       }
@@ -157,14 +185,23 @@ export function useOpsRealtime(): void {
         void queryClient.invalidateQueries({ queryKey: ["darkstore-users"] });
         void queryClient.invalidateQueries({ queryKey: ["riders-live"] });
         void queryClient.invalidateQueries({ queryKey: ["riders-stats"] });
+        void queryClient.invalidateQueries({ queryKey: ["live-orders"] });
+        for (const queryKey of queriesFor("workforce")) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
       }
     };
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("realtime:ready", onConnect);
+    const onRiderLocation = () => {
+      void queryClient.invalidateQueries({ queryKey: ["bulk-tracking"] });
+    };
+
     socket.on("ops:update", onUpdate);
     socket.on("admin:notice", onNotice);
+    socket.on("rider:location", onRiderLocation);
     setLive(socket.connected);
 
     return () => {
@@ -173,6 +210,7 @@ export function useOpsRealtime(): void {
       socket.off("realtime:ready", onConnect);
       socket.off("ops:update", onUpdate);
       socket.off("admin:notice", onNotice);
+      socket.off("rider:location", onRiderLocation);
     };
   }, [queryClient]);
 }

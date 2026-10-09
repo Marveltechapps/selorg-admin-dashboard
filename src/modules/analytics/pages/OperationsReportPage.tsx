@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { ReportExportButton } from "@/modules/analytics/components/ReportExportButton";
+import { ReportLiveBar } from "@/modules/analytics/components/ReportLiveBar";
 import {
   useOperationalMetrics,
   usePeakHours,
@@ -40,7 +41,10 @@ export function OperationsReportPage() {
           value: `${ops.data.cancellationRate.toFixed(1)}%`,
           color: ops.data.cancellationRate <= 5 ? "var(--green)" : "var(--red)",
         },
-        { label: "Avg Delivery Time", value: `${ops.data.averageDeliveryTime.toFixed(0)} min` },
+        {
+          label: "Avg Delivery Time",
+          value: ops.data.averageDeliveryTime > 0 ? `${ops.data.averageDeliveryTime.toFixed(0)} min` : "—",
+        },
         {
           label: "On-time Rate",
           value: `${ops.data.onTimeDeliveryRate.toFixed(1)}%`,
@@ -75,6 +79,11 @@ export function OperationsReportPage() {
           </div>
         </div>
       </Card>
+
+      <ReportLiveBar
+        updatedAt={[ops.dataUpdatedAt, peakHours.dataUpdatedAt, regional.dataUpdatedAt]}
+        hint="Fulfilment, cancellations and delivery times recalculate as orders move"
+      />
 
       {/* KPI Strip */}
       {ops.isLoading ? (

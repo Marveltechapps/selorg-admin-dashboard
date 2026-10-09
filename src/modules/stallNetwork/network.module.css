@@ -71,6 +71,51 @@
   cursor: pointer;
 }
 
+.stallPick tbody tr {
+  cursor: pointer;
+}
+
+.stallPick tbody tr[data-selected] {
+  background: var(--bsoft);
+}
+
+.liveRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 2px;
+}
+
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mu);
+}
+
+.livePill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mu);
+}
+
+.livePill[data-live="true"] {
+  color: var(--brand);
+}
+
+.livePill[data-live="true"]::before {
+  background: var(--brand);
+}
+
+.liveHint {
+  font-size: 12px;
+  color: var(--mu);
+}
+
 @media (max-width: 700px) {
   .formGrid {
     grid-template-columns: 1fr;

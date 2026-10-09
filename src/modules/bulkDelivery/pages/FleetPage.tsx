@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -27,6 +28,7 @@ import {
   type VehicleTab,
   type VehicleType,
 } from "@/modules/bulkDelivery/api";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import { Field, Pager, Select, Tabs } from "@/modules/stallNetwork/parts";
 import base from "@/modules/stallManager/stall.module.css";
 import styles from "@/modules/stallNetwork/network.module.css";
@@ -131,9 +133,15 @@ export function FleetPage() {
   const { can } = usePermission();
   const canEdit = can("vehicles", "edit");
   const canRetire = can("vehicles", "delete");
+  const connected = useOpsConnection();
   const [filter, setFilter] = useState<VehicleFilter>({ tab: "all", page: 1 });
   const deferred = useDeferredValue(filter);
-  const list = useQuery({ queryKey: [...KEY, "vehicles", deferred], queryFn: () => fleetApi.vehicles(deferred), refetchInterval: 60_000 });
+  const list = useQuery({
+    queryKey: [...KEY, "vehicles", deferred],
+    queryFn: () => fleetApi.vehicles(deferred),
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
+  });
 
   const [editing, setEditing] = useState<VehicleRow | "new" | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -219,6 +227,11 @@ export function FleetPage() {
           </Button>
         ) : null}
       </div>
+      <LiveBar
+        connected={connected}
+        updatedAt={list.dataUpdatedAt}
+        hint={connected ? "Updates as soon as a vehicle is added, edited, retired, or assigned." : "Socket reconnecting — refreshing on a short timer."}
+      />
 
       <KpiStrip
         moduleId="vehicles"

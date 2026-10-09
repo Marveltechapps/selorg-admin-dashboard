@@ -11,6 +11,7 @@ import { useUiStore } from "@/store/uiStore";
 import {
   SAMPLE_SOURCES,
   SAMPLE_STATUS,
+  STALL_STATUS,
   errorText,
   stallNetworkApi,
   todayIst,
@@ -37,6 +38,7 @@ export function StallSamplesPage() {
   const [tab, setTab] = useState<"all" | SampleStatus>("all");
   const [q, setQ] = useState("");
   const [areaId, setAreaId] = useState("");
+  const [stallId, setStallId] = useState("");
   const deferredQ = useDeferredValue(q);
   const areas = useAreaOptions();
   const list = useQuery({
@@ -52,7 +54,7 @@ export function StallSamplesPage() {
   const productQ = useDeferredValue(issue.productQuery);
   const products = useQuery({ queryKey: [...KEY, "product-options", productQ], queryFn: () => stallNetworkApi.productOptions(productQ), enabled: issuing });
   const stalls = useQuery({ queryKey: [...KEY, "stall-options"], queryFn: () => stallNetworkApi.stallOptions(), enabled: issuing });
-  const activeStalls = (stalls.data ?? []).filter((s) => s.status === "active");
+  const openStalls = stalls.data ?? [];
 
   const [distributing, setDistributing] = useState<SampleRow | null>(null);
   const [dist, setDist] = useState({ qty: "", date: todayIst(), interactions: "", note: "" });
@@ -67,7 +69,8 @@ export function StallSamplesPage() {
   const issueErrors: Record<string, string> = {};
   if (issueTouched) {
     if (!issue.productId) issueErrors.productId = "Choose a product";
-    if (!issue.stallId) issueErrors.stallId = "Choose an active stall";
+    if (!issue.stallId) issueErrors.stallId = "Choose a stall";
+    else if (openStalls.find((s) => s.id === issue.stallId)?.status !== "active") issueErrors.stallId = "Activate this stall in Stall Directory before issuing samples";
     if (!isWhole(issue.qty, 1, 1000)) issueErrors.qty = "Enter 1 to 1,000 units";
     if (!issue.source) issueErrors.source = "Choose where the stock comes from";
   }
@@ -82,7 +85,7 @@ export function StallSamplesPage() {
       }),
     onSuccess: async () => {
       const product = products.data?.find((p) => p.id === issue.productId);
-      const stall = activeStalls.find((s) => s.id === issue.stallId);
+      const stall = openStalls.find((s) => s.id === issue.stallId);
       setIssuing(false);
       setTab("all");
       await refresh(`${issue.qty} × ${product?.name ?? "samples"} issued to ${stall?.name ?? "the stall"}`);
@@ -138,14 +141,21 @@ export function StallSamplesPage() {
   const k = list.data?.kpis;
   const canEdit = can("stall-samples", "edit");
   const canCreate = can("stall-samples", "create");
-  const selectedStall = activeStalls.find((s) => s.id === issue.stallId);
+  const selectedStall = openStalls.find((s) => s.id === issue.stallId);
+  const stallRows = list.data?.stalls ?? [];
+  const sampleRows = (list.data?.rows ?? []).filter((s) => !stallId || s.stall.id === stallId);
+  const pickedStall = stallRows.find((s) => s.id === stallId);
+  const setArea = (next: string) => {
+    setAreaId(next);
+    setStallId("");
+  };
 
   return (
     <div className={base.page}>
       <div className={base.intro}>
         <div>
           <div className={base.title}>Product samples</div>
-          <div className={base.sub}>Free product units issued to stalls to hand out. Every unit is tracked until it is distributed, returned or written off.</div>
+          <div className={base.sub}>Live stalls from the directory, then the sample batches issued to them. A stall with no samples yet still appears here.</div>
         </div>
         {canCreate ? (
           <Button
@@ -174,12 +184,70 @@ export function StallSamplesPage() {
         ]}
       />
 
+      <div className={base.cardTitle}>Container stalls</div>
+      <div className={base.sub}>Select a stall to see only its sample batches. Planned and setup stalls are included.</div>
+      <div className={`${base.tableWrap} ${styles.stallPick}`}>
+        <table className={base.table}>
+          <thead>
+            <tr>
+              <th>Stall</th>
+              <th>Area</th>
+              <th>Employee</th>
+              <th>Status</th>
+              <th>Batches</th>
+              <th>Open</th>
+              <th>Units left</th>
+              <th>Handed out</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.isLoading ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className={base.empty}>Loading stalls…</div>
+                </td>
+              </tr>
+            ) : list.isError ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className={base.empty}>{errorText(list.error, "Couldn't load stalls")}</div>
+                </td>
+              </tr>
+            ) : !stallRows.length ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className={base.empty}>{areaId ? "No container stalls in this area." : "No container stalls yet. Create one in Stall Directory."}</div>
+                </td>
+              </tr>
+            ) : (
+              stallRows.map((s) => (
+                <tr key={s.id} data-selected={stallId === s.id || undefined} onClick={() => setStallId(stallId === s.id ? "" : s.id)}>
+                  <td>
+                    <div>{s.name}</div>
+                    <div className={base.muted}>{s.code}</div>
+                  </td>
+                  <td>{s.areaName || <span className={base.muted}>—</span>}</td>
+                  <td>{s.employeeName || <span className={base.muted}>—</span>}</td>
+                  <td>
+                    <Badge label={STALL_STATUS[s.status]?.label ?? s.status} tone={STALL_STATUS[s.status]?.tone ?? "grey"} />
+                  </td>
+                  <td className={styles.num}>{s.allocations}</td>
+                  <td className={styles.num}>{s.active}</td>
+                  <td className={styles.num}>{s.remaining}</td>
+                  <td className={styles.num}>{s.distributed}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
       <Tabs tabs={TABS} value={tab} onChange={setTab} counts={list.data?.tabCounts} />
       <div className={base.filters}>
         <div className={styles.search}>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product, SKU, stall or code" aria-label="Search" />
         </div>
-        <Select value={areaId} onChange={setAreaId}>
+        <Select value={areaId} onChange={setArea}>
           <option value="">All areas</option>
           {(areas.data ?? []).map((a) => (
             <option key={a.id} value={a.id}>
@@ -222,14 +290,20 @@ export function StallSamplesPage() {
                   </div>
                 </td>
               </tr>
-            ) : !list.data?.rows.length ? (
+            ) : !sampleRows.length ? (
               <tr>
                 <td colSpan={9}>
-                  <div className={base.empty}>{q || areaId || tab !== "all" ? "No allocations match this view." : "No samples issued yet."}</div>
+                  <div className={base.empty}>
+                    {pickedStall
+                      ? `No samples issued to ${pickedStall.name} in this view.`
+                      : q || areaId || tab !== "all"
+                        ? "No allocations match this view."
+                        : "No samples issued yet."}
+                  </div>
                 </td>
               </tr>
             ) : (
-              list.data.rows.map((s) => (
+              sampleRows.map((s) => (
                 <tr key={s.id}>
                   <td>
                     <div>{s.code}</div>
@@ -318,8 +392,8 @@ export function StallSamplesPage() {
               onClick={() => {
                 setIssueTouched(true);
                 setIssueError(null);
-                const ok =
-                  issue.productId && issue.stallId && isWhole(issue.qty, 1, 1000) && issue.source;
+                const stallReady = openStalls.find((s) => s.id === issue.stallId)?.status === "active";
+                const ok = issue.productId && stallReady && isWhole(issue.qty, 1, 1000) && issue.source;
                 if (ok) doIssue.mutate();
               }}
             >
@@ -344,12 +418,22 @@ export function StallSamplesPage() {
               ))}
             </Select>
           </Field>
-          <Field label="Stall" error={issueErrors.stallId} hint={selectedStall ? `Employee: ${selectedStall.employeeName ?? "none assigned"}` : undefined} full>
-            <Select value={issue.stallId} onChange={(stallId) => setIssue({ ...issue, stallId })} invalid={!!issueErrors.stallId}>
-              <option value="">{stalls.isLoading ? "Loading stalls…" : "Select an active stall"}</option>
-              {activeStalls.map((s) => (
+          <Field
+            label="Stall"
+            error={issueErrors.stallId}
+            hint={
+              selectedStall
+                ? `Employee: ${selectedStall.employeeName ?? "none assigned"}${selectedStall.status === "active" ? "" : ` · ${STALL_STATUS[selectedStall.status]?.label ?? selectedStall.status}`}`
+                : undefined
+            }
+            full
+          >
+            <Select value={issue.stallId} onChange={(id) => setIssue({ ...issue, stallId: id })} invalid={!!issueErrors.stallId}>
+              <option value="">{stalls.isLoading ? "Loading stalls…" : "Select a stall"}</option>
+              {openStalls.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({s.code}){s.areaName ? ` · ${s.areaName}` : ""}
+                  {s.status === "active" ? "" : ` · ${STALL_STATUS[s.status]?.label ?? s.status}`}
                 </option>
               ))}
             </Select>

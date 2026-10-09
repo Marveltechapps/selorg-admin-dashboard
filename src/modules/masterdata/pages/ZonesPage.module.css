@@ -63,6 +63,8 @@
 }
 .table tr:last-child td { border-bottom: none; }
 .table tr:hover td { background: var(--soft); }
+.table tbody tr { cursor: pointer; }
+.table tr[data-selected] td { background: var(--bsoft, var(--soft)); }
 
 .colorDot {
   display: inline-block;

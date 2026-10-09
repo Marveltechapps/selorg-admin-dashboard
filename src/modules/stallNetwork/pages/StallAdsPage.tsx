@@ -12,6 +12,7 @@ import {
   AD_END_REASONS,
   AD_STATUS,
   AD_TYPES,
+  STALL_STATUS,
   errorText,
   inr,
   stallNetworkApi,
@@ -75,6 +76,7 @@ export function StallAdsPage() {
   const { can } = usePermission();
   const [tab, setTab] = useState<"all" | AdStatus>("all");
   const [q, setQ] = useState("");
+  const [stallId, setStallId] = useState("");
   const deferredQ = useDeferredValue(q);
   const list = useQuery({ queryKey: [...KEY, "ads", tab, deferredQ], queryFn: () => stallNetworkApi.ads({ tab, q: deferredQ }), refetchInterval: 60_000 });
 
@@ -188,13 +190,16 @@ export function StallAdsPage() {
   const endError = !endForm.reason ? "Choose a reason" : endForm.note.trim().length < 5 ? "Add a note (at least 5 characters)" : null;
 
   const k = list.data?.kpis;
+  const stallRows = list.data?.stalls ?? [];
+  const adRows = (list.data?.rows ?? []).filter((a) => !stallId || (a.coveredStallIds ?? []).includes(stallId));
+  const selectedStall = stallRows.find((s) => s.id === stallId);
 
   return (
     <div className={base.page}>
       <div className={base.intro}>
         <div>
           <div className={base.title}>Advertisements</div>
-          <div className={base.sub}>Posters, standees and banners run at stalls for a date window. Draft, publish to stalls, then end when done.</div>
+          <div className={base.sub}>Live stalls from the directory, then the campaigns that run on them. A stall with no ad yet still appears here.</div>
         </div>
         {can("stall-ads", "create") ? (
           <Button variant="primary" onClick={() => open("new")}>
@@ -214,6 +219,64 @@ export function StallAdsPage() {
           { label: "Live budget", value: k ? inr(k.liveBudget) : "—" },
         ]}
       />
+
+      <div className={base.cardTitle}>Container stalls</div>
+      <div className={base.sub}>Select a stall to see only the ads that cover it. Planned and setup stalls are included.</div>
+      <div className={`${base.tableWrap} ${styles.stallPick}`}>
+        <table className={base.table}>
+          <thead>
+            <tr>
+              <th>Stall</th>
+              <th>Area</th>
+              <th>Employee</th>
+              <th>Status</th>
+              <th>Ads</th>
+              <th>Running</th>
+              <th>Scheduled</th>
+              <th>Drafts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.isLoading ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className={base.empty}>Loading stalls…</div>
+                </td>
+              </tr>
+            ) : list.isError ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className={base.empty}>{errorText(list.error, "Couldn't load stalls")}</div>
+                </td>
+              </tr>
+            ) : !stallRows.length ? (
+              <tr>
+                <td colSpan={8}>
+                  <div className={base.empty}>No container stalls yet. Create one in Stall Directory.</div>
+                </td>
+              </tr>
+            ) : (
+              stallRows.map((s) => (
+                <tr key={s.id} data-selected={stallId === s.id || undefined} onClick={() => setStallId(stallId === s.id ? "" : s.id)}>
+                  <td>
+                    <div>{s.name}</div>
+                    <div className={base.muted}>{s.code}</div>
+                  </td>
+                  <td>{s.areaName || <span className={base.muted}>—</span>}</td>
+                  <td>{s.employeeName || <span className={base.muted}>—</span>}</td>
+                  <td>
+                    <Badge label={STALL_STATUS[s.status]?.label ?? s.status} tone={STALL_STATUS[s.status]?.tone ?? "grey"} />
+                  </td>
+                  <td className={styles.num}>{s.ads}</td>
+                  <td className={styles.num}>{s.running}</td>
+                  <td className={styles.num}>{s.scheduled}</td>
+                  <td className={styles.num}>{s.drafts}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} counts={list.data?.tabCounts} />
       <div className={base.filters}>
@@ -255,14 +318,20 @@ export function StallAdsPage() {
                   </div>
                 </td>
               </tr>
-            ) : !list.data?.rows.length ? (
+            ) : !adRows.length ? (
               <tr>
                 <td colSpan={9}>
-                  <div className={base.empty}>{q || tab !== "all" ? "No ads match this view." : "No ads yet. Create one to start a campaign."}</div>
+                  <div className={base.empty}>
+                    {selectedStall
+                      ? `No ads cover ${selectedStall.name} in this view.`
+                      : q || tab !== "all"
+                        ? "No ads match this view."
+                        : "No ads yet. Create one to start a campaign."}
+                  </div>
                 </td>
               </tr>
             ) : (
-              list.data.rows.map((a) => (
+              adRows.map((a) => (
                 <tr key={a.id}>
                   <td>
                     <div>{a.title}</div>
@@ -401,6 +470,7 @@ export function StallAdsPage() {
                   <label key={s.id}>
                     <input type="checkbox" checked={form.stallIds.includes(s.id)} onChange={() => setForm({ ...form, stallIds: toggle(form.stallIds, s.id) })} />
                     {s.name} ({s.code}){s.areaName ? ` · ${s.areaName}` : ""}
+                    {s.status === "active" ? "" : ` · ${STALL_STATUS[s.status]?.label ?? s.status}`}
                   </label>
                 ))}
                 {stalls.data && !stalls.data.length ? <span className={base.muted}>No open stalls.</span> : null}

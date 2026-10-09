@@ -15,6 +15,8 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import type { NotificationEntry } from "@/types/notificationRule";
 import type { Badge as BadgeT, WorkspaceRow } from "@/types/common";
 import styles from "./NotificationsPage.module.css";
@@ -23,6 +25,7 @@ const TABS = ["Templates", "Rules", "Channels", "Delivery log"];
 
 const COLS = ["Name", "Trigger", "Audience", "Channel", "Timing", "Sent 24h", "Delivery", "Status"];
 const LIST_COLS = ["Name", "Trigger", "Audience", "Channel", "Timing", "Delivery", "Status"];
+const LOG_COLS = ["Notification", "Recipient", "Message", "Channel", "Sent", "Outcome", "Status"];
 
 type Sev = "Critical" | "Warning" | "Information" | "Resolved";
 
@@ -42,7 +45,7 @@ function asBadge(status: BadgeT | string | null | undefined): BadgeT {
 function sevOf(text: string): Sev {
   if (/critical|failed|breach|offline|error/i.test(text)) return "Critical";
   if (/warn|delay|pending|low|paused|watch|expir/i.test(text)) return "Warning";
-  if (/resolved|closed|complete|sent|healthy|active/i.test(text)) return "Resolved";
+  if (/resolved|closed|complete|sent|delivered|opened|clicked|healthy|active/i.test(text)) return "Resolved";
   return "Information";
 }
 
@@ -56,12 +59,15 @@ interface AlertRow {
   when: string;
   status: BadgeT;
   entry?: NotificationEntry;
+  outcome?: string;
 }
 
 export function NotificationsPage() {
-  const { data: entries, isLoading, isError, refetch } = useNotificationEntries();
-  const { data: log } = useDeliveryLog();
+  const { data: entries, isLoading, isError, refetch, dataUpdatedAt: entriesUpdatedAt } = useNotificationEntries();
+  const { data: log, dataUpdatedAt: logUpdatedAt } = useDeliveryLog();
+  const connected = useOpsConnection();
   const [tab, setTab] = useState(TABS[0] as string);
+  const isLog = tab === "Delivery log";
   const [view, setView] = useState<ViewMode>("workspace");
   const setActive = useSetNotificationActive();
   const sendTest = useSendTest();
@@ -79,7 +85,8 @@ export function NotificationsPage() {
           col2: String(row[2]),
           col3: String(row[3]),
           col4: String(row[4]),
-          when: String(row[6] ?? "—"),
+          when: String(row[4] ?? "—"),
+          outcome: String(row[6] ?? ""),
           status: asBadge(status as BadgeT | string | null | undefined),
         };
       });
@@ -120,6 +127,11 @@ export function NotificationsPage() {
 
   return (
     <div className={styles.wrap}>
+      <LiveBar
+        connected={connected}
+        updatedAt={isLog ? logUpdatedAt : entriesUpdatedAt}
+        hint={isLog ? "Every notification sent to customers, pickers and riders appears as it goes out" : "Template and rule changes appear as they are saved"}
+      />
       <div className={styles.tiles}>
         {tiles.map((t) => (
           <div key={t.sev} className={styles.tile} style={{ background: TILE_COLOR[t.sev].bg }}>
@@ -144,11 +156,15 @@ export function NotificationsPage() {
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState title={`No ${tab.toLowerCase()} configured`} />
+        <EmptyState title={isLog ? "No notifications sent yet" : `No ${tab.toLowerCase()} configured`} />
       ) : view === "list" ? (
         <RecordsListTable
-          columns={LIST_COLS}
-          rows={rows.map((r): WorkspaceRow => [r.title, r.col1, r.col2, r.col3, r.col4, r.when, r.status])}
+          columns={isLog ? LOG_COLS : LIST_COLS}
+          rows={rows.map((r): WorkspaceRow =>
+            isLog
+              ? [r.title, r.col1, r.col2, r.col3, r.when, r.outcome ?? "—", r.status]
+              : [r.title, r.col1, r.col2, r.col3, r.col4, r.when, r.status]
+          )}
         />
       ) : (
         <div className={styles.list}>
@@ -162,12 +178,24 @@ export function NotificationsPage() {
                 </span>
                 <div className={styles.itemBody}>
                   <div className={styles.itemTitle}>{row.title}</div>
-                  <div className={styles.itemBodyLine}>
-                    {COLS[1]}: {row.col1} · {COLS[2]}: {row.col2}
-                  </div>
-                  <div className={styles.itemMeta}>
-                    {COLS[3]} {row.col3} · {COLS[4]} {row.col4}
-                  </div>
+                  {isLog ? (
+                    <>
+                      <div className={styles.itemBodyLine}>{row.col2}</div>
+                      <div className={styles.itemMeta}>
+                        To {row.col1} · {row.col3}
+                        {row.outcome && row.outcome !== status.label ? ` · ${row.outcome}` : ""}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className={styles.itemBodyLine}>
+                        {COLS[1]}: {row.col1} · {COLS[2]}: {row.col2}
+                      </div>
+                      <div className={styles.itemMeta}>
+                        {COLS[3]} {row.col3} · {COLS[4]} {row.col4}
+                      </div>
+                    </>
+                  )}
                   {canEdit && row.entry && row.entry.kind !== "channel" ? (
                     <div className={styles.actionsRow}>
                       <Button size="sm" onClick={() => toggle(row.entry!)}>
@@ -187,6 +215,8 @@ export function NotificationsPage() {
                           onClick={() =>
                             sendTest.mutate(row.entry!.id, {
                               onSuccess: () => pushToast(`Test sent for ${row.entry!.name}`, "success"),
+                              onError: (err) =>
+                                pushToast(err instanceof Error && err.message ? err.message : "Couldn't send the test notification", "error"),
                             })
                           }
                           isLoading={sendTest.isPending}

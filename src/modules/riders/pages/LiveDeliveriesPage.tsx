@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -28,8 +29,10 @@ interface LiveOrdersResponse {
   orders: LiveOrder[];
   total: number;
   counts: Record<string, number>;
+  avgDelivery?: string;
   page: number;
   limit: number;
+  asOf?: string;
 }
 
 function statusTone(status: string): Tone {
@@ -52,12 +55,13 @@ export function LiveDeliveriesPage() {
   const [tab, setTab] = useState("All");
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
+  const connected = useOpsConnection();
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, refetch, dataUpdatedAt, isFetching } = useQuery({
     queryKey: ["live-orders", tab, search],
     queryFn: () => fetchLiveOrders(tab, search),
-    staleTime: 15_000,
-    refetchInterval: 30_000,
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
   });
 
   const orders = data?.orders ?? [];
@@ -71,8 +75,20 @@ export function LiveDeliveriesPage() {
   if (isLoading) return <CardSkeleton />;
   if (isError) return <ErrorState message="Couldn't load live deliveries." onRetry={() => refetch()} />;
 
+  const updated = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "";
+
   return (
     <div className={styles.wrap}>
+      <div className={styles.liveRow}>
+        <span className={styles.livePill} data-live={connected}>
+          {connected ? "Live" : "Refreshing"}
+          {updated ? ` · ${updated}` : ""}
+          {isFetching && !isLoading ? " · updating" : ""}
+        </span>
+        <span className={styles.liveHint}>Open orders update as riders accept, pick up, and deliver. Delivered and exceptions are today's.</span>
+      </div>
       <Card className={styles.statsCard}>
         <KpiStrip
           moduleId="deliveries"
@@ -82,7 +98,7 @@ export function LiveDeliveriesPage() {
             { value: String(counts["Picked up"] ?? 0), label: "Picked up" },
             { value: String(counts["Assigned"] ?? 0), label: "Assigned" },
             { value: String(counts["Exception"] ?? 0), label: "Exceptions", color: counts["Exception"] ? "var(--red-tx)" : undefined },
-            { value: "—", label: "Avg delivery" },
+            { value: data?.avgDelivery ?? "—", label: "Avg delivery" },
           ]}
         />
       </Card>

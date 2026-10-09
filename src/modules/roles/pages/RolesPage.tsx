@@ -18,6 +18,8 @@ import {
 import { expandGrants, sameGrants, toggleGrant } from "@/modules/roles/grants";
 import { CreateRoleDialog, type CreateRoleValues } from "@/modules/roles/components/CreateRoleDialog";
 import type { RbacModule, RbacRole } from "@/services/roles";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import styles from "./RolesPage.module.css";
 
 const SCOPE_LABEL: Record<RbacRole["scope"], string> = {
@@ -42,6 +44,7 @@ export function RolesPage() {
   const pushToast = useUiStore((s) => s.pushToast);
   const catalog = useRbacCatalog();
   const roles = useRbacRoles();
+  const connected = useOpsConnection();
   const save = useSaveRolePermissions();
   const reset = useResetRole();
   const create = useCreateRole();
@@ -144,13 +147,22 @@ export function RolesPage() {
   }
 
   if (catalog.isLoading || roles.isLoading) return <CardSkeleton />;
-  if (catalog.error || roles.error || !role) {
+  if (!catalog.data || !roles.data || !role) {
     const err = (catalog.error ?? roles.error) as Error | null;
     return <EmptyState title="Roles could not be loaded" description={err?.message ?? "No roles were returned by the server."} />;
   }
 
   return (
     <div className={styles.wrap}>
+      <LiveBar
+        connected={connected}
+        updatedAt={roles.dataUpdatedAt}
+        hint={
+          roles.isError
+            ? "Last refresh failed — showing the previous list"
+            : "Role grants and user counts update when any admin changes them"
+        }
+      />
       <KpiStrip
         moduleId="roles"
         kpis={[

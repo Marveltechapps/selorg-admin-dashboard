@@ -22,6 +22,8 @@ import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { SupportTicket, SupportWorkerKind } from "@/types/supportTicket";
 import type { ModuleId } from "@/constants/nav";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./TicketConsolePage.module.css";
 
 const MODULE_BY_KIND: Record<SupportWorkerKind, ModuleId> = {
@@ -60,7 +62,8 @@ function errMessage(e: unknown) {
 export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
   const moduleId = MODULE_BY_KIND[kind];
   const [mode, setMode] = useState<"tickets" | "chat">("tickets");
-  const { data: tickets, isLoading, isError, refetch } = useSupportTickets(kind);
+  const { data: tickets, isLoading, isError, refetch, dataUpdatedAt } = useSupportTickets(kind);
+  const connected = useOpsConnection();
   const { data: chats } = useWorkerChats(kind);
   const chatUnread = (chats ?? []).reduce((n, c) => n + c.unread, 0);
   const [tab, setTab] = useState(TABS[0] as string);
@@ -196,6 +199,11 @@ export function TicketConsolePage({ kind }: { kind: SupportWorkerKind }) {
           { value: String(waiting), label: "Waiting", color: waiting ? "var(--amber-tx)" : undefined },
           { value: String(escalated), label: "Escalated", color: escalated ? "var(--red-tx)" : undefined },
         ]}
+      />
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint={connected ? `Updates as soon as a ${kind} raises a ticket or anyone replies, assigns or changes its status.` : "Socket reconnecting — refreshing on a short timer."}
       />
 
       <div className={styles.tabs}>
