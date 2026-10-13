@@ -24,9 +24,9 @@ interface GrowthView {
 /** The API reports 0% growth when the previous period is empty, so show the absolute change instead. */
 function growthView(pct: number, current: number, previous: number | undefined, formatAbs: (n: number) => string): GrowthView {
   if (previous === 0) {
-    return current > 0 ? { text: `+${formatAbs(current)}`, color: "var(--brand)" } : { text: formatAbs(0), color: "var(--mu)" };
+    return current > 0 ? { text: `+${formatAbs(current)}`, color: "var(--brand-ink)" } : { text: formatAbs(0), color: "var(--mu)" };
   }
-  return { text: `${pct >= 0 ? "+" : ""}${pct}%`, color: pct >= 0 ? "var(--brand)" : "var(--red-tx)" };
+  return { text: `${pct >= 0 ? "+" : ""}${pct}%`, color: pct >= 0 ? "var(--brand-ink)" : "var(--red-tx)" };
 }
 
 const formatOrderCount = (n: number) => `${n.toLocaleString("en-IN")} ${n === 1 ? "order" : "orders"}`;
@@ -67,7 +67,7 @@ interface StoreOperationsDto {
 
 function mapStoreRow(s: StoreOperationsDto): StoreOpsRow {
   const sla = s.slaPct;
-  const slaColor = sla == null ? "var(--mu)" : sla >= 95 ? "var(--brand)" : sla >= 90 ? "var(--amber-tx)" : "var(--red-tx)";
+  const slaColor = sla == null ? "var(--mu)" : sla >= 95 ? "var(--brand-ink)" : sla >= 90 ? "var(--amber-tx)" : "var(--red-tx)";
   const [status, badgeTone]: [string, StoreOpsRow["badgeTone"]] = !s.isActive
     ? ["Offline", "red"]
     : sla != null && sla < 90
@@ -219,7 +219,7 @@ export const realDashboardService: DashboardService = {
           label: "Active customers",
           value: m ? m.activeUsers.toLocaleString("en-IN") : "—",
           delta: m ? formatDelta(m.usersGrowth, "vs prev period") : "Unavailable",
-          deltaColor: m && m.usersGrowth >= 0 ? "var(--brand)" : "var(--red-tx)",
+          deltaColor: m && m.usersGrowth >= 0 ? "var(--brand-ink)" : "var(--red-tx)",
           icon: "active",
         },
       ],
@@ -228,8 +228,8 @@ export const realDashboardService: DashboardService = {
         { label: "Total orders", value: m ? m.totalOrders.toLocaleString("en-IN") : "—" },
         { label: "Revenue", value: m ? formatRupees(m.totalRevenue) : "—" },
         { label: "Avg order value", value: m ? `₹${m.averageOrderValue}` : "—" },
-        { label: "Fulfilment rate", value: o ? `${o.orderFulfillmentRate}%` : "—", color: o && o.orderFulfillmentRate >= 90 ? "var(--brand)" : "var(--red-tx)" },
-        { label: "Cancellation rate", value: o ? `${o.cancellationRate}%` : "—", color: o && o.cancellationRate <= 5 ? "var(--brand)" : "var(--red-tx)" },
+        { label: "Fulfilment rate", value: o ? `${o.orderFulfillmentRate}%` : "—", color: o && o.orderFulfillmentRate >= 90 ? "var(--brand-ink)" : "var(--red-tx)" },
+        { label: "Cancellation rate", value: o ? `${o.cancellationRate}%` : "—", color: o && o.cancellationRate <= 5 ? "var(--brand-ink)" : "var(--red-tx)" },
         { label: "Orders growth", value: ordersGrowth?.text ?? "—", color: ordersGrowth?.color ?? "var(--mu)" },
       ],
 

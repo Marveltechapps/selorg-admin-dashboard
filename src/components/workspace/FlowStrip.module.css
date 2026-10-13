@@ -47,7 +47,7 @@
 }
 .dot[data-done="true"] {
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
 }
 .dot[data-current="true"] {
   background: var(--amber-bg);

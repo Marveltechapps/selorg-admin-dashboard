@@ -32,8 +32,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .tabsSpacer {
@@ -128,7 +128,7 @@
   flex: 0 0 32px;
   border-radius: 10px;
   background: var(--soft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -196,7 +196,7 @@
   flex: 0 0 40px;
   border-radius: 12px;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;

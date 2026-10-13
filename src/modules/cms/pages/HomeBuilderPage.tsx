@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useEffect, useMemo, useState } from "react";
 import {
   useCreateHomeSection,
@@ -492,7 +493,7 @@ export function HomeBuilderPage() {
                   <i />
                   <i />
                 </span>
-                <span className={styles.browserUrl}>selorg.in</span>
+                <span className={styles.browserUrl}>{brand.storefrontHost}</span>
               </div>
               <div className={styles.webHeader}>
                 <span className={styles.webLogo}>S</span>

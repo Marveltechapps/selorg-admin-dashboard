@@ -22,7 +22,7 @@
   background: var(--card);
   color: var(--tx);
 }
-.search:focus { outline: none; border-color: var(--brand); }
+.search:focus { outline: none; border-color: var(--brand-line); }
 
 .filter {
   padding: 6px 10px;
@@ -33,7 +33,7 @@
   color: var(--tx);
   cursor: pointer;
 }
-.filter:focus { outline: none; border-color: var(--brand); }
+.filter:focus { outline: none; border-color: var(--brand-line); }
 
 .spacer { flex: 1; }
 
@@ -124,7 +124,7 @@
   width: 100%;
   box-sizing: border-box;
 }
-.input:focus { outline: none; border-color: var(--brand); }
+.input:focus { outline: none; border-color: var(--brand-line); }
 
 .colorRow {
   display: flex;

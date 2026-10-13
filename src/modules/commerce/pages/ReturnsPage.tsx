@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
@@ -68,7 +69,7 @@ const STATUS_BADGE: Record<string, { label: string; tone: Tone }> = {
 };
 
 const METHOD_LABEL: Record<string, string> = {
-  wallet: "Selorg Wallet",
+  wallet: `${brand.name} Wallet`,
   bank_transfer: "Bank transfer",
   original_payment: "Original payment",
   manual: "Manual",
@@ -148,7 +149,7 @@ export function ReturnsPage() {
       const label = refund.orderNumber || "Refund";
       const message = {
         approve: `${label} refund approved`,
-        initiate: refund.refundMethod === "wallet" ? `${rupees(refund.amount)} credited to ${refund.customerName}'s Selorg Wallet` : `${label}: Worldline is refunding the customer's bank`,
+        initiate: refund.refundMethod === "wallet" ? `${rupees(refund.amount)} credited to ${refund.customerName}'s ${brand.name} Wallet` : `${label}: Worldline is refunding the customer's bank`,
         complete: `${label} marked refunded`,
         reject: `${label} refund rejected`,
       }[kind];
@@ -186,10 +187,10 @@ export function ReturnsPage() {
     { label: "Total refunds", value: String(summary?.total ?? all.length) },
     { label: "Pending",       value: String(summary?.pending ?? count("pending")), color: "var(--amber-tx)" },
     { label: "Approved",      value: String(summary?.approved ?? count("approved")) },
-    { label: "Refunded",      value: String(summary?.completed ?? count("completed")), color: "var(--brand)" },
+    { label: "Refunded",      value: String(summary?.completed ?? count("completed")), color: "var(--brand-ink)" },
     { label: "Rejected",      value: String(summary?.rejected ?? count("rejected")), color: "var(--red-tx)" },
     { label: "Pending value", value: rupees(summary?.pendingAmount ?? sum("pending")) },
-    { label: "Refunded amount", value: rupees(summary?.completedAmount ?? sum("completed")), color: "var(--brand)" },
+    { label: "Refunded amount", value: rupees(summary?.completedAmount ?? sum("completed")), color: "var(--brand-ink)" },
     { label: "Rejected amount", value: rupees(summary?.rejectedAmount ?? sum("rejected")), color: "var(--red-tx)" },
   ];
 
@@ -197,7 +198,7 @@ export function ReturnsPage() {
     ? pending.kind === "approve"
       ? { title: `Approve ${rupees(pending.refund.amount)} refund?`, description: `${pending.refund.customerName} is notified that the refund for ${pending.refund.orderNumber} is approved.`, confirm: "Approve" }
       : pending.refund.refundMethod === "wallet"
-        ? { title: `Credit ${rupees(pending.refund.amount)} to Selorg Wallet?`, description: `The money is added to ${pending.refund.customerName}'s wallet immediately and they are notified.`, confirm: "Credit wallet" }
+        ? { title: `Credit ${rupees(pending.refund.amount)} to ${brand.name} Wallet?`, description: `The money is added to ${pending.refund.customerName}'s wallet immediately and they are notified.`, confirm: "Credit wallet" }
         : { title: `Refund ${rupees(pending.refund.amount)} via Worldline?`, description: `Worldline sends the money back to ${pending.refund.customerName}'s bank account.`, confirm: "Refund" }
     : null;
 

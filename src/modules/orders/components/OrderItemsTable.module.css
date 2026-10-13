@@ -115,7 +115,7 @@
 }
 .scanResult {
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .scanResult[data-warn="true"] {
   color: var(--amber-tx);

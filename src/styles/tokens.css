@@ -7,6 +7,14 @@
   --soft: #f2f4f7;
   --brand: #1e8e43;
   --bsoft: #e8f5ec;
+  /* Brand-coloured text on cards/background; partner brands may differ from --brand. */
+  --brand-ink: var(--brand);
+  --brand-ink-hover: #166f35;
+  /* Brand-coloured borders, outlines and focus rings. */
+  --brand-line: var(--brand);
+  /* Text and icons drawn on a --brand fill. */
+  --on-brand: #fff;
+  --brand-shadow-rgb: 30 142 67;
   --shadow: 0 1px 2px rgba(23, 32, 45, 0.04), 0 8px 24px rgba(23, 32, 45, 0.05);
 
   --amber-bg: #fdf4e3;
@@ -53,11 +61,11 @@ body {
 }
 
 a {
-  color: var(--brand);
+  color: var(--brand-ink);
   text-decoration: none;
 }
 a:hover {
-  color: #166f35;
+  color: var(--brand-ink-hover);
 }
 
 button,

@@ -24,8 +24,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .grid {
@@ -75,7 +75,7 @@
   font-weight: 700;
 }
 .change[data-tone="green"] {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .change[data-tone="red"] {
   color: var(--red-tx);

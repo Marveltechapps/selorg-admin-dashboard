@@ -32,8 +32,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .modeSwitch {
@@ -62,7 +62,7 @@
 }
 .modeBtn[data-active="true"] {
   background: var(--card);
-  color: var(--brand);
+  color: var(--brand-ink);
   box-shadow: var(--shadow);
 }
 
@@ -106,7 +106,7 @@
 }
 .queueRow[data-selected="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .queueTop {

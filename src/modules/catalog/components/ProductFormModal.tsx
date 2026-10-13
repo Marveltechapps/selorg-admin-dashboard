@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Printer, Trash2 } from "lucide-react";
@@ -315,7 +316,7 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
             </div>
             <div>
               <FieldLabel>Brand Code</FieldLabel>
-              <Input value={form.brandCode ?? ""} onChange={(e) => set("brandCode", e.target.value)} placeholder="e.g. Selorg" />
+              <Input value={form.brandCode ?? ""} onChange={(e) => set("brandCode", e.target.value)} placeholder={`e.g. ${brand.name}`} />
             </div>
             <div>
               <FieldLabel>Mfg SKU Code</FieldLabel>

@@ -40,7 +40,7 @@
 
 .storeSelect:focus,
 .datePicker:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .totalCount {
@@ -73,14 +73,14 @@
 }
 
 .tab:hover {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .tabActive {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .tabCount {
@@ -202,8 +202,8 @@
 }
 
 .pageBtn:hover:not(:disabled) {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .pageBtn:disabled {
@@ -603,9 +603,9 @@
   font-family: inherit;
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid var(--brand);
+  border: 1px solid var(--brand-line);
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   cursor: pointer;
 }
 
@@ -770,7 +770,7 @@
   border-radius: 8px;
   border: none;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   font-size: 12px;
   font-weight: 700;
   font-family: inherit;
@@ -794,9 +794,9 @@
 .manualAssignBtn {
   padding: 7px 14px;
   border-radius: 8px;
-  border: 1px solid var(--brand);
+  border: 1px solid var(--brand-line);
   background: var(--card);
-  color: var(--brand);
+  color: var(--brand-ink);
   font-size: 12px;
   font-weight: 700;
   font-family: inherit;
@@ -864,7 +864,7 @@
   height: 30px;
   border-radius: 50%;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;

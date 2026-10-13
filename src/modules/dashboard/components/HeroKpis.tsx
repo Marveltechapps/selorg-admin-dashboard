@@ -1,10 +1,11 @@
 import { ShoppingCart, IndianRupee, Clock, Target } from "lucide-react";
 import type { HeroKpi } from "@/modules/dashboard/types";
 import styles from "./HeroKpis.module.css";
+import { brand } from "@/brands";
 
 const ICONS = { orders: ShoppingCart, revenue: IndianRupee, active: Clock, sla: Target };
 const DOT_COLORS: Record<HeroKpi["icon"], string> = {
-  orders: "#1e8e43",
+  orders: brand.chartPrimary,
   revenue: "#3b7fc4",
   active: "#c78a1e",
   sla: "#8a5cd6",
@@ -19,7 +20,10 @@ export function HeroKpis({ kpis }: { kpis: HeroKpi[] }) {
           <div key={k.label} className={styles.card}>
             <div className={styles.top}>
               <div className={styles.label}>{k.label}</div>
-              <span className={styles.dot} style={{ background: DOT_COLORS[k.icon] }}>
+              <span
+                className={styles.dot}
+                style={k.icon === "orders" ? { background: DOT_COLORS[k.icon], color: "var(--on-brand)" } : { background: DOT_COLORS[k.icon] }}
+              >
                 <Icon size={18} strokeWidth={1.7} />
               </span>
             </div>

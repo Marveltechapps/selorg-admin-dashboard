@@ -1,0 +1,22 @@
+/*
+ * Sodakku primary #F3E008. White on it is unreadable (1.36:1), so text on the
+ * yellow is #1A1A1A, and brand-coloured text on white uses the logo navy #0D4D96.
+ * Tints and the darker line/hover shades are derived until design confirms them.
+ */
+:root {
+  --brand: #f3e008;
+  --bsoft: #fdfada;
+  --brand-ink: #0d4d96;
+  --brand-ink-hover: #0a3a70;
+  --brand-line: #c2b306;
+  --on-brand: #1a1a1a;
+  --brand-shadow-rgb: 194 179 6;
+}
+
+[data-om-theme="dark"] {
+  --brand: #f3e008;
+  --bsoft: #2e2a06;
+  --brand-ink: #f3e008;
+  --brand-ink-hover: #fff27a;
+  --brand-line: #f3e008;
+}

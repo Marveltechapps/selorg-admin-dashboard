@@ -28,7 +28,7 @@
   background: var(--mu);
 }
 
-.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"] { color: var(--brand-ink); }
 .livePill[data-live="true"]::before { background: var(--brand); }
 
 .headerRow {
@@ -85,7 +85,7 @@
 }
 .queueRow[data-selected="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .queueTop {
@@ -237,7 +237,7 @@
   margin-top: 2px;
 }
 .lineFigValue[data-tone="brand"] {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .lineFigValue[data-tone="red"] {
   color: var(--red-tx);
@@ -284,7 +284,7 @@
   transition: border-color 0.14s ease;
 }
 .actionBtn:hover {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 .actionBtn:disabled {
   cursor: not-allowed;
@@ -292,8 +292,8 @@
 }
 .actionBtn[data-variant="primary"] {
   background: var(--brand);
-  border-color: var(--brand);
-  color: #fff;
+  border-color: var(--brand-line);
+  color: var(--on-brand);
 }
 .actionBtn[data-variant="danger"] {
   background: var(--red-bg, #fdecec);
@@ -380,7 +380,7 @@
 }
 .step[data-done="true"] .stepDot {
   background: var(--brand);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .stepLabel {
@@ -476,7 +476,7 @@
 .filterBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .filterSelect { height: 32px; padding: 0 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--card); color: var(--tx); font-size: 12px; font-weight: 600; font-family: inherit; }
 .tabChip { padding: 7px 13px; border: 1px solid var(--bd); border-radius: 20px; background: var(--card); color: var(--mu); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
-.tabChip[data-active="true"] { background: var(--bsoft); border-color: var(--brand); color: var(--brand); }
+.tabChip[data-active="true"] { background: var(--bsoft); border-color: var(--brand-line); color: var(--brand-ink); }
 
 .lineHead, .lineRow { display: grid; grid-template-columns: 2.2fr 0.8fr 0.9fr 0.9fr 0.8fr 1fr; align-items: center; gap: 8px; padding: 8px 4px; font-size: 12px; }
 .lineHead { color: var(--mu); font-weight: 700; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--bd); }
@@ -488,7 +488,7 @@
 .batchInput { max-width: 110px; }
 .warnText { color: var(--amber-tx); font-weight: 700; }
 .rejectNote { color: var(--red-tx); font-size: 12px; font-weight: 600; margin: 8px 0; }
-.doneNote { color: var(--brand); font-size: 12px; font-weight: 600; margin: 8px 0; }
+.doneNote { color: var(--brand-ink); font-size: 12px; font-weight: 600; margin: 8px 0; }
 .actionBar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
 .form { display: flex; flex-direction: column; gap: 10px; }

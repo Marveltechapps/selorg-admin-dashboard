@@ -28,11 +28,11 @@
 
 .primary {
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
 }
 .primary:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(30, 142, 67, 0.3);
+  box-shadow: 0 10px 24px rgb(var(--brand-shadow-rgb) / 0.3);
 }
 
 .secondary {
@@ -41,8 +41,8 @@
   color: var(--tx);
 }
 .secondary:not(:disabled):hover {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .ghost {

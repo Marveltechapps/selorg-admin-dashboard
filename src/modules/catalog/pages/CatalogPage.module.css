@@ -28,8 +28,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .productGrid {
@@ -226,7 +226,7 @@
   outline: none;
 }
 .searchInput:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 .searchInput::placeholder {
   color: var(--mu);
@@ -246,7 +246,7 @@
   cursor: pointer;
 }
 .warehouseFilter:focus {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-line);
   outline-offset: 1px;
 }
 

@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
@@ -301,7 +302,7 @@ export function PaymentsPage() {
         title={`Mark ${reconciling?.orderNumber ?? ""} COD reconciled?`}
         description={
           reconciling
-            ? `Confirms ₹${reconciling.amount.toLocaleString("en-IN")} cash from ${reconciling.riderName || "the rider"} has reached Selorg. The amount leaves the rider's cash in hand and the payment moves to COD collected.`
+            ? `Confirms ₹${reconciling.amount.toLocaleString("en-IN")} cash from ${reconciling.riderName || "the rider"} has reached ${brand.name}. The amount leaves the rider's cash in hand and the payment moves to COD collected.`
             : undefined
         }
         confirmLabel="Mark reconciled"

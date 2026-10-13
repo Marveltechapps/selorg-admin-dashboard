@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { getToken } from "@/lib/apiClient";
 
 const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
@@ -175,7 +176,7 @@ export async function downloadMastersheetTemplate(): Promise<void> {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "selorg_mastersheet_template.xlsx";
+  a.download = `${brand.key}_mastersheet_template.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

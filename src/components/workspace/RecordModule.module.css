@@ -61,8 +61,8 @@
 }
 .chip[data-active="true"] {
   background: var(--brand);
-  color: #fff;
-  border-color: var(--brand);
+  color: var(--on-brand);
+  border-color: var(--brand-line);
 }
 
 .chipCount {
@@ -115,7 +115,7 @@
   outline: none;
 }
 .control:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
   box-shadow: 0 0 0 3px var(--bsoft);
 }
 
@@ -172,7 +172,7 @@ textarea.control {
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-ink);
   cursor: pointer;
 }
 .linkBtn:disabled {

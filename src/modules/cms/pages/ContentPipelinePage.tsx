@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useContentItems, useCreateContent, useSetContentStage } from "@/modules/cms/hooks/useContent";
@@ -130,8 +131,7 @@ export function ContentPipelinePage() {
     <div className={styles.wrap}>
       <Card className={styles.hintCard}>
         <p className={styles.hint}>
-          One content pipeline for all five Selorg surfaces — pick a surface, then move each item Draft → In review →
-          Approved → Scheduled → Published → Archived.
+          {`One content pipeline for all five ${brand.name} surfaces — pick a surface, then move each item Draft → In review → Approved → Scheduled → Published → Archived.`}
         </p>
       </Card>
 

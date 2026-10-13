@@ -42,8 +42,8 @@
 }
 .sidebarItem[data-active="true"] {
   background: var(--brand);
-  border-color: var(--brand);
-  color: #fff;
+  border-color: var(--brand-line);
+  color: var(--on-brand);
 }
 
 .content {
@@ -131,7 +131,7 @@
 }
 .rowStatus[data-tone="green"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .rowStatus[data-tone="amber"] {
   background: var(--amber-bg);
@@ -159,5 +159,5 @@
   transition: border-color 0.14s ease;
 }
 .configureBtn:hover {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }

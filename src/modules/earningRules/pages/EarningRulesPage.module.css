@@ -45,8 +45,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .board {
@@ -76,7 +76,7 @@
 }
 .listRow[data-selected="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .listTop {
@@ -101,7 +101,7 @@
 .detail {
   flex: 2 1 420px;
   padding: 20px 22px;
-  border-left: 3px solid var(--brand);
+  border-left: 3px solid var(--brand-line);
 }
 
 .detailHeader {
@@ -153,7 +153,7 @@
 .formulaLabel {
   font-size: 10px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-ink);
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }

@@ -81,7 +81,7 @@
   cursor: pointer;
 }
 .storeSelect:focus {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-line);
   outline-offset: 1px;
 }
 
@@ -260,7 +260,7 @@
 .qtyInput {
   width: 70px;
   padding: 4px 7px;
-  border: 1px solid var(--brand);
+  border: 1px solid var(--brand-line);
   border-radius: 6px;
   font-size: 12.5px;
   font-family: var(--font-mono);
@@ -268,7 +268,7 @@
   color: var(--tx);
 }
 .qtyInput:focus {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-line);
   outline-offset: 1px;
 }
 
@@ -359,9 +359,9 @@
   box-sizing: border-box;
 }
 .input:focus {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-line);
   outline-offset: 1px;
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 /* ── Product search in dialog ────────────────────────────── */
@@ -390,9 +390,9 @@
   color: var(--tx);
 }
 .searchInput:focus {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-line);
   outline-offset: 1px;
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .productList {

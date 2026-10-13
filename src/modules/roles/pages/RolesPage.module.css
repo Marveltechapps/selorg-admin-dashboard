@@ -96,8 +96,8 @@
 }
 .roleItem[data-active="true"] {
   background: var(--brand);
-  border-color: var(--brand);
-  color: #fff;
+  border-color: var(--brand-line);
+  color: var(--on-brand);
 }
 
 .matrixCard {
@@ -224,7 +224,7 @@
 }
 .permMark[data-on="true"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .roleMeta {

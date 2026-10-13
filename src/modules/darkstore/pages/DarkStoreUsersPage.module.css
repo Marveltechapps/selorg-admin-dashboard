@@ -151,7 +151,7 @@
   border-radius: 50%;
   background: var(--mu);
 }
-.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"] { color: var(--brand-ink); }
 .livePill[data-live="true"]::before { background: var(--brand); }
 
 .liveCard { padding: 14px 16px; }

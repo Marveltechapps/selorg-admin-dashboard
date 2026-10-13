@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -45,7 +46,7 @@ export function ReportExportButton({
     try {
       await downloadFile(
         `/api/v1/admin/analytics/export?format=${format}&range=${range}&report=${report}`,
-        `selorg-${report}-${range}.${format}`,
+        `${brand.key}-${report}-${range}.${format}`,
       );
       pushToast(`${format.toUpperCase()} report downloaded`, "success");
     } catch (err) {

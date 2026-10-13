@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/Badge";
@@ -102,7 +103,7 @@ export function MyRecordsPage() {
         <div>
           <div className={styles.title}>My records</div>
           <div className={styles.sub}>
-            Log the customer, whether they downloaded the Selorg app, and whether they placed an order.
+            {`Log the customer, whether they downloaded the ${brand.name} app, and whether they placed an order.`}
           </div>
         </div>
         {canCreate ? (

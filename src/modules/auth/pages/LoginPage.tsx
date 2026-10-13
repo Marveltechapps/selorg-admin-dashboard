@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
@@ -47,10 +48,10 @@ export function LoginPage() {
     <div className={styles.wrap}>
       <div className={styles.brand}>
         <div className={styles.brandTop}>
-          <img src="/selorg-admin-logo.png" alt="Selorg Admin" className={styles.mark} />
+          <img src={brand.logo} alt={brand.consoleTitle} className={styles.mark} />
           <div>
-            <div className={styles.brandName}>Selorg</div>
-            <div className={styles.brandSub}>Dark store operations</div>
+            <div className={styles.brandName}>{brand.name}</div>
+            <div className={styles.brandSub}>{brand.loginSub}</div>
           </div>
         </div>
         <div className={styles.pitch}>
@@ -68,13 +69,13 @@ export function LoginPage() {
         <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className={styles.formTitle}>Sign in</div>
           <div className={styles.formSub}>
-            Use your Selorg work account. Access is scoped to your role.
+            {`Use your ${brand.name} work account. Access is scoped to your role.`}
           </div>
 
           <FieldLabel>Work email</FieldLabel>
           <Input
             type="email"
-            placeholder="arun@selorg.in"
+            placeholder={brand.emailPlaceholders.login}
             autoComplete="username"
             error={errors.email?.message}
             {...register("email")}

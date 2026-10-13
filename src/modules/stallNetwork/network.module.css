@@ -104,7 +104,7 @@
 }
 
 .livePill[data-live="true"] {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .livePill[data-live="true"]::before {

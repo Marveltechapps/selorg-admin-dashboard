@@ -19,7 +19,7 @@
   outline: none;
 }
 .search:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
   background: var(--card);
 }
 

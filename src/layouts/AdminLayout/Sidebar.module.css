@@ -119,8 +119,8 @@
   color: var(--mu);
 }
 .collapseBtn:hover {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .nav {
@@ -199,7 +199,7 @@
 
 .itemActive {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   font-weight: 700;
 }
 

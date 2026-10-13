@@ -55,7 +55,7 @@
 }
 .row[data-selected="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 .row[data-rail="red"] {
   border-left-color: var(--red-tx);
@@ -67,7 +67,7 @@
   border-left-color: var(--blue-tx);
 }
 .row[data-rail="green"] {
-  border-left-color: var(--brand);
+  border-left-color: var(--brand-line);
 }
 
 .top {

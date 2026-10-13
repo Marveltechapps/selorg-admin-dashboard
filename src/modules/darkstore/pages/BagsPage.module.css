@@ -31,7 +31,7 @@
 }
 .dateInput:focus,
 .filterSelect:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .clearBtn {
@@ -48,8 +48,8 @@
 }
 .clearBtn:hover {
   background: var(--bsoft);
-  color: var(--brand);
-  border-color: var(--brand);
+  color: var(--brand-ink);
+  border-color: var(--brand-line);
 }
 
 .tabs {
@@ -72,8 +72,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .tabCount {
@@ -148,7 +148,7 @@
   margin-top: 6px;
 }
 .remaining[data-done="true"] {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .barcode {

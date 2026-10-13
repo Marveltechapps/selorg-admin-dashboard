@@ -23,7 +23,7 @@
   flex: 0 0 26px;
   border-radius: 8px;
   background: var(--soft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;

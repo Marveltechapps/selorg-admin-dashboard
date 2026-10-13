@@ -99,8 +99,8 @@
 }
 .chip[data-active="true"] {
   background: var(--brand);
-  color: #fff;
-  border-color: var(--brand);
+  color: var(--on-brand);
+  border-color: var(--brand-line);
 }
 
 .spacer {
@@ -134,7 +134,7 @@
 }
 .search:focus,
 .select:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .bulkBar {
@@ -143,7 +143,7 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  border: 1px solid var(--brand);
+  border: 1px solid var(--brand-line);
   background: var(--bsoft);
   border-radius: 12px;
 }
@@ -151,7 +151,7 @@
 .bulkCount {
   font-size: 12px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-ink);
   margin-right: auto;
 }
 
@@ -187,8 +187,8 @@
   transition: border-color 0.16s ease, transform 0.16s ease;
 }
 .recordCard:hover {
-  border-color: var(--brand);
-  border-left-color: var(--rail, var(--brand));
+  border-color: var(--brand-line);
+  border-left-color: var(--rail, var(--brand-line));
 }
 
 .cardTop {
@@ -294,7 +294,7 @@
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: var(--brand);
+  color: var(--brand-ink);
   cursor: pointer;
 }
 .linkBtn[data-danger="true"] {
@@ -328,11 +328,11 @@
 }
 .slot[data-filled="true"] {
   background: var(--bsoft);
-  border: 1px solid var(--brand);
+  border: 1px solid var(--brand-line);
 }
 .slot[data-hub="true"] {
   background: var(--brand);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .alertRow {
@@ -424,7 +424,7 @@
 }
 .listItem[data-selected="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .avatar {
@@ -433,7 +433,7 @@
   flex: 0 0 34px;
   border-radius: 50%;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -524,7 +524,7 @@
 }
 .legDot[data-state="done"] {
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
 }
 .legDot[data-state="now"] {
   background: var(--amber-tx);
@@ -602,7 +602,7 @@
 }
 .stopCard[data-next="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 /* ---------- lanes (triage / campaign) ---------- */
@@ -691,7 +691,7 @@
 }
 .stagePill[data-done="true"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .nextLine {
@@ -768,7 +768,7 @@
 }
 .callout[data-tone="green"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .callout[data-tone="amber"] {
   background: var(--amber-bg);
@@ -810,7 +810,7 @@
 }
 .checkMark[data-ok="true"] {
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
 }
 
 .timelineRow {
@@ -854,7 +854,7 @@
   text-align: left;
 }
 .linkRow:hover .linkRef {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .linkRef {
   font-weight: 700;
@@ -876,7 +876,7 @@
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 /* ---------- dialogs ---------- */
@@ -913,7 +913,7 @@
   outline: none;
 }
 .control:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
   box-shadow: 0 0 0 3px var(--bsoft);
 }
 textarea.control {

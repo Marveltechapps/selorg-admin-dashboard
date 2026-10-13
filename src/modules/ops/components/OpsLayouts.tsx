@@ -663,7 +663,7 @@ function Lanes({
         const items = rows.filter((r) => laneOf(r) === lane.name);
         return (
           <div key={lane.name} className={styles.lane}>
-            <div className={styles.laneHead} style={{ background: `var(--${lane.tone === "green" ? "bsoft" : lane.tone + "-bg"})`, color: lane.tone === "green" ? "var(--brand)" : `var(--${lane.tone}-tx)` }}>
+            <div className={styles.laneHead} style={{ background: `var(--${lane.tone === "green" ? "bsoft" : lane.tone + "-bg"})`, color: lane.tone === "green" ? "var(--brand-ink)" : `var(--${lane.tone}-tx)` }}>
               <span>{lane.name}</span>
               <span className={styles.mono}>{items.length}</span>
             </div>

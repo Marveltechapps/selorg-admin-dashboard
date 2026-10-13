@@ -33,7 +33,7 @@
 }
 
 .live[data-on="true"] {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .liveDot {
@@ -73,7 +73,7 @@
 }
 
 .cardTitle:hover {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .count {
@@ -110,14 +110,14 @@
 }
 
 .step:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-line);
   outline-offset: 1px;
 }
 
 .step[data-active="true"] {
-  color: #fff;
+  color: var(--on-brand);
   background: var(--brand);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .stepCount {
@@ -133,7 +133,7 @@
 }
 
 .rowLink:hover .rowTitle {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .list {

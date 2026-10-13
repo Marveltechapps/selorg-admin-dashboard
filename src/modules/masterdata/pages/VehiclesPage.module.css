@@ -104,7 +104,7 @@
   width: 100%;
   box-sizing: border-box;
 }
-.input:focus { outline: none; border-color: var(--brand); }
+.input:focus { outline: none; border-color: var(--brand-line); }
 
 .dialogFooter {
   display: flex;

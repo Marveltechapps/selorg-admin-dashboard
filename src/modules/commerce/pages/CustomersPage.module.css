@@ -24,8 +24,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .customerGrid {
@@ -46,7 +46,7 @@
 }
 
 .customerCardBtn:hover .customerCard {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .customerCardBtn {
@@ -61,7 +61,7 @@
   border-radius: 12px;
 }
 .customerCardBtn[data-selected="true"] .customerCard {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
   background: var(--bsoft);
 }
 
@@ -93,7 +93,7 @@
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .statRow {

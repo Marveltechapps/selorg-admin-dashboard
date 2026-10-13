@@ -5,6 +5,7 @@ import { router } from "@/app/router/router";
 import { QueryProvider } from "@/app/providers/QueryProvider";
 import { ThemeProvider } from "@/app/providers/ThemeProvider";
 import "@/styles/tokens.css";
+import "@brand/theme.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

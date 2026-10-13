@@ -15,7 +15,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  border-left: 3px solid var(--brand);
+  border-left: 3px solid var(--brand-line);
 }
 
 .releaseTitle {
@@ -50,8 +50,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .list {
@@ -112,7 +112,7 @@
   background: var(--bsoft);
 }
 .metric[data-emphasis="true"] .metricValue {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .metricValue {
@@ -195,5 +195,5 @@
 
 .lineNet {
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-ink);
 }

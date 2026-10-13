@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
@@ -662,7 +663,7 @@ export function SupportPage() {
             Refund to
             <select className={styles.faqInput} value={refundMethod} onChange={(e) => setRefundMethod(e.target.value as "original_payment" | "wallet")}>
               <option value="original_payment">Original payment method</option>
-              <option value="wallet">Selorg Wallet</option>
+              <option value="wallet">{`${brand.name} Wallet`}</option>
             </select>
           </label>
           <label className={styles.faqLabel}>

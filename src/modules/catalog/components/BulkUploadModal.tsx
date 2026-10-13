@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useRef, useState } from "react";
 import { Upload, FileSpreadsheet, AlertCircle, CheckCircle, Download, Loader } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -38,7 +39,7 @@ export function BulkUploadModal({ open, onOpenChange, onUpload, isLoading, resul
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "selorg_product_upload_template.xlsx";
+      a.download = `${brand.key}_product_upload_template.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -83,7 +84,7 @@ export function BulkUploadModal({ open, onOpenChange, onUpload, isLoading, resul
       open={open}
       onOpenChange={(o) => { if (!o) handleClose(); }}
       title="Bulk upload products"
-      description="Upload the SKU Master sheet from the Selorg mastersheet (.xlsx). Up to 2,000 products per upload."
+      description={`Upload the SKU Master sheet from the ${brand.name} mastersheet (.xlsx). Up to 2,000 products per upload.`}
       footer={
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
           <Button size="sm" variant="secondary" onClick={handleClose} disabled={isLoading}>

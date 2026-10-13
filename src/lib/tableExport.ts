@@ -70,7 +70,7 @@ function clip(value: string, width: number, size: number) {
   return plain.length > max ? `${plain.slice(0, Math.max(1, max - 3))}...` : plain;
 }
 
-function pdfBytes(title: string, columns: string[], rows: string[][]): Uint8Array {
+function pdfBytes(title: string, columns: string[], rows: string[][]): Uint8Array<ArrayBuffer> {
   const pageW = 842;
   const pageH = 595;
   const margin = 32;
@@ -84,7 +84,7 @@ function pdfBytes(title: string, columns: string[], rows: string[][]): Uint8Arra
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0) || 1;
   const widths = weights.map((weight) => (weight / weightSum) * usable);
   const capacity = Math.max(1, Math.floor((pageH - margin - 48) / rowH));
-  const chunks: string[][] = [];
+  const chunks: string[][][] = [];
   if (rows.length === 0) chunks.push([]);
   for (let i = 0; i < rows.length; i += capacity) chunks.push(rows.slice(i, i + capacity));
 

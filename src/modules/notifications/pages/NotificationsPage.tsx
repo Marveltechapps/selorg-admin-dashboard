@@ -33,7 +33,7 @@ const TILE_COLOR: Record<Sev, { c: string; bg: string }> = {
   Critical: { c: "var(--red-tx)", bg: "var(--red-bg)" },
   Warning: { c: "var(--amber-tx)", bg: "var(--amber-bg)" },
   Information: { c: "var(--blue-tx)", bg: "var(--blue-bg)" },
-  Resolved: { c: "var(--brand)", bg: "var(--bsoft)" },
+  Resolved: { c: "var(--brand-ink)", bg: "var(--bsoft)" },
 };
 
 function asBadge(status: BadgeT | string | null | undefined): BadgeT {

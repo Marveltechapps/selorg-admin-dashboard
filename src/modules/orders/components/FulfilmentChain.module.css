@@ -26,7 +26,7 @@
   color: inherit;
 }
 .link:hover .node {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .node {
@@ -55,7 +55,7 @@
 }
 .node[data-tone="green"] .nodeIcon {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .node[data-tone="amber"] .nodeIcon {
   background: var(--amber-bg);

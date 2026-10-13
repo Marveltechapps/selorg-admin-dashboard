@@ -24,8 +24,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 .tabCount {
   display: inline-flex;
@@ -44,6 +44,7 @@
 }
 .tabChip[data-active="true"] .tabCount {
   background: var(--brand);
+  color: var(--on-brand);
 }
 
 .board {
@@ -95,8 +96,8 @@
 }
 .queueRow[data-selected="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  border-left-color: var(--brand);
+  border-color: var(--brand-line);
+  border-left-color: var(--brand-line);
 }
 .queueRow[data-tone="red"] {
   border-left-color: var(--red-tx, #d9534f);
@@ -105,7 +106,7 @@
   border-left-color: var(--amber-tx, #a3730f);
 }
 .queueRow[data-tone="green"] {
-  border-left-color: var(--brand);
+  border-left-color: var(--brand-line);
 }
 
 .queueAvatar {
@@ -114,7 +115,7 @@
   flex: 0 0 30px;
   border-radius: 50%;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -189,7 +190,7 @@
 }
 .decisionBanner[data-tone="green"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .decisionBanner[data-tone="amber"] {
   background: var(--amber-bg);
@@ -248,7 +249,7 @@
   color: var(--amber-tx);
 }
 .verificationCount[data-complete="true"] {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .checklist {
@@ -267,7 +268,7 @@
 }
 
 .checkIconPass {
-  color: var(--brand);
+  color: var(--brand-ink);
   flex: 0 0 auto;
 }
 .checkIconFail {
@@ -287,7 +288,7 @@
   flex: 0 0 44px;
   border-radius: 50%;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -554,8 +555,8 @@
 }
 .docActionBtn[data-tone="green"]:not(:disabled) {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 .docActionBtn[data-tone="red"]:not(:disabled) {
   background: var(--red-bg, #fff5f5);
@@ -626,7 +627,7 @@
   flex: 0 0 42px;
   border-radius: 50%;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -840,7 +841,7 @@
 }
 .rvCheckRow[data-checked="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .rvCheckbox {
@@ -858,7 +859,7 @@
 }
 
 .rvCheckIcon {
-  color: var(--brand);
+  color: var(--brand-ink);
   flex: 0 0 auto;
 }
 
@@ -897,7 +898,7 @@
   text-transform: uppercase;
   letter-spacing: .04em;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   white-space: nowrap;
 }
 .actionLogBadge[data-action*="approved"] { background: #dcfce7; color: #15803d; }

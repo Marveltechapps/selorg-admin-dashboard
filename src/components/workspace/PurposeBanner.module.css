@@ -75,7 +75,7 @@
 }
 .stepBadge[data-done="true"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .hereTag {

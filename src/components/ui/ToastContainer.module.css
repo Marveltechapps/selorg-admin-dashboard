@@ -28,7 +28,7 @@
 }
 .toast[data-tone="success"] {
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
 }
 .toast[data-tone="warning"] {
   background: var(--amber-tx);

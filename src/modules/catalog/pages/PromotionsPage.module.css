@@ -24,8 +24,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .tabsSpacer {
@@ -330,7 +330,7 @@
   width: 100%;
   box-sizing: border-box;
 }
-.formInput:focus { outline: 2px solid var(--brand); border-color: transparent; }
+.formInput:focus { outline: 2px solid var(--brand-line); border-color: transparent; }
 
 .modalActions {
   display: flex;

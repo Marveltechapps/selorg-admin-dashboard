@@ -261,7 +261,7 @@ export function RiderDetailPage() {
     { label: "Avg delivery", value: summary.avgDeliveryMinutes != null ? hm(summary.avgDeliveryMinutes) : "—" },
     { label: "Avg rating", value: summary.avgRating != null ? `${summary.avgRating.toFixed(1)} ★` : "—" },
     { label: "Distance", value: `${summary.distanceKm} km` },
-    { label: "Earnings", value: inr(summary.earnings), color: "var(--brand)" },
+    { label: "Earnings", value: inr(summary.earnings), color: "var(--brand-ink)" },
     { label: "COD collected", value: inr(summary.codCollected) },
     { label: "Online time", value: hm(summary.onlineMinutes) },
     { label: "Active days", value: String(summary.activeDays) },

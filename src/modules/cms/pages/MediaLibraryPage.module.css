@@ -57,8 +57,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .grid {
@@ -159,8 +159,8 @@
   font-family: inherit;
 }
 .actionBtn:hover {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 .actionBtn[data-danger="true"]:hover {
   border-color: var(--red-tx);

@@ -738,7 +738,7 @@ export function KycTab({
               <div className={styles.list}>
                 {ONBOARDING_STEPS.map((s) => (
                   <div key={s.key} className={styles.row}>
-                    {app.steps[s.key] ? <CheckCircle2 size={14} color="var(--brand)" /> : <XCircle size={14} color="var(--mu)" />}
+                    {app.steps[s.key] ? <CheckCircle2 size={14} color="var(--brand-ink)" /> : <XCircle size={14} color="var(--mu)" />}
                     <span className={styles.strong}>{s.label}</span>
                   </div>
                 ))}

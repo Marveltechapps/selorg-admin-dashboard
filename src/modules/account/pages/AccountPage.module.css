@@ -19,7 +19,7 @@
   flex: 0 0 64px;
   border-radius: 20px;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -62,7 +62,7 @@
 }
 .badgePill[data-tone="brand"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .tabs {
@@ -85,8 +85,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .card {
@@ -191,7 +191,7 @@
   transition: border-color 0.14s ease;
 }
 .rowActionBtn:hover {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .toggleState {
@@ -220,7 +220,7 @@
 }
 .sessionBadge[data-current="true"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   cursor: default;
 }
 

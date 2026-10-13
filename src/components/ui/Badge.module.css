@@ -10,7 +10,7 @@
 
 .badge[data-tone="green"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 .badge[data-tone="amber"] {
   background: var(--amber-bg);

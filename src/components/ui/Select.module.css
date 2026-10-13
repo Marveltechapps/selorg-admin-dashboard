@@ -17,7 +17,7 @@
 }
 .trigger:focus {
   outline: none;
-  border-color: var(--brand);
+  border-color: var(--brand-line);
   box-shadow: 0 0 0 3px var(--bsoft);
 }
 
@@ -69,6 +69,6 @@
 }
 
 .indicator {
-  color: var(--brand);
+  color: var(--brand-ink);
   font-size: 11px;
 }

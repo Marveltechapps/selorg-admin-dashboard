@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, Menu } from "lucide-react";
@@ -51,7 +52,7 @@ export function Topbar() {
             <span className={styles.crumbActive}>{breadcrumb[1]}</span>
           </>
         ) : (
-          <span className={styles.crumbActive}>Selorg Admin</span>
+          <span className={styles.crumbActive}>{brand.consoleTitle}</span>
         )}
       </div>
 

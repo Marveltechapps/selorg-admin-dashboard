@@ -45,7 +45,7 @@
 
 .tab[data-active="true"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   border-color: transparent;
 }
 
@@ -87,7 +87,7 @@
 }
 
 .row[data-unread="true"] {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .main {
@@ -136,7 +136,7 @@
 
 .sev[data-sev="SUCCESS"] {
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .rowMessage {
@@ -165,7 +165,7 @@
 .linkBtn {
   border: 0;
   background: transparent;
-  color: var(--brand);
+  color: var(--brand-ink);
   font: inherit;
   font-size: 12px;
   font-weight: 700;

@@ -73,7 +73,7 @@
 .select:focus,
 .textarea:focus {
   outline: none;
-  border-color: var(--brand);
+  border-color: var(--brand-line);
   box-shadow: 0 0 0 3px var(--bsoft);
 }
 
@@ -162,7 +162,7 @@
 }
 
 .credentials {
-  border: 1px solid var(--brand);
+  border: 1px solid var(--brand-line);
   background: var(--bsoft);
   border-radius: 14px;
   padding: 14px 16px;
@@ -203,8 +203,8 @@
 
 .toggle[data-on="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .empty {

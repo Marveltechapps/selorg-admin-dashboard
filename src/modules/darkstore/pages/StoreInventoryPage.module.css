@@ -27,7 +27,7 @@
   border-radius: 50%;
   background: var(--mu);
 }
-.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"] { color: var(--brand-ink); }
 .livePill[data-live="true"]::before { background: var(--brand); }
 
 .liveHint {
@@ -62,8 +62,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .tableCard {

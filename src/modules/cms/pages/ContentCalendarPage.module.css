@@ -47,8 +47,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .timeline {
@@ -146,7 +146,7 @@
   margin-bottom: 4px;
 }
 .backLink:hover {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .detailBoard {
@@ -208,7 +208,7 @@
   outline: none;
 }
 .titleInput:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .bodyInput {
@@ -228,7 +228,7 @@
   outline: none;
 }
 .bodyInput:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .editorActions {
@@ -244,7 +244,7 @@
   border: none;
   border-radius: 10px;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
@@ -264,7 +264,7 @@
   transition: border-color 0.14s ease;
 }
 .secondaryActionBtn:hover {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .ladderCard {
@@ -387,7 +387,7 @@
 .previewHeroTitle {
   font-size: 12.5px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-ink);
   text-align: center;
 }
 

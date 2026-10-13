@@ -8,7 +8,7 @@
   flex: 1.05;
   min-width: 0;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-brand);
   padding: 54px 52px;
   display: flex;
   flex-direction: column;

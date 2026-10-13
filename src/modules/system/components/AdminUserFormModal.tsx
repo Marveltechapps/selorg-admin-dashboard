@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
@@ -192,7 +193,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
           </div>
           <div>
             <FieldLabel>Email *</FieldLabel>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="priya@selorg.com" required />
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={brand.emailPlaceholders.user} required />
           </div>
           <div>
             <FieldLabel>Temporary password *</FieldLabel>

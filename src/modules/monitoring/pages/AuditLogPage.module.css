@@ -36,8 +36,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .feedCard {
@@ -97,7 +97,7 @@
 }
 
 .module[data-role="Customer"] {
-  color: var(--brand);
+  color: var(--brand-ink);
   background: var(--bsoft);
 }
 .module[data-role="Picker"] {
@@ -161,7 +161,7 @@
 }
 
 .newValue {
-  color: var(--brand);
+  color: var(--brand-ink);
   flex: 1 1 160px;
   min-width: 0;
   max-width: 100%;

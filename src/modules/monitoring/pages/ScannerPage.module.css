@@ -36,8 +36,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 .deviceGrid {
@@ -152,7 +152,7 @@
   border-radius: 6px;
 }
 .feedRow[data-tone="green"] {
-  border-left-color: var(--brand);
+  border-left-color: var(--brand-line);
 }
 .feedRow[data-tone="amber"] {
   border-left-color: var(--amber-tx);

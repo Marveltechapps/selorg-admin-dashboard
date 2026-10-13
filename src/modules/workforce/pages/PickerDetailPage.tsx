@@ -217,7 +217,7 @@ export function PickerDetailPage() {
     ? [
         { label: "Days present", value: String(summary.daysPresent) },
         { label: "Working hours", value: hm(summary.workedMinutes) },
-        { label: "Overtime", value: hm(summary.overtimeMinutes), color: summary.overtimeMinutes ? "var(--brand)" : undefined },
+        { label: "Overtime", value: hm(summary.overtimeMinutes), color: summary.overtimeMinutes ? "var(--brand-ink)" : undefined },
         { label: "Break time", value: hm(summary.breakMinutes) },
         {
           label: "Break overrun",

@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import type { ModuleId } from "@/constants/nav";
 
 /**
@@ -90,7 +91,7 @@ export const PURPOSE: Partial<Record<ModuleId, [string, string, string]>> = {
   ],
   mastersheet: [
     "Catalog manager",
-    "upload the Selorg master sheet to sync products, categories, banners and home page content with the database",
+    `upload the ${brand.name} master sheet to sync products, categories, banners and home page content with the database`,
     "Each sheet tab maps to one sheet in the Excel mastersheet — download the sample, fill it in, then upload.",
   ],
   promotions: [
@@ -130,7 +131,7 @@ export const PURPOSE: Partial<Record<ModuleId, [string, string, string]>> = {
   ],
   "rider-approvals": [
     "Rider operations",
-    "decide whether an applicant is cleared to deliver for Selorg",
+    `decide whether an applicant is cleared to deliver for ${brand.name}`,
     "Approving activates their account so they can go online; rejecting closes the application with a recorded reason.",
   ],
   "picker-approvals": [
@@ -195,7 +196,7 @@ export const PURPOSE: Partial<Record<ModuleId, [string, string, string]>> = {
   ],
   zones: [
     "Ops manager",
-    "define where Selorg delivers from each store and at what promise",
+    `define where ${brand.name} delivers from each store and at what promise`,
     "Pausing a zone stops new orders from that area.",
   ],
   customers: [

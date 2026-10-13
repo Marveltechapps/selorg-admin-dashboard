@@ -108,7 +108,7 @@
   font-family: inherit;
 }
 .nameBtn[data-selected="true"] {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .meta {
@@ -168,7 +168,7 @@
   flex: 0 0 28px;
   border-radius: 7px;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -192,7 +192,7 @@
   flex: 0 0 64px;
   border-radius: 14px;
   background: var(--bsoft);
-  color: var(--brand);
+  color: var(--brand-ink);
   display: flex;
   align-items: center;
   justify-content: center;

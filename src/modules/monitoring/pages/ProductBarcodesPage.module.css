@@ -39,7 +39,7 @@
   outline: none;
 }
 .searchInput:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .count {

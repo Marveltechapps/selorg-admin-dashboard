@@ -1,3 +1,4 @@
+import { brand } from "@/brands";
 import { api } from "@/lib/apiClient";
 import type { Tone } from "@/types/common";
 
@@ -591,7 +592,7 @@ export function payslipHtml(r: EarningRow): string {
   ];
   return `<!doctype html><html><head><meta charset="utf-8"><title>Payslip ${html(r.code)}</title>
 <style>body{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#111}table{width:100%;border-collapse:collapse}td{padding:8px;border-bottom:1px solid #ddd}td:last-child{text-align:right}.total td{font-weight:700;border-top:2px solid #111}.muted{color:#666;font-size:13px}</style></head>
-<body><h2>Selorg — Payslip</h2>
+<body><h2>${html(brand.name)} — Payslip</h2>
 <p><b>${html(r.employee.name)}</b> (${html(r.employee.code)})<br><span class="muted">${html(r.areaName)}${r.stallCode ? ` · ${html(r.stallCode)}` : ""} · ${html(monthLabel(r.period))} · ${html(r.code)}</span></p>
 <table>${lines.map(([k, v]) => `<tr><td>${html(k)}</td><td>${html(v)}</td></tr>`).join("")}
 <tr class="total"><td>Net pay</td><td>${html(inr(r.total))}</td></tr></table>

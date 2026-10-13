@@ -647,7 +647,7 @@ export function DarkStoreOrdersPage() {
       { label: "Total orders", value: show(total) },
       { label: "Pending / received", value: show(pending), color: "var(--mu)" },
       { label: "Picking / packing", value: show(picking), color: "var(--amber-tx)" },
-      { label: "Racked / awaiting rider", value: show(racked), color: "var(--brand)" },
+      { label: "Racked / awaiting rider", value: show(racked), color: "var(--brand-ink)" },
       { label: "Handed off / done", value: show(done), color: "var(--green-tx)" },
       { label: "Order value", value: loaded ? formatCurrency(kpis?.totalRevenue ?? 0) : "—" },
     ];

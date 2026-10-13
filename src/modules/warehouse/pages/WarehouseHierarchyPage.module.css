@@ -52,7 +52,7 @@
   border-radius: 50%;
   background: var(--mu);
 }
-.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"] { color: var(--brand-ink); }
 .livePill[data-live="true"]::before { background: var(--brand); }
 
 .errorCard {
@@ -90,7 +90,7 @@
 .itemStatus[data-status="Low"],
 .itemStatus[data-status="Out"] { color: var(--amber-tx); }
 .itemStatus[data-status="On hand"],
-.itemStatus[data-status="Occupied"] { color: var(--brand); }
+.itemStatus[data-status="Occupied"] { color: var(--brand-ink); }
 
 .breadcrumb {
   font-size: 12px;
@@ -138,7 +138,7 @@
   font-family: inherit;
 }
 .zoneHeader[aria-expanded="true"] {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
   background: var(--bsoft);
 }
 
@@ -218,7 +218,7 @@
   text-align: left;
 }
 .rackRow[data-selected="true"] {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
   background: var(--bsoft);
 }
 
@@ -330,7 +330,7 @@
 }
 .binCell[data-filled="true"] {
   background: var(--brand);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .binTableScroll {

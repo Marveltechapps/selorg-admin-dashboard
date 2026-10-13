@@ -61,8 +61,8 @@
 }
 .tabChip[data-active="true"] {
   background: var(--bsoft);
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--brand-line);
+  color: var(--brand-ink);
 }
 
 /* ── Rack grid ── */
@@ -129,7 +129,7 @@
   border-radius: 50%;
   background: var(--mu);
 }
-.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"] { color: var(--brand-ink); }
 .livePill[data-live="true"]::before { background: var(--brand); }
 
 .placementList {
@@ -168,7 +168,7 @@
 .storePickHint {
   font-size: 10px;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-ink);
   white-space: nowrap;
 }
 
@@ -237,7 +237,7 @@
 }
 .slotCell[data-filled="true"] {
   background: var(--brand);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 .slotCell[data-filled="true"][data-near-capacity="true"] {
   background: var(--red-tx);
@@ -364,7 +364,7 @@
   outline: none;
 }
 .input:focus {
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .formError {

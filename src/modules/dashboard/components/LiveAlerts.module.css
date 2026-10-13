@@ -21,7 +21,7 @@
 }
 
 .live[data-on="true"] {
-  color: var(--brand);
+  color: var(--brand-ink);
 }
 
 .sub {
@@ -56,7 +56,7 @@
 }
 .row:hover {
   transform: translateX(3px);
-  border-color: var(--brand);
+  border-color: var(--brand-line);
 }
 
 .dot {
