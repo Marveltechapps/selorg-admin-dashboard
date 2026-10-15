@@ -1,4 +1,4 @@
-import { api } from "@/lib/apiClient";
+import { api, setToken } from "@/lib/apiClient";
 import type { AdminScope, AdminUser, Role, ScopedLocation } from "@/types/auth";
 import type { AuthService, LoginRequest, LoginResult } from "@/services/auth/authService";
 
@@ -98,7 +98,10 @@ export const realAuthService: AuthService = {
   async login({ email, password }: LoginRequest): Promise<LoginResult> {
     // No role is sent: the server authenticates against the role the account holds. Letting the
     // user name their own role at sign-in made it a self-service claim.
-    await api.post<LoginApiResponse>("/api/v1/admin/auth/login", { email, password });
+    const session = await api.post<LoginApiResponse>("/api/v1/admin/auth/login", { email, password });
+    // The API also sets an httpOnly cookie. That cookie is not sent when the page is on
+    // localhost and the API is on 127.0.0.1, so /me must carry the bearer token as well.
+    if (session?.token) setToken(session.token);
 
     // Role, permissions and location scope come from the signed token via /me rather than from
     // the login response, so they cannot be edited client-side.
