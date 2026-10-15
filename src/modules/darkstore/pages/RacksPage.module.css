@@ -20,6 +20,13 @@
   flex-wrap: wrap;
 }
 
+.summaryLine {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
 .filterSelect {
   height: 32px;
   padding: 0 10px;
@@ -103,6 +110,66 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  margin-left: auto;
+}
+
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.livePill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mu);
+}
+.livePill[data-live="true"] { color: var(--brand); }
+.livePill[data-live="true"]::before { background: var(--brand); }
+
+.placementList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.placementRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--tx);
+}
+.placementMore {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--mu);
+}
+
+.storePick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.storePickHint {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--brand);
+  white-space: nowrap;
 }
 
 .cardBarcode,

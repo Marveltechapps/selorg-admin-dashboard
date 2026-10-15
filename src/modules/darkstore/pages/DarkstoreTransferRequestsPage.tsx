@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, CheckCircle, RefreshCw, ChevronDown, Search, Pencil, XCircle } from "lucide-react";
+import { Plus, Trash2, CheckCircle, ChevronDown, Search, Pencil, XCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
@@ -23,6 +23,7 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
 import { usePermission } from "@/hooks/usePermission";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import type { Tone } from "@/types/common";
 import type { WDTransferRequest } from "@/types/warehouse";
 import styles from "./DarkstoreTransferRequestsPage.module.css";
@@ -673,7 +674,8 @@ export function DarkstoreTransferRequestsPage() {
   // Auto-select first store once loaded
   const storeId = selectedStoreCode || storeRecords[0]?.code || "";
 
-  const { data: requests = [], isLoading, isError, refetch } = useDarkstoreWDRequests(storeId);
+  const { data: requests = [], isLoading, isError, refetch, dataUpdatedAt } = useDarkstoreWDRequests(storeId);
+  const connected = useOpsConnection();
   const createRequest = useCreateWDTransferRequest(storeId);
   const receiveTransfer = useReceiveWDTransfer(storeId);
   const updateRequest = useUpdateWDTransferRequest(storeId);
@@ -726,33 +728,8 @@ export function DarkstoreTransferRequestsPage() {
 
   const filtered = requests.filter((r) => (TAB_FILTERS[tab] ?? []).includes(r.status));
 
-  const awaiting = requests.filter((r) => r.status === "dispatched").length;
-
   return (
     <div className={styles.page}>
-      {/* Flow overview banner */}
-      <Card className={styles.flowBanner}>
-        <div className={styles.bannerTitle}>🏬 Dark Store Transfer Requests</div>
-        <div className={styles.bannerSteps}>
-          <span className={styles.activeStep}>1. Create Request</span>
-          <span className={styles.arrow}>→</span>
-          <span>2. Warehouse Reviews</span>
-          <span className={styles.arrow}>→</span>
-          <span>3. Warehouse Packs</span>
-          <span className={styles.arrow}>→</span>
-          <span>4. Warehouse Dispatches</span>
-          <span className={styles.arrow}>→</span>
-          <span className={styles.activeStep}>5. Receive &amp; Verify</span>
-          <span className={styles.arrow}>→</span>
-          <span className={styles.activeStep}>6. Stock Updated ✓</span>
-        </div>
-        {awaiting > 0 && (
-          <div className={styles.awaitingBadge}>
-            ⚠️ {awaiting} shipment{awaiting > 1 ? "s" : ""} awaiting receipt
-          </div>
-        )}
-      </Card>
-
       <div className={styles.toolbar}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", flex: 1 }}>
           {storeRecords.length > 1 && (
@@ -771,26 +748,18 @@ export function DarkstoreTransferRequestsPage() {
           )}
           <Tabs value={tab} onValueChange={setTab} tabs={Object.keys(TAB_FILTERS)} />
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <Button size="sm" variant="ghost" onClick={() => refetch()}><RefreshCw size={13} /> Refresh</Button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: connected ? "#16a34a" : "var(--mu)" }}>
+            {connected ? "Live" : "Refreshing every 15s"}
+            {dataUpdatedAt ? ` · ${new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : ""}
+          </span>
           {canCreate && <Button size="sm" variant="primary" onClick={() => setShowNewForm(true)} disabled={!storeId}><Plus size={13} /> New Request</Button>}
         </div>
       </div>
 
-      <div className={styles.list}>
-        {filtered.length === 0 ? (
-          <div className={styles.empty}>
-            {tab === "Active" ? (
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-                <span>No active requests.{canCreate ? " Create one to get started." : ""}</span>
-                {canCreate && <Button size="sm" variant="primary" onClick={() => setShowNewForm(true)}><Plus size={13} /> New Request</Button>}
-              </div>
-            ) : (
-              `No ${tab.toLowerCase()} requests`
-            )}
-          </div>
-        ) : (
-          filtered.map((r) => (
+      {filtered.length > 0 && (
+        <div className={styles.list}>
+          {filtered.map((r) => (
             <RequestRow
               key={r.transfer_id}
               request={r}
@@ -800,9 +769,9 @@ export function DarkstoreTransferRequestsPage() {
               onEdit={canEditRequests ? (req) => setEditTarget(req) : undefined}
               onCancel={canCancelRequests ? (req) => { setCancelReason(""); setCancelTarget(req); } : undefined}
             />
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
       <RequestFormDialog
         open={showNewForm}

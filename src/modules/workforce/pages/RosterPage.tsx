@@ -21,6 +21,8 @@ import { useUiStore } from "@/store/uiStore";
 import type { RosterEntry, RosterKpis } from "@/types/workforce";
 import type { AvailablePicker } from "@/services/workforce/rosterService";
 import type { KpiStat } from "@/types/common";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./RosterPage.module.css";
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
@@ -218,7 +220,8 @@ function PickSlotDialog({ entries, onPick, onClose }: { entries: RosterEntry[]; 
 
 export function RosterPage() {
   const [viewDate, setViewDate] = useState(todayIso);
-  const { data: result, isLoading, isError, refetch } = useRoster(viewDate);
+  const { data: result, isLoading, isError, refetch, dataUpdatedAt } = useRoster(viewDate);
+  const connected = useOpsConnection();
   const remove = useRemoveFromShift();
   const remind = useRemindShift();
   const { can } = usePermission();
@@ -274,6 +277,11 @@ export function RosterPage() {
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId="roster" />
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint={connected ? "Updates as soon as a picker books, is assigned, swaps or drops a shift." : "Socket reconnecting — refreshing on a short timer."}
+      />
 
       <div className={styles.tabs}>
         <div className={styles.dateFilterWrap}>

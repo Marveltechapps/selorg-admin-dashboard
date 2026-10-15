@@ -156,6 +156,67 @@ export interface QueueRow {
 export type QueueTab = "queued" | "ready" | "held";
 export type QueueListing = Listing<QueueRow, { queued: number; ready: number; held: number; batched: number; value: number }>;
 
+export interface BoardRun {
+  batchId: string;
+  vehicle: string;
+  orders: number;
+  stops: string;
+  driver: string;
+  departed: string;
+  eta: string;
+  status: { key: string; label: string; tone: Tone };
+  store: string;
+}
+
+export interface BoardOverview {
+  asOf: string;
+  kpis: {
+    activeBatches: number;
+    queued: number;
+    ready: number;
+    held: number;
+    batched: number;
+    outForDelivery: number;
+    vehiclesEnRoute: number;
+    exceptions: number;
+    completedToday: number;
+  };
+  active: BoardRun[];
+  queue: QueueRow[];
+  completed: BoardRun[];
+}
+
+export interface TrackingRow {
+  id: string;
+  vehicle: string;
+  vehicleType: string;
+  driver: string;
+  location: string;
+  latitude: number | null;
+  longitude: number | null;
+  nextStop: string;
+  lastPing: string;
+  fresh: boolean;
+  ordersLeft: number | null;
+  batchId: string | null;
+  status: { key: string; label: string; tone: Tone };
+  store: string;
+}
+
+export interface TrackingBoard {
+  asOf: string;
+  kpis: {
+    vehicles: number;
+    live: number;
+    onRoute: number;
+    loading: number;
+    parked: number;
+    inService: number;
+    deliveriesRemaining: number;
+  };
+  rows: TrackingRow[];
+}
+
 export interface BatchStopRow {
   stopId: string;
   seq: number;
@@ -340,6 +401,8 @@ export interface OperatorInput {
 }
 
 export const opsApi = {
+  overview: () => api.get<BoardOverview>(`${FLEET}/overview`),
+  tracking: () => api.get<TrackingBoard>(`${FLEET}/tracking`),
   queue: (f: PageFilter<QueueTab> = {}) => api.get<QueueListing>(`${FLEET}/queue`, clean(f)),
   hold: (orderNumber: string, body: { reason: HoldReason; note: string }) => api.post<QueueRow>(`${FLEET}/queue/${orderNumber}/hold`, body),
   release: (orderNumber: string, note?: string) => api.post<QueueRow>(`${FLEET}/queue/${orderNumber}/release`, note ? { note } : {}),
@@ -352,6 +415,7 @@ export const opsApi = {
 
   loadPlans: (f: PageFilter<LoadTab> = {}) => api.get<LoadListing>(`${FLEET}/load-plans`, clean(f)),
   confirmLoad: (batchId: string) => api.post<BatchRow>(`${FLEET}/load-plans/${batchId}/confirm`, {}),
+  dispatchLoad: (batchId: string) => api.post<BatchRow>(`${FLEET}/load-plans/${batchId}/dispatch`, {}),
 
   routes: (f: PageFilter<RouteTab> = {}) => api.get<RouteListing>(`${FLEET}/routes`, clean(f)),
   createRoute: (body: { batchId: string; plannedStart: string; sequence?: string[] }) => api.post<RouteRow>(`${FLEET}/routes`, body),

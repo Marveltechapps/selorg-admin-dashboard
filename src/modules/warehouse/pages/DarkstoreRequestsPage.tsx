@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle, XCircle, Package, Truck, ChevronDown, RefreshCw } from "lucide-react";
+import { CheckCircle, XCircle, Package, Truck, ChevronDown } from "lucide-react";
 import {
   useWDTransferRequests,
   useAcceptWDTransfer,
@@ -20,6 +20,7 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
 import { usePermission } from "@/hooks/usePermission";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import type { KpiStat, Tone } from "@/types/common";
 import type { WDTransferRequest, WDTransferItem } from "@/types/warehouse";
 import styles from "./DarkstoreRequestsPage.module.css";
@@ -603,7 +604,8 @@ function RequestRow({
 // ── Main page ──────────────────────────────────────────────────────────────────
 
 export function DarkstoreRequestsPage() {
-  const { data: requests = [], isLoading, isError, refetch } = useWDTransferRequests();
+  const { data: requests = [], isLoading, isError, refetch, dataUpdatedAt } = useWDTransferRequests();
+  const connected = useOpsConnection();
   const accept = useAcceptWDTransfer();
   const reject = useRejectWDTransfer();
   const pack = usePackWDTransfer();
@@ -670,16 +672,15 @@ export function DarkstoreRequestsPage() {
           onValueChange={setTab}
           tabs={Object.keys(TAB_FILTERS)}
         />
-        <Button size="sm" variant="ghost" onClick={() => refetch()}>
-          <RefreshCw size={13} /> Refresh
-        </Button>
+        <span className={styles.livePill} data-live={connected}>
+          {connected ? "Live" : "Refreshing every 15s"}
+          {dataUpdatedAt ? ` · ${new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : ""}
+        </span>
       </div>
 
-      <div className={styles.list}>
-        {filtered.length === 0 ? (
-          <div className={styles.empty}>No requests in this category</div>
-        ) : (
-          filtered.map((r) => (
+      {filtered.length > 0 && (
+        <div className={styles.list}>
+          {filtered.map((r) => (
             <RequestRow
               key={r.transfer_id}
               request={r}
@@ -692,9 +693,9 @@ export function DarkstoreRequestsPage() {
               packLoading={pack.isPending}
               dispatchLoading={dispatch.isPending}
             />
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
       {acceptTarget && (
         <AcceptDialog

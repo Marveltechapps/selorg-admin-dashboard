@@ -1,18 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notificationService } from "@/services/notifications";
 import type { NotificationEntry } from "@/types/notificationRule";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
 const KEY = ["notifications"];
 
 export function useNotificationEntries() {
-  return useQuery({ queryKey: KEY, queryFn: () => notificationService.list(), refetchInterval: 15_000 });
+  const connected = useOpsConnection();
+  return useQuery({
+    queryKey: KEY,
+    queryFn: () => notificationService.list(),
+    staleTime: 0,
+    refetchInterval: connected ? 30_000 : 15_000,
+  });
 }
 
 export function useDeliveryLog() {
+  const connected = useOpsConnection();
   return useQuery({
     queryKey: ["notifications-log"],
     queryFn: () => notificationService.deliveryLog(),
-    refetchInterval: 8_000,
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
   });
 }
 

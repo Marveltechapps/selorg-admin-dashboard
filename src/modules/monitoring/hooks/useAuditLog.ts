@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import type { AuditEvent } from "@/types/monitoring";
 
 const TAB_MAP: Record<string, AuditEvent["tab"]> = {
@@ -56,6 +57,26 @@ function text(value: unknown): string {
   return "";
 }
 
+/**
+ * Role-permission diffs store the entire previous and next catalogs as one JSON
+ * array. That string has no spaces, so it overflows the row and paints over the
+ * entries below. Keep short lists as-is and collapse the catalogs to a count.
+ */
+function containAuditText(value: string): string {
+  if (!value || value.length < 160) return value;
+  return value.replace(/\[(?:[^[\]]|"[^"]*")*\]/g, (raw) => {
+    if (raw.length < 140) return raw;
+    try {
+      const items = JSON.parse(raw) as unknown;
+      if (!Array.isArray(items)) return raw;
+      const count = items.length;
+      return `${count} item${count === 1 ? "" : "s"}`;
+    } catch {
+      return raw;
+    }
+  });
+}
+
 function formatWhen(value: unknown): string {
   const raw = text(value);
   if (!raw) return "—";
@@ -78,7 +99,17 @@ function diffText(entry: Record<string, unknown>, side: "old" | "new"): string {
   return parts.join(" · ") || "—";
 }
 
+/** Event names arrive as `user_delete` or `login_success`; show them as words. */
+function eventLabel(value: string): string {
+  if (!/[_-]/.test(value) || /\s/.test(value)) return value;
+  const words = value.replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const SEVERITIES = ["info", "warning", "critical", "success"] as const;
+
 export function useAuditLog() {
+  const connected = useOpsConnection();
   return useQuery({
     queryKey: ["audit-log"],
     queryFn: async (): Promise<AuditEvent[]> => {
@@ -89,20 +120,25 @@ export function useAuditLog() {
         const email = text(e["userEmail"]);
         return {
           id: text(e["_id"] ?? e["id"]) || `aud-${i}`,
-          event: text(e["action"] ?? e["event"] ?? e["type"]) || "Event",
+          event: eventLabel(text(e["action"] ?? e["event"] ?? e["type"]) || "Event"),
           user: email && email !== user ? `${user} · ${email}` : user,
           module: text(e["module"] ?? e["resource"]) || "—",
           record: text(e["record"] ?? e["recordId"] ?? e["resourceId"] ?? e["entityId"] ?? e["targetId"]) || "—",
-          oldValue: diffText(e, "old"),
-          newValue: diffText(e, "new"),
+          oldValue: containAuditText(diffText(e, "old")),
+          newValue: containAuditText(diffText(e, "new")),
           deviceIp: text(e["deviceIp"] ?? e["ipAddress"] ?? e["ip"]) || "—",
           time: formatWhen(e["createdAt"] ?? e["timestamp"] ?? e["time"]),
           role: asRole(text(e["role"])),
-          details: text(e["details"] ?? e["description"]),
+          details: containAuditText(text(e["details"] ?? e["description"])),
           tab: inferTab(text(e["module"]), text(e["action"] ?? e["event"])),
+          severity: (SEVERITIES as readonly string[]).includes(text(e["severity"]))
+            ? (text(e["severity"]) as AuditEvent["severity"])
+            : undefined,
+          at: text(e["createdAt"] ?? e["timestamp"] ?? e["time"]) || undefined,
         };
       });
     },
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchInterval: connected ? 30_000 : 10_000,
   });
 }

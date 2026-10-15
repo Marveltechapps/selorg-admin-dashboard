@@ -1,6 +1,6 @@
-import { useState, useMemo, useEffect } from "react";
+import { useDeferredValue, useRef, useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, Search, PackageCheck, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, Search, PackageCheck, AlertTriangle, Upload } from "lucide-react";
 import { darkStoreInventoryService, type AddInventoryPayload } from "@/services/darkStoreInventory/darkStoreInventoryService";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import { api } from "@/lib/apiClient";
@@ -47,39 +47,33 @@ export function DarkStoreProductsPage() {
   const [editQty, setEditQty] = useState(0);
   const [editThreshold, setEditThreshold] = useState(5);
   const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null);
+  const [listSearch, setListSearch] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadStoreId, setUploadStoreId] = useState("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const deferredSearch = useDeferredValue(listSearch.trim());
   const pushToast = useUiStore((s) => s.pushToast);
   const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
 
   const { data: storeRecords = [] } = useStoreRecords();
 
-  // Auto-select first store once records load
-  useEffect(() => {
-    if (!selectedStoreId && storeRecords.length > 0) {
-      setSelectedStoreId(storeRecords[0]!._id);
-    }
-  }, [storeRecords, selectedStoreId]);
-
-  // All-store counts for the dropdown (so user knows which stores have inventory)
-  const { data: allInventory } = useQuery({
+  const { data: summary } = useQuery({
     queryKey: ["ds-inventory-all-counts"],
-    queryFn: () => darkStoreInventoryService.list(),
-    staleTime: 60_000,
+    queryFn: () => darkStoreInventoryService.summary(),
+    staleTime: 30_000,
   });
   const countByStore = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const item of allInventory?.items ?? []) {
-      const sid = String(item.storeId);
-      map[sid] = (map[sid] ?? 0) + 1;
-    }
+    for (const row of summary?.counts ?? []) map[row.storeId] = row.count;
     return map;
-  }, [allInventory]);
+  }, [summary]);
 
-  // Inventory for selected store
   const { data: inventoryData, isLoading, isError } = useQuery({
-    queryKey: ["ds-inventory", selectedStoreId],
-    queryFn: () => darkStoreInventoryService.list(selectedStoreId || undefined),
-    enabled: !!selectedStoreId,
-    staleTime: 30_000,
+    queryKey: ["ds-inventory", selectedStoreId, deferredSearch],
+    queryFn: () => darkStoreInventoryService.list(selectedStoreId || undefined, deferredSearch || undefined),
+    staleTime: 15_000,
   });
 
   // Full product catalog for the add dialog
@@ -127,6 +121,7 @@ export function DarkStoreProductsPage() {
     mutationFn: darkStoreInventoryService.add,
     onSuccess: (_res, payload) => {
       queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory-all"] });
       queryClient.invalidateQueries({ queryKey: ["ds-inventory-all-counts"] });
       const name = allProducts.find((p) => String(p._id ?? p.id) === payload.productId)?.name ?? "Product";
       const store = storeRecords.find((s) => s._id === payload.storeId)?.name ?? "store";
@@ -165,12 +160,44 @@ export function DarkStoreProductsPage() {
     mutationFn: ({ id }: { id: string; name: string }) => darkStoreInventoryService.remove(id),
     onSuccess: (_res, { name }) => {
       queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory-all"] });
       queryClient.invalidateQueries({ queryKey: ["ds-inventory-all-counts"] });
       pushToast(`${name} removed from this store`, "success");
       setPendingRemove(null);
     },
     onError: (err) => pushToast(`Couldn't remove: ${errorText(err)}`, "error"),
   });
+
+  const uploadMutation = useMutation({
+    mutationFn: ({ storeId, file }: { storeId: string; file: File }) => darkStoreInventoryService.importMasterSheet(storeId, file),
+    onSuccess: (result, { storeId }) => {
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory"] });
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory-all"] });
+      queryClient.invalidateQueries({ queryKey: ["ds-inventory-all-counts"] });
+      const failed = result.errors?.length ?? 0;
+      const store = storeRecords.find((s) => s._id === storeId);
+      if (storeId !== selectedStoreId) setSelectedStoreId(storeId);
+      pushToast(
+        `${result.stocked ?? 0} SKUs stocked at ${store?.name ?? "this store"} (${result.created} new products, ${result.updated} updated${failed ? `, ${failed} failed` : ""})`,
+        failed && !(result.stocked ?? 0) ? "error" : "success",
+      );
+      setUploadOpen(false);
+      setUploadFile(null);
+      setUploadError(failed ? result.errors.slice(0, 3).map((row) => `Row ${row.row}: ${row.error}`).join(" ") : null);
+    },
+    onError: (err) => setUploadError(errorText(err)),
+  });
+
+  function openUpload() {
+    if (storeRecords.length === 0) {
+      pushToast("No dark stores are available yet", "error");
+      return;
+    }
+    setUploadStoreId(selectedStoreId || storeRecords[0]!._id);
+    setUploadFile(null);
+    setUploadError(null);
+    setUploadOpen(true);
+  }
 
   function openForm() {
     setForm({ ...EMPTY_FORM, storeId: selectedStoreId });
@@ -205,9 +232,14 @@ export function DarkStoreProductsPage() {
           <p className={styles.subtitle}>Manage which products are stocked at each dark store.</p>
         </div>
         {canCreate && (
-          <Button size="sm" onClick={openForm} disabled={!selectedStoreId}>
-            <Plus size={14} /> Add Product
-          </Button>
+          <div className={styles.headerActions}>
+            <Button size="sm" variant="secondary" onClick={openUpload}>
+              <Upload size={14} /> Upload master sheet
+            </Button>
+            <Button size="sm" variant="primary" onClick={openForm}>
+              <Plus size={14} /> Add Product
+            </Button>
+          </div>
         )}
       </div>
 
@@ -218,6 +250,7 @@ export function DarkStoreProductsPage() {
           value={selectedStoreId}
           onChange={(e) => setSelectedStoreId(e.target.value)}
         >
+          <option value="">All dark stores</option>
           {storeRecords.map((s) => {
             const count = countByStore[s._id] ?? 0;
             return (
@@ -227,13 +260,23 @@ export function DarkStoreProductsPage() {
             );
           })}
         </select>
-        {selectedStoreId && (
-          <span className={styles.totalCount}>{total} product{total !== 1 ? "s" : ""}</span>
-        )}
+        <div className={`${styles.searchWrap} ${styles.barSearch}`}>
+          <Search size={13} className={styles.searchIcon} />
+          <input
+            className={styles.searchInput}
+            placeholder="Filter by product or SKU"
+            value={listSearch}
+            onChange={(e) => setListSearch(e.target.value)}
+          />
+        </div>
+        <span className={styles.totalCount}>
+          {total} product{total !== 1 ? "s" : ""}
+          {items.length < total ? ` · showing ${items.length}` : ""}
+        </span>
       </div>
 
       {/* KPI chips */}
-      {selectedStoreId && items.length > 0 && (
+      {items.length > 0 && (
         <div className={styles.kpiRow}>
           <div className={styles.kpiChip}>
             <PackageCheck size={13} />
@@ -256,15 +299,19 @@ export function DarkStoreProductsPage() {
         </div>
       )}
 
-      {!selectedStoreId ? (
-        <p className={styles.empty}>Loading stores…</p>
-      ) : isLoading ? (
+      {isLoading ? (
         <p className={styles.empty}>Loading…</p>
       ) : isError ? (
         <p className={styles.error}>Failed to load inventory.</p>
       ) : items.length === 0 ? (
         <Card className={styles.emptyCard}>
-          <p className={styles.empty}>No products added to this store yet. Click <strong>Add Product</strong> to get started.</p>
+          <p className={styles.empty}>
+            {deferredSearch
+              ? "No products match this filter."
+              : selectedStoreId
+                ? <>No products added to this store yet. Click <strong>Add Product</strong> or upload a master sheet.</>
+                : "No products are stocked at any dark store yet."}
+          </p>
         </Card>
       ) : (
         <Card className={styles.tableCard}>
@@ -273,6 +320,7 @@ export function DarkStoreProductsPage() {
               <tr>
                 <th>Product</th>
                 <th>SKU</th>
+                {!selectedStoreId && <th>Dark store</th>}
                 <th>Price</th>
                 <th>Stock Qty</th>
                 <th>Reserved</th>
@@ -298,6 +346,11 @@ export function DarkStoreProductsPage() {
                       </div>
                     </td>
                     <td className={styles.skuCell}>{p?.sku ?? "—"}</td>
+                    {!selectedStoreId && (
+                      <td className={styles.muteCell}>
+                        {item.store?.name ?? storeRecords.find((s) => s._id === String(item.storeId))?.name ?? "—"}
+                      </td>
+                    )}
                     <td className={styles.priceCell}>
                       {p?.price != null ? `₹${p.price}` : p?.mrp ? `₹${p.mrp}` : "—"}
                       {p?.price != null && !!p.mrp && p.mrp > p.price && (
@@ -489,6 +542,59 @@ export function DarkStoreProductsPage() {
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog
+        open={uploadOpen}
+        onOpenChange={(open) => { if (!open && !uploadMutation.isPending) { setUploadOpen(false); setUploadError(null); } }}
+        title="Upload master sheet"
+        description="SKU Master rows are added to the selected dark store. Products already stocked there keep their current quantity."
+      >
+        <div className={styles.form}>
+          <label className={styles.label}>
+            Dark store *
+            <select
+              className={styles.input}
+              value={uploadStoreId}
+              onChange={(e) => setUploadStoreId(e.target.value)}
+            >
+              <option value="">— Select dark store —</option>
+              {storeRecords.map((s) => (
+                <option key={s._id} value={s._id}>{s.name} ({s.code})</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={styles.uploadPick} onClick={() => uploadRef.current?.click()}>
+            <Upload size={16} />
+            {uploadFile ? uploadFile.name : "Choose master sheet (.xlsx)"}
+          </button>
+          <input
+            ref={uploadRef}
+            type="file"
+            accept=".xlsx,.xls"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              setUploadFile(file);
+              setUploadError(null);
+            }}
+          />
+          {uploadError && <p className={styles.error}>{uploadError}</p>}
+          <div className={styles.formActions}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setUploadOpen(false)} disabled={uploadMutation.isPending}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!uploadFile || !uploadStoreId || uploadMutation.isPending}
+              isLoading={uploadMutation.isPending}
+              onClick={() => uploadFile && uploadStoreId && uploadMutation.mutate({ storeId: uploadStoreId, file: uploadFile })}
+            >
+              Upload to this store
+            </Button>
+          </div>
+        </div>
       </Dialog>
 
       <ConfirmDialog

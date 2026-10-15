@@ -155,8 +155,22 @@ export interface ConversionRow {
   recordedBy: string;
   recordedAt: string;
 }
+export interface ConversionStall {
+  id: string;
+  code: string;
+  name: string;
+  status: StallStatus;
+  areaName: string;
+  employeeName: string;
+  customers: number;
+  today: number;
+  downloads: number;
+  firstOrders: number;
+  createdAt: string;
+}
 export interface ConversionListing {
   rows: ConversionRow[];
+  stalls: ConversionStall[];
   page: number;
   limit: number;
   total: number;
@@ -195,6 +209,7 @@ export interface AdRow {
   scope: AdScope;
   areaIds: string[];
   stallIds: string[];
+  coveredStallIds: string[];
   areas: string;
   stallCount: number;
   stallCodes: string[];
@@ -207,8 +222,21 @@ export interface AdRow {
   createdBy: string;
   updatedAt: string;
 }
+export interface AdStall {
+  id: string;
+  code: string;
+  name: string;
+  status: StallStatus;
+  areaName: string;
+  employeeName: string;
+  ads: number;
+  running: number;
+  scheduled: number;
+  drafts: number;
+}
 export interface AdListing {
   rows: AdRow[];
+  stalls: AdStall[];
   tabCounts: Record<"all" | AdStatus, number>;
   kpis: { running: number; scheduled: number; drafts: number; stallsCovered: number; liveInteractions: number; liveBudget: number };
 }
@@ -253,8 +281,21 @@ export interface SampleRow {
   issuedBy: string;
   updatedAt: string;
 }
+export interface SampleStall {
+  id: string;
+  code: string;
+  name: string;
+  status: StallStatus;
+  areaName: string;
+  employeeName: string;
+  allocations: number;
+  active: number;
+  remaining: number;
+  distributed: number;
+}
 export interface SampleListing {
   rows: SampleRow[];
+  stalls: SampleStall[];
   tabCounts: Record<"all" | SampleStatus, number>;
   kpis: { activeAllocations: number; unitsAtStalls: number; distributedToday: number; distributedTotal: number; customersReached: number; exhausted: number };
 }
@@ -271,6 +312,7 @@ export interface RuleInput {
   amount: number;
   period: RulePeriod;
   areaId: string | null;
+  stallId: string | null;
   effectiveFrom: string;
   effectiveTo: string | null;
 }
@@ -278,10 +320,11 @@ export interface RuleRow extends RuleInput {
   id: string;
   code: string;
   areaName: string;
+  stallName: string;
   status: RuleStatus;
   version: number;
   history: { version: number; changedBy: string; changedAt: string; note: string; snapshot: Partial<RuleInput> }[];
-  monthToDate: { employees: number; payout: number };
+  monthToDate: { employees: number; payout: number; units: number };
   activatedBy: string;
   createdBy: string;
   updatedAt: string;

@@ -19,6 +19,7 @@ import {
 } from "@/modules/bulkOrders/components/BulkOrderDialogs";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/EmptyState";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { useUiStore } from "@/store/uiStore";
 import type { BulkOrder, BulkOrderStatus } from "@/types/bulkOrder";
 import styles from "@/components/workspace/RecordModule.module.css";
@@ -33,7 +34,8 @@ export type BulkOrderAction = "status" | "edit" | "assign-rider" | "assign-picke
 export function BulkOrdersPage() {
   const { bulkOrderId } = useParams<{ bulkOrderId: string }>();
   const navigate = useNavigate();
-  const { data: orders, isLoading, isError, refetch } = useBulkOrders();
+  const { data: orders, isLoading, isError, refetch, dataUpdatedAt } = useBulkOrders();
+  const connected = useOpsConnection();
   const setStatus = useSetBulkOrderStatus();
   const setPayment = useSetBulkPaymentStatus();
   const assignStaff = useAssignBulkStaff();
@@ -92,7 +94,7 @@ export function BulkOrdersPage() {
       {bulkOrderId ? (
         <BulkOrderDetail order={detail} orderId={bulkOrderId} onAction={onAction} isBusy={busy} />
       ) : (
-        <BulkOrderList orders={orders} onAction={onAction} onCreate={() => setCreateOpen(true)} />
+        <BulkOrderList orders={orders} onAction={onAction} onCreate={() => setCreateOpen(true)} live={{ connected, updatedAt: dataUpdatedAt }} />
       )}
 
       <BulkOrderFormDialog

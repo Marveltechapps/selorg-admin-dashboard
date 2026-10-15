@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Select } from "@/components/ui/Select";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { useUiStore } from "@/store/uiStore";
@@ -15,12 +14,9 @@ import { usePermission } from "@/hooks/usePermission";
 import type { WorkerKind, DocItem, PickerVerificationData, ActionLogEntry } from "@/types/approval";
 import type { ApprovalApplication } from "@/types/approval";
 import type { ModuleId } from "@/constants/nav";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./ApprovalWorkspacePage.module.css";
-
-const REVIEWERS_BY_KIND: Record<WorkerKind, string[]> = {
-  rider: ["Rider Ops · Arjun", "Rider Ops · Nisha"],
-  picker: ["Store Ops · Nisha", "Store Ops · Divya", "Store Ops · Sanjay", "Store Ops · Rekha", "Store Ops · Arjun"],
-};
 
 const LABELS: Record<WorkerKind, { location: string; verification: string; detail: string; moduleId: ModuleId }> = {
   rider: { location: "Zone", verification: "KYC", detail: "Vehicle check", moduleId: "rider-approvals" },
@@ -73,7 +69,9 @@ interface StartReviewModalProps {
 
 function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verificationData, verifLoading, kind, mode }: StartReviewModalProps) {
   const isComplete = mode === "complete";
-  const [checks, setChecks] = useState<boolean[]>(REVIEW_CHECKS.map(() => false));
+  const [checks, setChecks] = useState<boolean[]>(() =>
+    REVIEW_CHECKS.filter((label) => kind === "rider" ? label !== "Face photo matches identity document" : true).map(() => false),
+  );
   const allTicked = checks.every(Boolean);
 
   function toggle(i: number) {
@@ -82,10 +80,12 @@ function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verif
 
   function handleConfirm() {
     onConfirm();
-    setChecks(REVIEW_CHECKS.map(() => false));
+    setChecks(reviewChecks.map(() => false));
   }
 
   const docs = verificationData?.documents ?? [];
+  const showFace = kind !== "rider";
+  const reviewChecks = REVIEW_CHECKS.filter((label) => showFace || label !== "Face photo matches identity document");
   const faceVerified =
     verificationData?.faceVerificationStatus === "verified" ||
     verificationData?.faceVerificationStatus === "overridden_approved";
@@ -142,7 +142,7 @@ function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verif
         </div>
       </div>
 
-      {/* ── Face verification ── */}
+      {showFace ? (
       <div className={styles.rvSection}>
         <div className={styles.rvSectionTitle}>
           Face Verification
@@ -162,6 +162,7 @@ function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verif
           <div className={styles.rvMuted}>No face photo uploaded yet</div>
         )}
       </div>
+      ) : null}
 
       {/* ── KYC documents ── */}
       <div className={styles.rvSection}>
@@ -210,7 +211,7 @@ function StartReviewModal({ open, onClose, onConfirm, isPending, selected, verif
           <span className={styles.rvChecklistHint}>Tick all items to enable confirm</span>
         </div>
         <div className={styles.rvChecklist}>
-          {REVIEW_CHECKS.map((label, i) => (
+          {reviewChecks.map((label, i) => (
             <label key={label} className={styles.rvCheckRow} data-checked={checks[i]}>
               <input
                 type="checkbox"
@@ -279,7 +280,7 @@ function RequestInfoModal({ open, onClose, pickerId, kind }: { open: boolean; on
           <span className={styles.rvChecklistHint}>{selected.length} selected</span>
         </div>
         <div className={styles.rvChecklist}>
-          {REQUEST_ITEMS.map(({ key, label }) => (
+          {REQUEST_ITEMS.filter((item) => kind === "rider" ? item.key !== "face_photo" : true).map(({ key, label }) => (
             <label key={key} className={styles.rvCheckRow} data-checked={selected.includes(key)}>
               <input type="checkbox" className={styles.rvCheckbox} checked={selected.includes(key)} onChange={() => toggle(key)} />
               <span className={styles.rvCheckLabel}>{label}</span>
@@ -466,7 +467,7 @@ function DocCard({ doc, pickerId, kind, canReview }: { doc: DocItem; pickerId: s
 }
 
 export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
-  const { data: applications, isLoading, isError, refetch } = useApplications(kind);
+  const { data: applications, isLoading, isError, refetch, dataUpdatedAt } = useApplications(kind);
   const [tab, setTab] = useState(TABS[0] as string);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [note, setNote] = useState("");
@@ -477,10 +478,10 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const decide = useDecideApplication(kind);
-  const assignReviewer = useAssignReviewer(kind);
   const pushToast = useUiStore((s) => s.pushToast);
   const { can } = usePermission();
   const labels = LABELS[kind];
+  const connected = useOpsConnection();
 
   const sorted = useMemo(
     () => [...(applications ?? [])].sort((a, b) => {
@@ -524,7 +525,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
 
   const checks = selected
     ? [
-        { label: "Face verification", passed: faceVerified },
+        ...(kind === "rider" ? [] : [{ label: "Face verification", passed: faceVerified }]),
         { label: "KYC documents", passed: allDocsApproved },
         ...(kind === "rider" ? [{ label: labels.detail, passed: vehicleCheckPassed }] : []),
       ]
@@ -581,6 +582,11 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
           { value: String(rejectedCount), label: "Rejected" },
           { value: String(slaBreachedCount), label: "SLA breached", color: slaBreachedCount ? "var(--red-tx)" : undefined },
         ]}
+      />
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint={connected ? "Updates as soon as an application, document, or review changes." : "Socket reconnecting — refreshing on a short timer."}
       />
 
       <div className={styles.tabs}>
@@ -694,7 +700,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                 </div>
               </div>
 
-              {/* ── Face Verification ── */}
+              {kind !== "rider" ? (
               <div className={styles.docSection}>
                 <div className={styles.docSectionHeader}>
                   <span>Face Verification</span>
@@ -738,6 +744,7 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                   </div>
                 )}
               </div>
+              ) : null}
 
               {/* ── Vehicle Check ── */}
               {kind === "rider" && (
@@ -863,21 +870,10 @@ export function ApprovalWorkspacePage({ kind }: { kind: WorkerKind }) {
                 </div>
               ) : null}
 
-              {can(labels.moduleId, "assign") ? (
-                <div className={styles.assignRow}>
-                  <span className={styles.fieldLabel}>Assign reviewer</span>
-                  <Select
-                    value={selected.reviewer}
-                    onValueChange={(v) =>
-                      assignReviewer.mutate(
-                        { id: selected.id, reviewer: v },
-                        { onSuccess: () => pushToast(`Assigned to ${v}`, "success") }
-                      )
-                    }
-                    options={REVIEWERS_BY_KIND[kind].map((r) => ({ value: r, label: r }))}
-                  />
-                </div>
-              ) : null}
+              <div className={styles.assignRow}>
+                <span className={styles.fieldLabel}>Assigned reviewer</span>
+                <span>{selected.reviewer || "—"}</span>
+              </div>
 
               <textarea
                 className={styles.noteInput}

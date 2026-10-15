@@ -134,7 +134,7 @@ export function RoutesPage() {
           <div className={base.sub}>Sequence each batch's stops from its dark store. Publishing sends the route to the driver app; later changes become a new version.</div>
         </div>
         {can("bd-route", "create") ? (
-          <Button variant="primary" onClick={() => open("new")} disabled={!unrouted.length} title={!unrouted.length ? "Every planned batch already has a route" : undefined}>
+          <Button variant="primary" onClick={() => open("new")}>
             Plan route
           </Button>
         ) : null}
@@ -265,13 +265,18 @@ export function RoutesPage() {
             <Button variant="ghost" onClick={() => setEditing(null)} disabled={save.isPending}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={submit} isLoading={save.isPending}>
+            <Button variant="primary" onClick={submit} isLoading={save.isPending} disabled={!editingRow && !unrouted.length}>
               {editingRow ? "Save draft" : "Create route"}
             </Button>
           </>
         }
       >
         {serverError ? <div className={styles.banner}>{serverError}</div> : null}
+        {!editingRow && !unrouted.length ? (
+          <div className={styles.banner}>
+            {list.isLoading ? "Loading batches…" : "No batch is waiting for a route. Create one in Delivery Batches; batches already sent out keep their route."}
+          </div>
+        ) : null}
         {editingRow?.status === "published" ? (
           <div className={styles.banner}>v{editingRow.version} is live on the driver app. Saving creates draft v{editingRow.version + 1}; the driver keeps v{editingRow.version} until you publish it.</div>
         ) : null}

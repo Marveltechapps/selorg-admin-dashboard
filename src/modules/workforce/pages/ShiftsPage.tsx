@@ -22,6 +22,8 @@ import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { ShiftTemplate } from "@/types/workforce";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./ShiftsPage.module.css";
 
 const EMPTY_TEMPLATE = {
@@ -161,7 +163,8 @@ function matchesTab(template: ShiftTemplate, tab: string): boolean {
 }
 
 export function ShiftsPage() {
-  const { data: templates, isLoading, isError, refetch } = useShiftTemplates();
+  const { data: templates, isLoading, isError, refetch, dataUpdatedAt } = useShiftTemplates();
+  const connected = useOpsConnection();
   const create = useCreateShift();
   const activate = useActivateShift();
   const update = useUpdateShift();
@@ -298,6 +301,11 @@ export function ShiftsPage() {
           { value: String(templates.filter((t) => t.status.label === "Active").length), label: "Active" },
           { value: String(filtered.length), label: "In this view" },
         ]}
+      />
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint={connected ? "Updates as soon as a template is created, edited, activated or retired." : "Socket reconnecting — refreshing on a short timer."}
       />
 
       <Card className={styles.flowCard}>

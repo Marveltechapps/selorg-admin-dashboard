@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, Search, Trash2 } from "lucide-react";
 import {
   useGoodsReceipts,
@@ -23,6 +23,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { KpiStat, Tone } from "@/types/common";
@@ -59,15 +60,22 @@ function stepFor(r: GoodsReceipt): number {
 
 interface CatalogProduct { _id?: string; id?: string; name?: string; sku?: string }
 
-function useCatalogProducts(enabled: boolean) {
+function useCatalogProducts(enabled: boolean, q: string) {
   return useQuery({
-    queryKey: ["products-for-select"],
+    queryKey: ["products-for-select", q],
     queryFn: async (): Promise<CatalogProduct[]> => {
-      const res = await api.get<{ list?: CatalogProduct[]; data?: CatalogProduct[] } | CatalogProduct[]>("/api/v1/admin/products");
-      return Array.isArray(res) ? res : (res.list ?? res.data ?? []);
+      const res = await api.get<{ list?: CatalogProduct[]; data?: CatalogProduct[] } | CatalogProduct[]>(
+        "/api/v1/admin/products",
+        { q, limit: 20 },
+      );
+      const list = Array.isArray(res) ? res : (res.list ?? res.data ?? []);
+      return list
+        .map((p) => ({ ...p, _id: String(p._id ?? p.id ?? "") }))
+        .filter((p) => /^[a-f0-9]{24}$/i.test(String(p._id)));
     },
-    staleTime: 120_000,
-    enabled,
+    staleTime: 30_000,
+    enabled: enabled && q.length >= 1,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -83,14 +91,15 @@ function CreateGrnDialog({
   onCreated,
 }: {
   open: boolean;
-  warehouses: Array<{ _id: string; name: string; code: string }>;
+  warehouses: Array<{ _id: string; name: string; code: string; status?: boolean }>;
   defaultWarehouseId: string;
   onClose: () => void;
   onCreated: (r: GoodsReceipt) => void;
 }) {
   const create = useCreateGoodsReceipt();
   const pushToast = useUiStore((s) => s.pushToast);
-  const { data: products = [] } = useCatalogProducts(open);
+  const [productQuery, setProductQuery] = useState("");
+  const { data: products = [], isFetching: productsLoading } = useCatalogProducts(open, productQuery);
   const [warehouseId, setWarehouseId] = useState(defaultWarehouseId);
   const [supplierName, setSupplierName] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
@@ -105,8 +114,13 @@ function CreateGrnDialog({
     if (!open) return;
     setWarehouseId(defaultWarehouseId);
     setSupplierName(""); setInvoiceNumber(""); setPoNumber(""); setExpectedDate(""); setNotes("");
-    setLines([]); setSearch(""); setError(null);
+    setLines([]); setSearch(""); setProductQuery(""); setError(null);
   }, [open, defaultWarehouseId]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => setProductQuery(search.trim()), 250);
+    return () => window.clearTimeout(handle);
+  }, [search]);
 
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -170,7 +184,7 @@ function CreateGrnDialog({
             Warehouse *
             <select className={styles.input} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} required>
               <option value="">— Select warehouse —</option>
-              {warehouses.map((w) => <option key={w._id} value={w._id}>{w.name} ({w.code})</option>)}
+              {warehouses.filter((w) => w.status !== false).map((w) => <option key={w._id} value={w._id}>{w.name} ({w.code})</option>)}
             </select>
           </label>
           <label className={styles.label}>
@@ -196,6 +210,10 @@ function CreateGrnDialog({
           <Search size={13} />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search product by name or SKU to add" />
         </div>
+        {search.trim() && productsLoading && matches.length === 0 && <p className={styles.searchHint}>Searching products…</p>}
+        {search.trim() && !productsLoading && productQuery === search.trim() && matches.length === 0 && (
+          <p className={styles.searchHint}>No products match that name or SKU.</p>
+        )}
         {matches.length > 0 && (
           <div className={styles.matchList}>
             {matches.map((p) => (
@@ -242,7 +260,7 @@ type CountDraft = Record<string, { received: string; rejected: string; batch: st
 
 function draftFrom(r: GoodsReceipt): CountDraft {
   return Object.fromEntries(
-    r.lines.map((l) => [l.productId, { received: l.receivedQty === null ? "" : String(l.receivedQty), rejected: l.rejectedQty ? String(l.rejectedQty) : "", batch: l.batchNo ?? "" }]),
+    r.lines.map((l) => [String(l.productId), { received: l.receivedQty == null ? "" : String(l.receivedQty), rejected: l.rejectedQty ? String(l.rejectedQty) : "", batch: l.batchNo ?? "" }]),
   );
 }
 
@@ -258,12 +276,18 @@ function ReceiptDetail({ receipt }: { receipt: GoodsReceipt }) {
   const [confirmAccept, setConfirmAccept] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
-
-  useEffect(() => { setDraft(draftFrom(receipt)); setError(null); }, [receipt]);
+  const dirtyRef = useRef(false);
 
   const editable = receipt.status === "receiving" && can("inbound", "edit");
   const saved = useMemo(() => draftFrom(receipt), [receipt]);
-  const dirty = receipt.lines.some((l) => JSON.stringify(draft[l.productId]) !== JSON.stringify(saved[l.productId]));
+  const dirty = receipt.lines.some((l) => JSON.stringify(draft[String(l.productId)]) !== JSON.stringify(saved[String(l.productId)]));
+  dirtyRef.current = dirty;
+
+  useEffect(() => {
+    if (dirtyRef.current) return;
+    setDraft(draftFrom(receipt));
+    setError(null);
+  }, [receipt]);
 
   function parsedLines() {
     const out: Array<{ productId: string; receivedQty: number; rejectedQty: number; batchNo?: string }> = [];
@@ -458,14 +482,19 @@ function ReceiptDetail({ receipt }: { receipt: GoodsReceipt }) {
 
 export function ReceivingPage() {
   const { can } = usePermission();
+  const connected = useOpsConnection();
   const [warehouseId, setWarehouseId] = useState("");
   const [tab, setTab] = useState<{ label: string; status?: GoodsReceiptStatus }>({ label: "All" });
   const [selected, setSelected] = useState<string | undefined>();
   const [createOpen, setCreateOpen] = useState(false);
 
-  const { data: whRes } = useQuery({ queryKey: ["warehouses-list"], queryFn: () => warehouseCreateService.list(), staleTime: 120_000 });
+  const { data: whRes } = useQuery({
+    queryKey: ["warehouses-list", "receiving"],
+    queryFn: () => warehouseCreateService.list({ limit: 100, type: "warehouse" }),
+    staleTime: 60_000,
+  });
   const warehouses = (whRes?.data ?? []).filter((w) => w.type === "warehouse");
-  const { data, isLoading, isError, refetch } = useGoodsReceipts({ warehouseId: warehouseId || undefined, status: tab.status });
+  const { data, isLoading, isError, refetch, dataUpdatedAt } = useGoodsReceipts({ warehouseId: warehouseId || undefined, status: tab.status });
   const receipts = data?.items ?? [];
 
   useEffect(() => {
@@ -488,6 +517,13 @@ export function ReceivingPage() {
   return (
     <div className={styles.wrap}>
       <PurposeBanner moduleId="inbound" />
+
+      <div className={styles.liveRow}>
+        <span className={styles.livePill} data-live={connected}>
+          {connected ? "Live receiving" : "Refreshing every 10s"}
+          {dataUpdatedAt ? ` · ${new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}
+        </span>
+      </div>
 
       <div className={styles.headerRow}>
         <KpiStrip kpis={kpis} moduleId="inbound" />

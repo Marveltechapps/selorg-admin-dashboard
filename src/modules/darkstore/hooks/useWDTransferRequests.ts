@@ -18,6 +18,8 @@ export function useDarkstoreWDRequests(storeId: string, status?: string) {
     queryKey: [...key(storeId), status],
     queryFn: () => wdTransferService.listMyRequests(storeId, status ? { status } : undefined),
     enabled: !!storeId,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 }
 

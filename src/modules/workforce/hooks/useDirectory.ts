@@ -3,23 +3,34 @@ import { directoryService } from "@/services/workforce";
 import { riderDetailService, type RiderEarningsAdjustment, type RiderProfileInput } from "@/services/workforce/riderDetailService";
 import type { Badge } from "@/types/common";
 import type { WorkerKind } from "@/types/workforce";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
 const key = (kind: WorkerKind) => ["workforce-directory", kind];
 const detailKey = (kind: WorkerKind, id: string) => ["workforce-directory-detail", kind, id];
 
+/** Socket pushes refresh instantly; polling is the safety net and tightens while the socket is down. */
+function useLiveInterval() {
+  return useOpsConnection() ? 15_000 : 8_000;
+}
+
 export function useDirectory(kind: WorkerKind) {
+  const refetchInterval = useLiveInterval();
   return useQuery({
     queryKey: key(kind),
     queryFn: () => directoryService.list(kind),
-    refetchInterval: kind === "picker" ? 20_000 : false,
+    staleTime: 0,
+    refetchInterval,
   });
 }
 
 export function usePickerDetail(kind: WorkerKind, id: string | undefined) {
+  const refetchInterval = useLiveInterval();
   return useQuery({
     queryKey: detailKey(kind, id ?? ""),
     queryFn: () => directoryService.getById(kind, id!),
     enabled: !!id,
+    staleTime: 0,
+    refetchInterval: id ? refetchInterval * 2 : false,
   });
 }
 

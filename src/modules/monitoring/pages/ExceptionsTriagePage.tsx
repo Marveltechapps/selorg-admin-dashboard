@@ -22,6 +22,8 @@ import { ViewToggle, type ViewMode } from "@/components/workspace/ViewToggle";
 import { RecordsListTable } from "@/components/workspace/RecordsListTable";
 import { usePermission } from "@/hooks/usePermission";
 import { useSessionStore } from "@/store/sessionStore";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import { useUiStore } from "@/store/uiStore";
 import {
   ESCALATION_TARGETS,
@@ -83,12 +85,14 @@ const when = (iso?: string | null) =>
 type DialogState =
   | { kind: "acknowledge"; exception: ExceptionCase }
   | { kind: "assign"; exception: ExceptionCase }
+  | { kind: "takeover"; exception: ExceptionCase }
   | { kind: "resolve"; exception: ExceptionCase }
   | { kind: "escalate"; exception: ExceptionCase }
   | null;
 
 export function ExceptionsTriagePage() {
-  const { data: exceptions, isLoading, isError, refetch } = useExceptions();
+  const { data: exceptions, isLoading, isError, refetch, dataUpdatedAt } = useExceptions();
+  const connected = useOpsConnection();
   const { can } = usePermission();
   const canEdit = can("exceptions", "edit");
   const canAssign = can("exceptions", "assign");
@@ -126,10 +130,21 @@ export function ExceptionsTriagePage() {
     assign.mutate(
       { id: exception.id, ownerId: me.id },
       {
-        onSuccess: () => pushToast(`${exception.order} assigned to you`, "success"),
+        onSuccess: () => {
+          pushToast(
+            exception.acknowledgedAt ? `${exception.order} assigned to you` : `${exception.order} acknowledged and assigned to you`,
+            "success"
+          );
+          setDialog(null);
+        },
         onError: (err) => pushToast(errorText(err, "Couldn't assign the exception"), "error"),
       }
     );
+  }
+
+  function requestAssignToMe(exception: ExceptionCase) {
+    if (exception.ownerId && exception.ownerId !== me?.id) setDialog({ kind: "takeover", exception });
+    else assignToMe(exception);
   }
 
   function actionsFor(exception: ExceptionCase, compact: boolean) {
@@ -144,7 +159,7 @@ export function ExceptionsTriagePage() {
     }
     if (canSelfAssign && exception.ownerId !== me?.id) {
       buttons.push(
-        <Button key="me" size="sm" variant="primary" isLoading={assign.isPending && assign.variables?.id === exception.id} onClick={() => assignToMe(exception)}>
+        <Button key="me" size="sm" variant="primary" isLoading={assign.isPending && assign.variables?.id === exception.id} onClick={() => requestAssignToMe(exception)}>
           <UserPlus size={13} /> Assign to me
         </Button>
       );
@@ -173,6 +188,15 @@ export function ExceptionsTriagePage() {
     <>
       <AcknowledgeDialog state={dialog?.kind === "acknowledge" ? dialog.exception : null} onClose={() => setDialog(null)} />
       <AssignOwnerDialog state={dialog?.kind === "assign" ? dialog.exception : null} onClose={() => setDialog(null)} />
+      <ConfirmDialog
+        open={dialog?.kind === "takeover"}
+        onOpenChange={(o) => { if (!o) setDialog(null); }}
+        title={`Take over ${dialog?.exception.order ?? "this exception"}?`}
+        description={`${dialog?.exception.owner ?? "Someone else"} owns it right now. You become the owner and it leaves their queue.`}
+        confirmLabel="Take over"
+        isLoading={assign.isPending}
+        onConfirm={() => { if (dialog?.kind === "takeover") assignToMe(dialog.exception); }}
+      />
       <ResolveDialog
         state={dialog?.kind === "resolve" ? dialog.exception : null}
         onClose={() => setDialog(null)}
@@ -314,6 +338,11 @@ export function ExceptionsTriagePage() {
 
   return (
     <div className={styles.wrap}>
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint="New stuck, delayed and failed orders appear here as they are detected"
+      />
       <KpiStrip
         moduleId="exceptions"
         kpis={[

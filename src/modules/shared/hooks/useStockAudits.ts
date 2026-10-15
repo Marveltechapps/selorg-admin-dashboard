@@ -110,7 +110,9 @@ export function useStockAudits(target: StockAuditTarget, params: { locationId?: 
       const res = await api.get<Omit<StockAuditList, "items"> & { items: RawAudit[] }>(`${target.base}?${qs}`);
       return { ...res, items: res.items.map(toAudit) };
     },
-    staleTime: 15_000,
+    staleTime: target.key === "warehouse-audits" ? 0 : 15_000,
+    refetchInterval: target.key === "warehouse-audits" ? 10_000 : false,
+    refetchOnWindowFocus: target.key === "warehouse-audits",
   });
 }
 
@@ -119,6 +121,8 @@ export function useStockAudit(target: StockAuditTarget, auditId: string | null) 
     queryKey: [target.key, "detail", auditId],
     queryFn: async () => toAudit(await api.get<RawAudit>(`${target.base}/${auditId}`)),
     enabled: !!auditId,
+    staleTime: target.key === "warehouse-audits" ? 0 : 15_000,
+    refetchOnWindowFocus: target.key === "warehouse-audits",
   });
 }
 

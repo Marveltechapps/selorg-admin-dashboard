@@ -5,6 +5,8 @@ import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, ErrorState } from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./AuditLogPage.module.css";
 
 const CONFIG = SYSTEM_CONFIGS.audit;
@@ -15,8 +17,12 @@ const ROLES = ["All roles", "Customer", "Picker", "Rider", "Admin"] as const;
 export function AuditLogPage() {
   const [tab, setTab] = useState(TABS[0] ?? "All events");
   const [role, setRole] = useState<(typeof ROLES)[number]>("All roles");
-  const { data: apiEvents, isLoading, isError, error, refetch } = useAuditLog();
+  const { data: apiEvents, isLoading, isError, error, refetch, dataUpdatedAt } = useAuditLog();
+  const connected = useOpsConnection();
   const allEvents = apiEvents ?? [];
+  const today = new Date().toDateString();
+  const todayCount = allEvents.filter((e) => e.at && new Date(e.at).toDateString() === today).length;
+  const flagged = allEvents.filter((e) => e.severity === "warning" || e.severity === "critical").length;
 
   const filtered = useMemo(
     () =>
@@ -36,11 +42,15 @@ export function AuditLogPage() {
         </Card>
       ) : null}
 
+      <LiveBar connected={connected} updatedAt={dataUpdatedAt} hint="New admin, order, stock and workforce actions appear as they happen" />
+
       <KpiStrip
         moduleId="audit"
         kpis={[
-          { value: String(allEvents.length), label: "Events" },
-          { value: String(filtered.length), label: "In this view" },
+          { value: allEvents.length.toLocaleString(), label: "Recent events" },
+          { value: todayCount.toLocaleString(), label: "Today" },
+          { value: String(flagged), label: "Warnings & critical", color: flagged ? "var(--amber-tx)" : undefined },
+          { value: filtered.length.toLocaleString(), label: "In this view" },
         ]}
       />
 

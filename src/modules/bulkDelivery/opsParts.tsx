@@ -94,6 +94,21 @@ export function useDone() {
   };
 }
 
+export function LiveBar({ connected, updatedAt, hint }: { connected: boolean; updatedAt?: number | string; hint: string }) {
+  const clock = updatedAt
+    ? new Date(updatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "";
+  return (
+    <div className={styles.liveRow}>
+      <span className={styles.livePill} data-live={connected ? "true" : "false"}>
+        {connected ? "Live" : "Reconnecting"}
+        {clock ? ` · ${clock}` : ""}
+      </span>
+      <span className={styles.liveHint}>{hint}</span>
+    </div>
+  );
+}
+
 export const noteError = (note: string, min = 5) => (note.trim().length < min ? `Add a note (at least ${min} characters)` : null);
 
 export function TextArea({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {

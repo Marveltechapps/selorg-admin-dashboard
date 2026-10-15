@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -19,7 +20,7 @@ import {
   type OperatorVehicleType,
   type PageFilter,
 } from "@/modules/bulkDelivery/api";
-import { SearchAndStore, TableRows, useDone, useStoreOptions } from "@/modules/bulkDelivery/opsParts";
+import { LiveBar, SearchAndStore, TableRows, useDone, useStoreOptions } from "@/modules/bulkDelivery/opsParts";
 import { Field, Pager, Select, Tabs } from "@/modules/stallNetwork/parts";
 import base from "@/modules/stallManager/stall.module.css";
 import styles from "@/modules/stallNetwork/network.module.css";
@@ -82,9 +83,15 @@ export function OperatorsPage() {
   const done = useDone();
   const { can } = usePermission();
   const canEdit = can("bd-ops", "edit");
+  const connected = useOpsConnection();
   const [filter, setFilter] = useState<PageFilter<OperatorTab>>({ tab: "all", page: 1 });
   const deferred = useDeferredValue(filter);
-  const list = useQuery({ queryKey: [...KEY, "operators", deferred], queryFn: () => opsApi.operators(deferred), refetchInterval: 60_000 });
+  const list = useQuery({
+    queryKey: [...KEY, "operators", deferred],
+    queryFn: () => opsApi.operators(deferred),
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
+  });
 
   const [editing, setEditing] = useState<OperatorRow | "new" | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -162,6 +169,11 @@ export function OperatorsPage() {
           </Button>
         ) : null}
       </div>
+      <LiveBar
+        connected={connected}
+        updatedAt={list.dataUpdatedAt}
+        hint={connected ? "Updates as soon as an operator is added, edited, or put on a batch." : "Socket reconnecting — refreshing on a short timer."}
+      />
 
       <KpiStrip
         moduleId="bd-ops"

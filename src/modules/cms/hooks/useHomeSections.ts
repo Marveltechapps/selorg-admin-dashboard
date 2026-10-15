@@ -52,8 +52,8 @@ export function useMoveSection() {
   });
 }
 
-export function useHomeCollections() {
-  return useQuery({ queryKey: COLLECTIONS_KEY, queryFn: () => homeSectionService.collections() });
+export function useHomeCollections(enabled = true) {
+  return useQuery({ queryKey: COLLECTIONS_KEY, queryFn: () => homeSectionService.collections(), enabled });
 }
 
 export function useCreateHomeSection() {

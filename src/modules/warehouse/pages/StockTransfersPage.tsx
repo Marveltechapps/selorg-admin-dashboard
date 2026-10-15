@@ -14,6 +14,7 @@ import {
   type StockTransferStatus,
 } from "@/modules/warehouse/hooks/useStockTransfers";
 import { useWarehouseOptions } from "@/modules/warehouse/hooks/useWarehouseOptions";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Badge } from "@/components/ui/Badge";
@@ -27,11 +28,11 @@ import type { KpiStat, Tone } from "@/types/common";
 import styles from "./StockTransfersPage.module.css";
 
 type Mode = "requests" | "approvals";
-type Tab = { label: string; status?: StockTransferStatus };
+type Tab = { label: string; status?: StockTransferStatus; live?: boolean };
 
 const TABS: Record<Mode, Tab[]> = {
   requests: [
-    { label: "All" },
+    { label: "Live", live: true },
     { label: "Pending approval", status: "pending" },
     { label: "Approved", status: "approved" },
     { label: "In transit", status: "dispatched" },
@@ -448,8 +449,17 @@ function StockTransfersPage({ mode }: { mode: Mode }) {
   const [viewing, setViewing] = useState<StockTransfer | null>(null);
   const [pending, setPending] = useState<{ transfer: StockTransfer; action: Action } | null>(null);
   const { can } = usePermission();
+  const connected = useOpsConnection();
   const { data: warehouses = [] } = useWarehouseOptions();
-  const { data, isLoading, isError, refetch } = useStockTransfers({ warehouseId: warehouseId || undefined, status: tab.status, page });
+  const { data, isLoading, isError, refetch, dataUpdatedAt } = useStockTransfers({
+    warehouseId: warehouseId || undefined,
+    status: tab.status,
+    live: tab.live,
+    page,
+  });
+  const updatedLabel = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "";
 
   const transfers = data?.items ?? [];
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
@@ -497,6 +507,9 @@ function StockTransfersPage({ mode }: { mode: Mode }) {
           <option value="">All warehouses</option>
           {warehouses.map((w) => <option key={w._id} value={w._id}>{w.name} ({w.code})</option>)}
         </select>
+        <span className={styles.livePill} data-live={connected ? "true" : "false"}>
+          {connected ? "Live" : "Refreshing"}{updatedLabel ? ` · ${updatedLabel}` : ""}
+        </span>
         <div className={styles.tabs}>
           {tabs.map((t) => (
             <button key={t.label} type="button" className={styles.tabChip} data-active={t.label === tab.label} onClick={() => { setTab(t); setPage(1); }}>
@@ -514,7 +527,7 @@ function StockTransfersPage({ mode }: { mode: Mode }) {
           <Button size="sm" variant="secondary" onClick={() => refetch()}>Retry</Button>
         </div>
       ) : transfers.length === 0 ? (
-        <EmptyState title={mode === "approvals" && tab.status === "pending" ? "No transfers waiting for approval" : "No transfers"} />
+        <EmptyState title={tab.live ? "No live transfers" : mode === "approvals" && tab.status === "pending" ? "No transfers waiting for approval" : "No transfers"} />
       ) : (
         <div className={styles.table}>
           <div className={styles.tableHead}>

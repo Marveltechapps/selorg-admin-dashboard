@@ -108,14 +108,37 @@ export interface DsInventoryRow {
 
 /** A dark store comparison card — `stores` sites layout, "All stores" tab (columns: Store,
  * Manager, Hours, Capacity, Active orders, Pickers, Inventory, Status). Read-only. */
+export interface StoreTeamMember {
+  id: string;
+  name: string;
+  role: "manager" | "picker" | "rider";
+  source: "login" | "store_staff" | "picker_app" | "handheld";
+  contact: string;
+  shift: string | null;
+  active: boolean;
+  online: boolean;
+  onBreak?: boolean;
+}
+
 export interface DarkStoreCard {
-  id: string; // derived short code, e.g. DS-01
+  id: string;
   store: string;
+  code: string;
+  city: string;
   manager: string;
   hours: string;
-  capacityPct: number;
+  capacityPct: number | null;
   activeOrders: string;
+  picking: string;
+  packing: string;
+  delivering: string;
   pickers: string;
+  pickersOnline: string;
+  staff: string;
+  deliveryBoys: string;
+  ridersOnline: string;
+  skuCount: string;
+  team: StoreTeamMember[];
   inventory: Badge;
   status: Badge;
 }

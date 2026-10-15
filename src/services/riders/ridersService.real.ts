@@ -34,6 +34,8 @@ export const realRidersService: RidersService = {
         : extract<Record<string, unknown>>(res);
       return rows.map((r, i) => {
         const loc = r["location"] as { lat?: number; lng?: number } | null | undefined;
+        const lat = loc?.lat ?? (typeof r["lat"] === "number" ? r["lat"] : null);
+        const lng = loc?.lng ?? (typeof r["lng"] === "number" ? r["lng"] : null);
         return {
           id: String(r["_id"] ?? r["id"] ?? i),
           name: String(r["name"] ?? r["fullName"] ?? "Rider"),
@@ -43,10 +45,14 @@ export const realRidersService: RidersService = {
           eta: String(r["eta"] ?? "—"),
           vehicle: String(r["vehicle"] ?? r["vehicleType"] ?? "—"),
           rating: String(r["rating"] ?? "—"),
+          phone: String(r["phone"] ?? "—"),
+          onBreak: r["onBreak"] === true || String(r["status"] ?? "").toLowerCase() === "on break",
+          lat,
+          lng,
           status: badge(String(r["status"] ?? "Online")),
           appRider: r["source"] === "app",
-          x: Number(r["x"] ?? loc?.lng ?? r["lng"] ?? 50),
-          y: Number(r["y"] ?? loc?.lat ?? r["lat"] ?? 50),
+          x: 16 + (i % 4) * 20,
+          y: 24 + Math.floor(i / 4) * 18,
         };
       });
     } catch {
@@ -57,16 +63,24 @@ export const realRidersService: RidersService = {
   async listDirectory(): Promise<RiderDirectoryEntry[]> {
     try {
       const res = await api.get<unknown>("/api/v1/admin/riders");
-      return extract<Record<string, unknown>>(res).map((r) => ({
-        name: String(r["name"] ?? r["fullName"] ?? "Rider"),
-        hub: String(r["hub"] ?? r["darkStore"] ?? r["assignedStore"] ?? "—"),
-        phone: String(r["phone"] ?? r["mobile"] ?? "—"),
-        zone: String(r["zone"] ?? "—"),
-        kyc: r["kycStatus"] === "verified" ? "KYC verified" : String(r["kycStatus"] ?? "—"),
-        vehicle: String(r["vehicle"] ?? r["vehicleType"] ?? "—"),
-        rating: String(r["rating"] ?? "—"),
-        status: badge(String(r["status"] ?? r["onboardingStatus"] ?? "—")),
-      }));
+      return extract<Record<string, unknown>>(res).map((r) => {
+        const stats = (r["stats"] as Array<{ label: string; value: string }> | undefined) ?? [];
+        const stat = (label: string) => stats.find((s) => s.label === label)?.value;
+        const status = r["status"];
+        const statusBadge = status && typeof status === "object" && "label" in (status as object)
+          ? { label: String((status as { label: string }).label), tone: ((status as { tone?: Tone }).tone ?? "grey") as Tone }
+          : badge(String(status ?? r["tab"] ?? "—"));
+        return {
+          name: String(r["name"] ?? r["fullName"] ?? "Rider"),
+          hub: String(r["location"] ?? r["hub"] ?? r["darkStore"] ?? "—"),
+          phone: String(r["contact"] ?? r["phone"] ?? r["mobile"] ?? "—"),
+          zone: String(r["location"] ?? r["zone"] ?? "—"),
+          kyc: String(r["tab"] ?? r["kycStatus"] ?? "—"),
+          vehicle: String(r["vehicle"] ?? r["vehicleType"] ?? "—"),
+          rating: String(stat("Rating") ?? r["rating"] ?? "—"),
+          status: statusBadge,
+        };
+      });
     } catch {
       return [];
     }
@@ -92,26 +106,23 @@ export const realRidersService: RidersService = {
 
   async getPerformance(): Promise<RiderPerformanceRow[]> {
     try {
-      const res = await api.get<unknown>("/api/v1/admin/picker/pickers?role=rider&limit=50");
+      const res = await api.get<unknown>("/api/v1/admin/riders");
       return extract<Record<string, unknown>>(res).map((r) => {
-        const rated = Number(r["onTimeDeliveries"] ?? 0) + Number(r["lateDeliveries"] ?? 0);
-        const onTime = rated === 0 ? "—" : `${Math.round((Number(r["onTimeDeliveries"] ?? 0) / rated) * 100)}% on-time`;
-        const acceptRate = "—";
-        const avgTime = "—";
-        const rating = (Number(r["ratingCount"] ?? 0) >= 5)
-          ? `${(Math.round((Number(r["ratingSum"] ?? 0) / Number(r["ratingCount"] ?? 1)) * 10) / 10).toFixed(1)}`
-          : "—";
-        const trips = String(r["totalTrips"] ?? 0);
-        const label = String(r["status"] ?? "ACTIVE");
+        const stats = (r["stats"] as Array<{ label: string; value: string }> | undefined) ?? [];
+        const stat = (label: string) => stats.find((s) => s.label === label)?.value ?? "—";
+        const status = r["status"];
+        const statusBadge = status && typeof status === "object" && "label" in (status as object)
+          ? { label: String((status as { label: string }).label), tone: ((status as { tone?: Tone }).tone ?? "grey") as Tone }
+          : badge(String(r["tab"] ?? "—"));
         return [
           String(r["name"] ?? "—"),
-          String(r["currentLocationId"] ?? "—"),
-          `${trips} deliveries`,
-          acceptRate,
-          onTime,
-          avgTime,
-          rating,
-          badge(label),
+          String(r["location"] ?? "—"),
+          `${stat("Deliveries")} deliveries`,
+          "—",
+          stat("On-time"),
+          "—",
+          stat("Rating"),
+          statusBadge,
         ];
       });
     } catch {
@@ -121,7 +132,7 @@ export const realRidersService: RidersService = {
 
   async getEarnings(): Promise<RiderEarningsRow[]> {
     try {
-      const res = await api.get<unknown>("/api/v1/admin/picker/earnings?role=rider");
+      const res = await api.get<unknown>("/api/v1/admin/riders/earnings");
       return extract<Record<string, unknown>>(res).map((r) => {
         const metrics = (r["metrics"] as Array<{ label: string; value: string }> | undefined) ?? [];
         const base = metrics.find((m) => m.label === "Base")?.value ?? "—";
@@ -135,7 +146,7 @@ export const realRidersService: RidersService = {
           incentive,
           deduction,
           String(r["net"] ?? "—"),
-          String(metrics.find((m) => m.label === "Cycle")?.value ?? "—"),
+          String(r["tab"] ?? metrics.find((m) => m.label === "Cycle")?.value ?? "This week"),
           s ?? badge(String(r["status"] ?? "—")),
         ];
       });
@@ -154,19 +165,31 @@ export const realRidersService: RidersService = {
 
   async getIncidents(): Promise<RiderIncidentRow[]> {
     try {
-      const res = await api.get<unknown>("/api/v1/rider/compliance?limit=50");
+      const res = await api.get<unknown>("/api/v1/rider/dispatch/incidents");
       return extract<Record<string, unknown>>(res).map((r) => [
-        String(r["incidentId"] ?? r["_id"] ?? "—"),
-        String(r["riderName"] ?? r["riderId"] ?? "—"),
-        String(r["type"] ?? r["incidentType"] ?? "—"),
-        String(r["orderId"] ?? "—"),
+        String(r["id"] ?? "—"),
+        String(r["rider"] ?? "—"),
+        String(r["type"] ?? "—"),
+        String(r["order"] ?? "—"),
         String(r["zone"] ?? "—"),
-        String(r["details"] ?? r["description"] ?? "—"),
+        String(r["detail"] ?? "—"),
         String(r["age"] ?? "—"),
         badge(String(r["status"] ?? "Open")),
       ]);
     } catch {
       return [];
     }
+  },
+
+  async setBreak(riderId: string, onBreak: boolean) {
+    return api.post<{ name: string; onBreak: boolean }>(`/api/v1/rider/dispatch/riders/${riderId}/break`, { onBreak });
+  },
+
+  async raiseIncident(riderId: string, detail: string) {
+    return api.post<{ name: string }>(`/api/v1/rider/dispatch/riders/${riderId}/incident`, { detail, type: "Incident" });
+  },
+
+  async approveSettlement(riderId: string) {
+    return api.post<{ name: string; amount: number }>(`/api/v1/rider/dispatch/riders/${riderId}/settlement`, {});
   },
 };

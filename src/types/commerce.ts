@@ -48,6 +48,7 @@ export interface CxTicket {
   priority?: string;
   category?: string;
   escalatedTo?: string;
+  escalationReason?: string;
   createdAt?: string;
   activity?: CxTicketMessage[];
   linkedOrder?: CxTicketOrder | null;

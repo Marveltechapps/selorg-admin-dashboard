@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { Send, Pencil, Trash2, Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Send } from "lucide-react";
+import { getSocket } from "@/lib/socket";
 import {
   useCxTickets,
   useCxTicket,
@@ -12,15 +14,6 @@ import {
   useSetCxTicketPriority,
   useSupportAgents,
 } from "@/modules/commerce/hooks/useCxTickets";
-import {
-  useFaqs,
-  useCreateFaq,
-  useUpdateFaq,
-  useDeleteFaq,
-  FAQ_CATEGORIES,
-  type FaqItem,
-  type FaqInput,
-} from "@/modules/commerce/hooks/useFaqs";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -35,7 +28,7 @@ import type { CxTicket, CxTicketCreateInput } from "@/types/commerce";
 import type { Tone } from "@/types/common";
 import styles from "./SupportPage.module.css";
 
-const TABS = ["Live chat", "Open tickets", "Escalations", "Resolved", "All", "FAQs"] as const;
+const TABS = ["Live chat", "Open tickets", "Escalations", "Resolved", "All"] as const;
 type Tab = (typeof TABS)[number];
 
 const DONE_LABELS = new Set(["Resolved", "Closed"]);
@@ -54,9 +47,6 @@ const ESCALATION_TARGETS: Array<{ id: string; label: string }> = [
   { id: "rider_ops", label: "Rider ops" },
 ];
 const PRIORITY_TONE: Record<string, Tone> = { low: "grey", medium: "blue", high: "amber", urgent: "red" };
-
-interface FaqForm { question: string; answer: string; category: string; order: string; isActive: boolean; }
-const EMPTY_FAQ: FaqForm = { question: "", answer: "", category: FAQ_CATEGORIES[0] ?? "Orders", order: "0", isActive: true };
 
 const EMPTY_TICKET: CxTicketCreateInput = {
   subject: "", description: "", orderNumber: "", customerName: "", customerPhone: "", customerEmail: "",
@@ -96,12 +86,13 @@ export function SupportPage() {
   const [tab, setTab] = useState<Tab>("Open tickets");
   const live = tab === "Live chat";
   const { data, isLoading, isError, refetch } = useCxTickets(live);
-  const { data: faqs } = useFaqs();
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [reply, setReply] = useState("");
   const [internalNote, setInternalNote] = useState(false);
   const pushToast = useUiStore((s) => s.pushToast);
+  const queryClient = useQueryClient();
+  const threadRef = useRef<HTMLDivElement>(null);
   const { can } = usePermission();
   const canReply = can("support", "edit");
   const canRefund = can("support", "refund");
@@ -127,14 +118,6 @@ export function SupportPage() {
   const [refundMethod, setRefundMethod] = useState<"original_payment" | "wallet">("original_payment");
   const [refundReason, setRefundReason] = useState("");
 
-  const [faqFormOpen, setFaqFormOpen] = useState(false);
-  const [faqEditTarget, setFaqEditTarget] = useState<FaqItem | null>(null);
-  const [faqDeleteTarget, setFaqDeleteTarget] = useState<FaqItem | null>(null);
-  const [faqForm, setFaqForm] = useState<FaqForm>(EMPTY_FAQ);
-  const createFaq = useCreateFaq();
-  const updateFaq = useUpdateFaq(faqEditTarget?.id ?? "");
-  const deleteFaq = useDeleteFaq();
-
   const tickets = useMemo(() => data?.tickets ?? [], [data]);
   const q = query.trim().toLowerCase();
   const filtered = useMemo(
@@ -142,7 +125,7 @@ export function SupportPage() {
     [tickets, tab, q]
   );
   const activeId = selectedId && filtered.some((t) => t.id === selectedId) ? selectedId : filtered[0]?.id;
-  const { data: detail } = useCxTicket(tab === "FAQs" ? undefined : activeId, live);
+  const { data: detail } = useCxTicket(activeId, live);
   const liveCount = useMemo(() => tickets.filter(isLiveChat).length, [tickets]);
   const listRow = tickets.find((t) => t.id === activeId);
   const selected = detail && detail.id === activeId ? detail : listRow;
@@ -152,22 +135,22 @@ export function SupportPage() {
     setInternalNote(false);
   }, [activeId]);
 
-  function openFaqCreate() { setFaqEditTarget(null); setFaqForm(EMPTY_FAQ); setFaqFormOpen(true); }
-  function openFaqEdit(f: FaqItem) {
-    setFaqEditTarget(f);
-    setFaqForm({ question: f.question, answer: f.answer, category: f.category, order: String(f.order), isActive: f.isActive });
-    setFaqFormOpen(true);
-  }
-  function submitFaq() {
-    const input: FaqInput = { question: faqForm.question.trim(), answer: faqForm.answer.trim(), category: faqForm.category, order: Number(faqForm.order), isActive: faqForm.isActive };
-    if (!input.question || !input.answer) { pushToast("Question and answer are required", "error"); return; }
-    const m = faqEditTarget ? updateFaq : createFaq;
-    m.mutate(input, { onSuccess: () => { pushToast(faqEditTarget ? "FAQ updated" : "FAQ created", "success"); setFaqFormOpen(false); }, onError: (e) => pushToast(errMessage(e), "error") });
-  }
-  function deleteFaqConfirm() {
-    if (!faqDeleteTarget) return;
-    deleteFaq.mutate(faqDeleteTarget.id, { onSuccess: () => { pushToast("FAQ deleted", "success"); setFaqDeleteTarget(null); }, onError: (e) => pushToast(errMessage(e), "error") });
-  }
+  useEffect(() => {
+    threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight });
+  }, [selected?.thread.length, activeId]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+    const onChat = () => {
+      void queryClient.invalidateQueries({ queryKey: ["commerce-support-tickets"] });
+      void queryClient.invalidateQueries({ queryKey: ["commerce-support-ticket"] });
+    };
+    socket.on("customer:chat", onChat);
+    return () => {
+      socket.off("customer:chat", onChat);
+    };
+  }, [queryClient]);
 
   if (isLoading) return <CardSkeleton />;
   if (isError || !data) return <ErrorState message="Couldn't load tickets." onRetry={() => refetch()} />;
@@ -314,7 +297,6 @@ export function SupportPage() {
           { value: String(counts.in_progress + counts.waiting_for_customer), label: "In progress" },
           { value: String(counts.escalated), label: "Escalated" },
           { value: String(counts.resolved + counts.closed), label: "Resolved" },
-          { value: String((faqs ?? []).length), label: "FAQs" },
         ]}
       />
 
@@ -326,14 +308,12 @@ export function SupportPage() {
           </button>
         ))}
         <div className={styles.tabsSpacer} />
-        {tab !== "FAQs" ? (
-          <input
-            className={styles.search}
-            placeholder="Search ticket, customer, phone, order…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        ) : null}
+        <input
+          className={styles.search}
+          placeholder="Search ticket, customer, phone, order…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         {can("support", "create") ? (
           <Button variant="primary" size="sm" onClick={() => setTicketFormOpen(true)}>
             + New ticket
@@ -341,115 +321,10 @@ export function SupportPage() {
         ) : null}
       </div>
 
-      {tab === "FAQs" ? (
-        <div className={styles.faqSection}>
-          <div className={styles.faqHeader}>
-            <span className={styles.faqCount}>{(faqs ?? []).length} FAQs</span>
-            {can("support", "create") ? (
-              <Button variant="primary" size="sm" onClick={openFaqCreate}>
-                <Plus size={13} /> Add FAQ
-              </Button>
-            ) : null}
-          </div>
-          {(faqs ?? []).length === 0 ? (
-            <EmptyState title="No FAQs yet" description="Add frequently asked questions for your customers." />
-          ) : (
-            <Card className={styles.faqTableCard}>
-              <table className={styles.faqTable}>
-                <thead>
-                  <tr>
-                    <th>Question</th>
-                    <th>Category</th>
-                    <th>Order</th>
-                    <th>Helpful</th>
-                    <th>Status</th>
-                    {canReply ? <th /> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(faqs ?? []).map((f) => (
-                    <tr key={f.id}>
-                      <td className={styles.faqQuestion}>{f.question}</td>
-                      <td>{f.category || "—"}</td>
-                      <td>{f.order}</td>
-                      <td className={styles.faqVotes}>
-                        <span className={styles.voteUp}>+{f.helpfulCount}</span>
-                        <span className={styles.voteDn}>-{f.notHelpfulCount}</span>
-                      </td>
-                      <td><Badge label={f.isActive ? "Active" : "Hidden"} tone={f.isActive ? "green" : "grey"} /></td>
-                      {canReply ? (
-                        <td className={styles.faqActions}>
-                          <button type="button" className={styles.faqIconBtn} onClick={() => openFaqEdit(f)}><Pencil size={13} /></button>
-                          {can("support", "delete") ? (
-                            <button type="button" className={styles.faqIconBtn} data-danger onClick={() => setFaqDeleteTarget(f)}><Trash2 size={13} /></button>
-                          ) : null}
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          )}
-
-          <Dialog
-            open={faqFormOpen}
-            onOpenChange={setFaqFormOpen}
-            title={faqEditTarget ? "Edit FAQ" : "Add FAQ"}
-            footer={
-              <div className={styles.faqDialogFooter}>
-                <Button variant="ghost" size="sm" onClick={() => setFaqFormOpen(false)}>Cancel</Button>
-                <Button variant="primary" size="sm" isLoading={createFaq.isPending || updateFaq.isPending} onClick={submitFaq}>
-                  {faqEditTarget ? "Save" : "Create"}
-                </Button>
-              </div>
-            }
-          >
-            <div className={styles.faqForm}>
-              <label className={styles.faqLabel}>
-                Question <span className={styles.faqReq}>*</span>
-                <input className={styles.faqInput} value={faqForm.question} onChange={(e) => setFaqForm((f) => ({ ...f, question: e.target.value }))} placeholder="What is…" />
-              </label>
-              <label className={styles.faqLabel}>
-                Answer <span className={styles.faqReq}>*</span>
-                <textarea className={styles.faqInput} rows={4} value={faqForm.answer} onChange={(e) => setFaqForm((f) => ({ ...f, answer: e.target.value }))} placeholder="The answer…" />
-              </label>
-              <label className={styles.faqLabel}>
-                Category
-                <select className={styles.faqInput} value={faqForm.category} onChange={(e) => setFaqForm((f) => ({ ...f, category: e.target.value }))}>
-                  {FAQ_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </label>
-              <label className={styles.faqLabel}>
-                Display order
-                <input className={styles.faqInput} type="number" value={faqForm.order} onChange={(e) => setFaqForm((f) => ({ ...f, order: e.target.value }))} min="0" />
-              </label>
-              <label className={styles.faqCheckLabel}>
-                <input type="checkbox" checked={faqForm.isActive} onChange={(e) => setFaqForm((f) => ({ ...f, isActive: e.target.checked }))} />
-                Active (visible to customers)
-              </label>
-            </div>
-          </Dialog>
-
-          <Dialog
-            open={!!faqDeleteTarget}
-            onOpenChange={(open) => { if (!open) setFaqDeleteTarget(null); }}
-            title="Delete FAQ"
-            description={`Delete "${faqDeleteTarget?.question}"? This cannot be undone.`}
-            footer={
-              <div className={styles.faqDialogFooter}>
-                <Button variant="ghost" size="sm" onClick={() => setFaqDeleteTarget(null)}>Cancel</Button>
-                <Button variant="danger" size="sm" isLoading={deleteFaq.isPending} onClick={deleteFaqConfirm}>Delete</Button>
-              </div>
-            }
-          >
-            <div />
-          </Dialog>
-        </div>
-      ) : filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <EmptyState
           title={q ? "No tickets match your search" : live ? "No customers are chatting right now" : `No tickets in "${tab}"`}
-          description={live && !q ? "Chats started from the customer app appear here and refresh every few seconds." : undefined}
+          description={live && !q ? "Chats started from the customer app appear here as customers send them." : undefined}
         />
       ) : (
         <div className={styles.board}>
@@ -469,7 +344,10 @@ export function SupportPage() {
                 <div className={styles.queuePerson}>{t.customer}</div>
                 <div className={styles.queueIssue}>{t.issue}</div>
                 <div className={styles.queueMeta}>
-                  {t.order} · {t.channel} · {t.age}
+                  {t.order}{t.linkedOrder?.status ? ` · ${t.linkedOrder.status.replace(/[_-]/g, " ")}` : ""} · {t.channel} · {t.age}
+                  {t.status.label === "Escalated" && t.escalatedTo
+                    ? ` · ${ESCALATION_TARGETS.find((target) => target.id === t.escalatedTo)?.label ?? t.escalatedTo}`
+                    : ""}
                 </div>
               </button>
             ))}
@@ -512,7 +390,9 @@ export function SupportPage() {
                 {order ? (
                   <div className={styles.field}>
                     <span className={styles.fieldLabel}>Order total</span>
-                    <span className={styles.fieldValue}>₹{order.totalBill.toLocaleString("en-IN")} · {order.paymentStatus}</span>
+                    <span className={styles.fieldValue}>
+                      ₹{order.totalBill.toLocaleString("en-IN")} · {order.status.replace(/[_-]/g, " ")} · {order.paymentStatus}
+                    </span>
                   </div>
                 ) : null}
                 <div className={styles.field}>
@@ -534,7 +414,10 @@ export function SupportPage() {
                 {selected.escalatedTo ? (
                   <div className={styles.field}>
                     <span className={styles.fieldLabel}>Escalated to</span>
-                    <span className={styles.fieldValue}>{selected.escalatedTo}</span>
+                    <span className={styles.fieldValue}>
+                      {ESCALATION_TARGETS.find((t) => t.id === selected.escalatedTo)?.label ?? selected.escalatedTo}
+                      {selected.escalationReason ? ` — ${selected.escalationReason}` : ""}
+                    </span>
                   </div>
                 ) : null}
                 {selected.refund ? (
@@ -545,7 +428,7 @@ export function SupportPage() {
                 ) : null}
               </div>
 
-              <div className={styles.thread}>
+              <div className={styles.thread} ref={threadRef}>
                 {selected.thread.length === 0 ? (
                   <div className={styles.emptyThread}>No messages yet.</div>
                 ) : (

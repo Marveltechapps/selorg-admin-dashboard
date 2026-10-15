@@ -1,4 +1,4 @@
-import type { SystemUser } from "@/types/system";
+import type { SystemUser, UserAccessList, UserActivityEvent } from "@/types/system";
 
 export interface AdminUserInput {
   name: string;
@@ -64,6 +64,10 @@ export interface UsersService {
   sendOtp(email: string, name?: string): Promise<OtpSentResult>;
   verifyOtp(email: string, otp: string, verificationRequestId: string): Promise<OtpVerifiedResult>;
   getAccess(id: string): Promise<UserLocationAccess>;
+  /** Every module and action the user's role grants. */
+  getAccessList(id: string): Promise<UserAccessList>;
+  /** Recent audit events by the user or on their account, newest first. */
+  getActivity(id: string, limit?: number): Promise<UserActivityEvent[]>;
   /** Saving ends the user's open sessions (their scope is signed into the token). */
   updateAccess(id: string, input: UserLocationAccessUpdate): Promise<void>;
 }

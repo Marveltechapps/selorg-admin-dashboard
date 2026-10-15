@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { darkStoreInventoryService } from "@/services/darkStoreInventory/darkStoreInventoryService";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -9,7 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import type { KpiStat } from "@/types/common";
 import styles from "./StoreInventoryPage.module.css";
 
-const ALL = "All stores";
+const ALL = "";
 
 /** `quantity` is stock on hand; units in open orders are held in `reservedQty` until picked. */
 const availableOf = (i: { quantity: number; reservedQty: number }) => Math.max(0, i.quantity - i.reservedQty);
@@ -33,48 +34,49 @@ function statusFor(qty: number, threshold: number, isAvailable: boolean): { labe
   return { label: "In stock", tone: "green" };
 }
 
+function updatedLabel(iso?: string): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function StoreInventoryPage() {
-  const [tab, setTab] = useState(ALL);
+  const [storeId, setStoreId] = useState(ALL);
+  const connected = useOpsConnection();
 
   const { data: storeRecords = [] } = useStoreRecords();
 
-  // Fetch all inventory (no storeId filter — get full picture)
-  const { data: inventoryData, isLoading, isError } = useQuery({
-    queryKey: ["ds-inventory-all"],
-    queryFn: () => darkStoreInventoryService.list(),
-    staleTime: 30_000,
+  const { data: inventoryData, isLoading, isError, dataUpdatedAt } = useQuery({
+    queryKey: ["ds-inventory-all", storeId],
+    queryFn: () => darkStoreInventoryService.live(storeId || undefined),
+    staleTime: 0,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   });
 
   const items = inventoryData?.items ?? [];
+  const live = inventoryData?.live;
 
-  // Build storeId → name map
   const storeNameById = useMemo(() => {
     const m: Record<string, string> = {};
     for (const s of storeRecords) m[s._id] = s.name;
     return m;
   }, [storeRecords]);
 
-  // Unique store tabs
-  const storeTabs = useMemo(() => {
-    const names = [...new Set(items.map((i) => storeNameById[String(i.storeId)] ?? String(i.storeId)))];
-    return names.filter(Boolean);
-  }, [items, storeNameById]);
-
-  const tabs = [ALL, ...storeTabs];
-
-  // Filtered rows for selected tab
-  const visibleItems = useMemo(() => {
-    if (tab === ALL) return items;
-    return items.filter((i) => (storeNameById[String(i.storeId)] ?? String(i.storeId)) === tab);
-  }, [tab, items, storeNameById]);
+  const visibleItems = items;
 
   // KPIs computed from live data
   const kpis: KpiStat[] = useMemo(() => {
-    const totalSkus = items.length;
-    const availableCount = items.filter((i) => i.isAvailable && availableOf(i) > 0).length;
-    const totalReserved = items.reduce((s, i) => s + i.reservedQty, 0);
-    const outOfStock = items.filter((i) => availableOf(i) === 0).length;
-    const lowStock = items.filter((i) => availableOf(i) > 0 && availableOf(i) <= i.lowStockThreshold).length;
+    const totalSkus = live?.skus ?? items.length;
+    const availableCount = live?.available ?? items.filter((i) => i.isAvailable && availableOf(i) > 0).length;
+    const totalReserved = live?.reserved ?? items.reduce((s, i) => s + i.reservedQty, 0);
+    const outOfStock = live?.outOfStock ?? items.filter((i) => availableOf(i) === 0).length;
+    const lowStock = live?.lowStock ?? items.filter((i) => availableOf(i) > 0 && availableOf(i) <= i.lowStockThreshold).length;
     return [
       { value: totalSkus.toLocaleString(), label: "SKUs stocked" },
       { value: availableCount.toLocaleString(), label: "Available" },
@@ -82,16 +84,33 @@ export function StoreInventoryPage() {
       { value: String(outOfStock), label: "Out of stock", color: outOfStock > 0 ? "var(--red-tx)" : undefined },
       { value: String(lowStock), label: "Low stock", color: lowStock > 0 ? "var(--amber-tx, #92400e)" : undefined },
     ];
-  }, [items]);
+  }, [items, live]);
 
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={kpis} moduleId="store-inv" />
 
+      <div className={styles.liveRow}>
+        <span className={styles.livePill} data-live={connected}>
+          {connected ? "Live stock" : "Refreshing every 10s"}
+          {dataUpdatedAt ? ` · ${new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}` : ""}
+        </span>
+        <span className={styles.liveHint}>On-hand and reserved quantities. Unused master-sheet rows with zero stock stay off this list.</span>
+      </div>
+
       <div className={styles.tabs}>
-        {tabs.map((t) => (
-          <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
-            {t}
+        <button type="button" className={styles.tabChip} data-active={storeId === ALL} onClick={() => setStoreId(ALL)}>
+          All stores
+        </button>
+        {storeRecords.map((store) => (
+          <button
+            key={store._id}
+            type="button"
+            className={styles.tabChip}
+            data-active={storeId === store._id}
+            onClick={() => setStoreId(store._id)}
+          >
+            {store.name}
           </button>
         ))}
       </div>
@@ -101,7 +120,7 @@ export function StoreInventoryPage() {
       ) : isError ? (
         <p className={styles.errorMsg}>Failed to load inventory.</p>
       ) : visibleItems.length === 0 ? (
-        <EmptyState title="No inventory records" description="Add products to a dark store to see them here." />
+        <EmptyState title="No live stock" description="Quantities show up here when a store receives, reserves, or sells a product." />
       ) : (
         <Card className={styles.tableCard}>
           <div className={styles.tableScroll}>
@@ -116,12 +135,13 @@ export function StoreInventoryPage() {
                   <th>Available</th>
                   <th>Stock level</th>
                   <th>Low stock at</th>
+                  <th>Updated</th>
                   <th>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleItems.map((item) => {
-                  const storeName = storeNameById[String(item.storeId)] ?? String(item.storeId);
+                  const storeName = item.store?.name ?? storeNameById[String(item.storeId)] ?? "—";
                   const st = statusFor(availableOf(item), item.lowStockThreshold, item.isAvailable);
                   return (
                     <tr key={item._id}>
@@ -135,6 +155,7 @@ export function StoreInventoryPage() {
                         <AvailabilityBar qty={item.quantity} reserved={item.reservedQty} />
                       </td>
                       <td className={styles.mono}>{item.lowStockThreshold}</td>
+                      <td className={styles.updated}>{updatedLabel(item.updatedAt)}</td>
                       <td>
                         <Badge label={st.label} tone={st.tone} />
                       </td>

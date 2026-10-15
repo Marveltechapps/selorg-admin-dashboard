@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/apiClient";
-import type { DarkStoreCard } from "@/types/darkstore";
+import type { DarkStoreCard, StoreTeamMember } from "@/types/darkstore";
 import type { Tone } from "@/types/common";
 
 function statusTone(s?: string): Tone {
@@ -11,10 +11,10 @@ function statusTone(s?: string): Tone {
   return "green";
 }
 
-function inventoryTone(s?: string): Tone {
-  const v = (s ?? "").toLowerCase();
-  if (v.includes("low")) return "red";
-  if (v.includes("medium") || v.includes("ok")) return "amber";
+function inventoryTone(label?: string): Tone {
+  if (label === "Out of stock") return "red";
+  if (label === "Low stock") return "amber";
+  if (label === "No stock") return "grey";
   return "green";
 }
 
@@ -37,6 +37,23 @@ export interface DarkStoreRecord {
   operatingHours: { open: string; close: string };
   avgPickPackTime: number;
   contactPhone: string;
+  containerStalls?: { open: number; active: number; target: number; areaCode: string | null };
+  liveStats?: {
+    activeOrders: number;
+    picking?: number;
+    packing?: number;
+    delivering?: number;
+    capacityPct: number | null;
+    skuCount: number;
+    inventory: "Healthy" | "Low stock" | "Out of stock" | "No stock";
+    staff?: number;
+    pickers?: number;
+    pickersOnline?: number;
+    deliveryBoys?: number;
+    ridersOnline?: number;
+    managerName?: string | null;
+    team?: StoreTeamMember[];
+  };
 }
 
 export interface DarkStoreInput {
@@ -55,18 +72,36 @@ export interface DarkStoreInput {
 const QUERY_KEY = ["darkstore-stores"] as const;
 
 function toCard(s: DarkStoreRecord): DarkStoreCard {
+  const live = s.liveStats;
+  const inventoryLabel = live?.inventory ?? "No stock";
   return {
     id: s._id,
     store: s.name || s.code || "Store",
-    manager: "—",
+    code: s.code || "",
+    city: s.address?.city || "",
+    manager: live?.managerName || "—",
     hours: `${s.operatingHours?.open ?? "—"} – ${s.operatingHours?.close ?? "—"}`,
-    capacityPct: 0,
-    activeOrders: "0",
-    pickers: "0",
-    inventory: { label: "OK", tone: inventoryTone("ok") },
+    capacityPct: live?.capacityPct ?? null,
+    activeOrders: String(live?.activeOrders ?? 0),
+    picking: String(live?.picking ?? 0),
+    packing: String(live?.packing ?? 0),
+    delivering: String(live?.delivering ?? 0),
+    pickers: String(live?.pickers ?? 0),
+    pickersOnline: String(live?.pickersOnline ?? 0),
+    staff: String(live?.staff ?? 0),
+    deliveryBoys: String(live?.deliveryBoys ?? 0),
+    ridersOnline: String(live?.ridersOnline ?? 0),
+    skuCount: String(live?.skuCount ?? 0),
+    team: live?.team ?? [],
+    inventory: { label: inventoryLabel, tone: inventoryTone(inventoryLabel) },
     status: { label: s.isActive ? "Active" : "Inactive", tone: statusTone(s.isActive ? "active" : "inactive") },
   };
 }
+
+const LIVE_QUERY = {
+  staleTime: 10_000,
+  refetchInterval: 15_000,
+} as const;
 
 export function useStores() {
   return useQuery({
@@ -80,7 +115,7 @@ export function useStores() {
         return [];
       }
     },
-    staleTime: 60_000,
+    ...LIVE_QUERY,
   });
 }
 
@@ -92,7 +127,7 @@ export function useStoreRecords() {
       const res = await api.get<unknown>("/api/v1/admin/darkstores");
       return extract(res) as DarkStoreRecord[];
     },
-    staleTime: 60_000,
+    ...LIVE_QUERY,
   });
 }
 

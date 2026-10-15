@@ -12,6 +12,8 @@ import { DataTable } from "@/components/tables/DataTable";
 import { FlowStrip } from "@/components/workspace/FlowStrip";
 import { ChartPanel } from "@/components/workspace/ChartPanel";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
+import { TableExportMenu } from "@/components/workspace/TableExportMenu";
+import { usePermission } from "@/hooks/usePermission";
 import { canCreate, entityLabel, isReadOnlyModule, READ_ONLY_TABS } from "@/constants/recordCapabilities";
 import { useUiStore } from "@/store/uiStore";
 import type { ModuleId } from "@/constants/nav";
@@ -46,6 +48,7 @@ export function Workspace({
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [extraRows, setExtraRows] = useState<WorkspaceRow[]>([]);
   const pushToast = useUiStore((s) => s.pushToast);
+  const { can } = usePermission();
 
   const rows = [...extraRows, ...(config.rows[tab] ?? [])];
   const entity = entityLabel(moduleId);
@@ -110,7 +113,16 @@ export function Workspace({
       <Card>
         <div className={styles.tabsRow}>
           <Tabs value={tab} onValueChange={setTab} tabs={config.tabs} />
-          {toolbar}
+          {moduleId === "inbound-asn" && can(moduleId, "export") ? (
+            <TableExportMenu
+              filename={`expected-stock-${tab}`}
+              title={`Expected stock — ${tab}`}
+              columns={config.columns}
+              rows={rows.map((row) => row.map((cell) => cellSortValue(cell)))}
+            />
+          ) : (
+            toolbar
+          )}
         </div>
         <DataTable
           columns={columns}

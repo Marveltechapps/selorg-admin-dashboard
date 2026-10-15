@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rosterService } from "@/services/workforce";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
 const rosterKey = (date: string) => ["workforce-roster", date];
 const AVAIL = "roster-available-pickers";
 
 export function useRoster(date: string) {
-  return useQuery({ queryKey: rosterKey(date), queryFn: () => rosterService.list(date) });
+  const connected = useOpsConnection();
+  return useQuery({
+    queryKey: rosterKey(date),
+    queryFn: () => rosterService.list(date),
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
+  });
 }
 
 export function useAvailablePickers(shiftId: string, enabled: boolean) {
@@ -13,6 +20,7 @@ export function useAvailablePickers(shiftId: string, enabled: boolean) {
     queryKey: [AVAIL, shiftId],
     queryFn: () => rosterService.availablePickers(shiftId),
     enabled: enabled && !!shiftId,
+    staleTime: 0,
   });
 }
 

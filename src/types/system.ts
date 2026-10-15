@@ -1,10 +1,6 @@
 import type { Badge } from "@/types/common";
 
-/**
- * An admin user on the `users` directory board. Reshaped from SYSTEM_CONFIGS.users' four tabs
- * into one canonical roster — `accountStatus` and `flagged` derive tab membership instead of
- * duplicating rows per tab (workspace/data/system.ts:98-138).
- */
+/** An admin user on the `users` directory board, with the access their dashboard login grants. */
 export interface SystemUser {
   id: string;
   /** Public code, e.g. USR-K7M2PQ. */
@@ -12,16 +8,41 @@ export interface SystemUser {
   name: string;
   role: string;
   department?: string;
+  /** Locations the user's data is limited to, e.g. "All locations" or store names. */
   scope: string;
   email: string;
+  /** "12 of 40" — modules the role can open. */
   moduleCount: string;
+  /** Count of delete / approve / reject / refund / cancel / manage grants. */
   sensitiveRights: string;
   lastLogin: string;
-  twoFactor: "On" | "Off" | "Pending" | "—";
+  lastLoginAt: string | null;
   status: Badge;
-  accountStatus: "active" | "invited" | "deactivated";
-  /** Flagged for the "Access review" tab (2FA missing / review due). */
-  flagged: boolean;
+  accountStatus: "active" | "deactivated";
+  /** Has a dashboard login (can sign in). */
+  hasLogin: boolean;
+  /** Why the account needs an access review, or null. */
+  reviewReason: string | null;
+}
+
+export interface UserActivityEvent {
+  id: string;
+  action: string;
+  label: string;
+  module: string;
+  entity: string;
+  /** `by` = the user did it; `on` = done to their account. */
+  direction: "by" | "on";
+  severity: "info" | "warning" | "error" | "critical";
+  ipAddress: string;
+  at: string;
+}
+
+export interface UserAccessList {
+  user: { id: string; uniqueId: string; name: string; email: string; role: string };
+  scope: string;
+  generatedAt: string;
+  modules: Array<{ id: string; label: string; group: string; actions: string[]; sensitive: string[] }>;
 }
 
 /** One business/warehouse/dark-store/order-rule/master-data setting row (`settings`). `tab` is

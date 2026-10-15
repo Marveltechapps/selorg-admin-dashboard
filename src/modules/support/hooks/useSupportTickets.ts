@@ -2,20 +2,29 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supportTicketService } from "@/services/support";
 import { workerChatService } from "@/services/support/workerChatService";
 import type { SupportTicket, SupportWorkerKind } from "@/types/supportTicket";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
 const key = (kind: SupportWorkerKind) => ["support-tickets", kind];
 const chatKey = (kind: SupportWorkerKind) => ["worker-chats", kind];
 
 export function useSupportTickets(kind: SupportWorkerKind) {
-  return useQuery({ queryKey: key(kind), queryFn: () => supportTicketService.list(kind), refetchInterval: 30_000 });
+  const connected = useOpsConnection();
+  return useQuery({
+    queryKey: key(kind),
+    queryFn: () => supportTicketService.list(kind),
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
+  });
 }
 
 export function useSupportTicket(kind: SupportWorkerKind, id: string | undefined) {
+  const connected = useOpsConnection();
   return useQuery({
     queryKey: [...key(kind), "detail", id],
     queryFn: () => supportTicketService.get(kind, id!),
     enabled: !!id,
-    refetchInterval: 15_000,
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
   });
 }
 

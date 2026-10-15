@@ -3,11 +3,18 @@ import { shiftsService } from "@/services/workforce";
 import type { CreateShiftTemplateInput } from "@/services/workforce/shiftsService";
 import { pickerSlotsService } from "@/services/workforce/pickerSlotsService";
 import type { CreatePickerSlotInput } from "@/services/workforce/pickerSlotsService";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
 const KEY = ["workforce-shifts"];
 
+/** Socket pushes refresh instantly; polling is the safety net and tightens while the socket is down. */
+function useLiveInterval() {
+  return useOpsConnection() ? 15_000 : 8_000;
+}
+
 export function useShiftTemplates() {
-  return useQuery({ queryKey: KEY, queryFn: () => shiftsService.list() });
+  const refetchInterval = useLiveInterval();
+  return useQuery({ queryKey: KEY, queryFn: () => shiftsService.list(), staleTime: 0, refetchInterval });
 }
 
 export function useCreateShift() {
@@ -65,10 +72,13 @@ export function useDeleteShift() {
 const SLOTS_KEY = (date: string) => ["picker-slots", date];
 
 export function usePickerSlots(date: string) {
+  const refetchInterval = useLiveInterval();
   return useQuery({
     queryKey: SLOTS_KEY(date),
     queryFn: () => pickerSlotsService.list(date),
     enabled: !!date,
+    staleTime: 0,
+    refetchInterval,
   });
 }
 

@@ -77,6 +77,8 @@ export interface ScannerFeedEvent {
   device: string;
   status: Badge;
   tab: "Scan activity" | "Exceptions" | "Audit";
+  /** ISO timestamp of the event, when known. */
+  at?: string | null;
 }
 
 /** One immutable barcode-scan event on the `scan-history` feed. Read-only. */
@@ -109,4 +111,7 @@ export interface AuditEvent {
   role: "Customer" | "Picker" | "Rider" | "Admin";
   details: string;
   tab: "Inventory" | "Orders & refunds" | "Access" | "Config";
+  severity?: "info" | "warning" | "critical" | "success";
+  /** ISO timestamp, for counting today's events. */
+  at?: string;
 }

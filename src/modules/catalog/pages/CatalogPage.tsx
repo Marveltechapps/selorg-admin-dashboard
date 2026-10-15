@@ -262,7 +262,7 @@ export function CatalogPage() {
                   </div>
                   {p.barcode ? (
                     <div className={styles.barcode}>
-                      <BarcodeLabel value={p.barcode} />
+                      <BarcodeLabel value={p.barcode} compact />
                     </div>
                   ) : null}
 
@@ -288,7 +288,7 @@ export function CatalogPage() {
                       Details
                     </Button>
                   {canEdit || canDelete ? (
-                      <div style={{ display: "flex", gap: 6 }}>
+                      <div className={styles.actionGroup}>
                         {canEdit ? (
                         <>
                         <Button

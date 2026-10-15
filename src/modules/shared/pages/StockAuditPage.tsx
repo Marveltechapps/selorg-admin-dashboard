@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Dialog } from "@/components/ui/Dialog";
 import { PurposeBanner } from "@/components/workspace/PurposeBanner";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { ModuleId } from "@/constants/nav";
@@ -421,8 +422,13 @@ export function StockAuditPage({ config, locations }: { config: StockAuditPageCo
   const [startOpen, setStartOpen] = useState(false);
   const [openAuditId, setOpenAuditId] = useState<string | null>(null);
   const { can } = usePermission();
+  const connected = useOpsConnection();
+  const warehouseLive = target.key === "warehouse-audits";
 
-  const { data, isLoading, isError, refetch } = useStockAudits(target, { locationId: locationId || undefined, status: tab.status, page });
+  const { data, isLoading, isError, refetch, dataUpdatedAt } = useStockAudits(target, { locationId: locationId || undefined, status: tab.status, page });
+  const updatedLabel = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "";
 
   const audits = data?.items ?? [];
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
@@ -458,6 +464,11 @@ export function StockAuditPage({ config, locations }: { config: StockAuditPageCo
             <option key={s._id} value={s._id}>{s.name} ({s.code})</option>
           ))}
         </select>
+        {warehouseLive && (
+          <span className={styles.livePill} data-live={connected ? "true" : "false"}>
+            {connected ? "Live" : "Refreshing"}{updatedLabel ? ` · ${updatedLabel}` : ""}
+          </span>
+        )}
         <div className={styles.tabs}>
           {TABS.map((t) => (
             <button key={t.label} type="button" className={styles.tabChip} data-active={t.label === tab.label} onClick={() => { setTab(t); setPage(1); }}>

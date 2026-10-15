@@ -16,6 +16,8 @@ import type { KpiStat } from "@/types/common";
 import type { WorkforceEarning, WorkerKind } from "@/types/workforce";
 import type { ModuleId } from "@/constants/nav";
 import { MonthlyPayrollPanel } from "@/modules/workforce/components/MonthlyPayrollPanel";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./EarningsWorkspacePage.module.css";
 
 const MODULE_BY_KIND: Record<WorkerKind, ModuleId> = { rider: "rider-earn", picker: "picker-earn" };
@@ -69,7 +71,8 @@ function computeKpis(earnings: WorkforceEarning[], kind: WorkerKind): KpiStat[] 
 export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
   const moduleId = MODULE_BY_KIND[kind];
   const config = WORKFORCE_CONFIGS[moduleId];
-  const { data: earnings, isLoading, isError, refetch } = useEarnings(kind);
+  const { data: earnings, isLoading, isError, refetch, dataUpdatedAt } = useEarnings(kind);
+  const connected = useOpsConnection();
   const { data: rules } = useEarningRules();
   const approve = useApproveEarning(kind);
   const { can } = usePermission();
@@ -93,16 +96,26 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
     setApprovingId(id);
     approve.mutate(id, {
       onSuccess: () => {
-        pushToast("Earning approved", "success");
+        pushToast("Withdrawal approved — moved to the payout run", "success");
         setApprovingId(undefined);
       },
-      onError: () => setApprovingId(undefined),
+      onError: (err) => {
+        pushToast(err instanceof Error ? err.message : "Couldn't approve this withdrawal", "error");
+        setApprovingId(undefined);
+      },
     });
   }
 
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId={moduleId} />
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint={connected
+          ? `Updates as soon as attendance, ${kind === "rider" ? "deliveries, " : ""}withdrawals, payroll or earning rules change.`
+          : "Socket reconnecting — refreshing on a short timer."}
+      />
 
       {kind === "picker" ? (
         <Card className={styles.policy}>
@@ -117,12 +130,12 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
           </p>
           <div className={styles.policyRules}>
             <div className={styles.policyRule}>
-              <strong>{salaryRule?.amount ?? "₹13,000"}</strong>
-              {salaryRule?.name ?? "Fixed monthly salary"} · {salaryRule?.condition ?? "Every calendar month"}
+              <strong>{salaryRule?.amount ?? "Not set"}</strong>
+              {salaryRule ? `${salaryRule.name} · ${salaryRule.condition}` : "No active Fixed salary rule — base salary is ₹0"}
             </div>
             <div className={styles.policyRule}>
-              <strong>{otRule?.amount ?? "1.5x"}</strong>
-              {otRule?.name ?? "Overtime"} · {otRule?.condition ?? "Minutes worked beyond the scheduled shift"}
+              <strong>{otRule?.amount ?? "Not set"}</strong>
+              {otRule ? `${otRule.name} · ${otRule.condition}` : "No active Overtime rule — overtime is unpaid"}
             </div>
           </div>
         </Card>

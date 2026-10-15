@@ -92,20 +92,32 @@ function extractList(res: unknown): StagingRackRecord[] {
 }
 
 export function useRacks(params?: { darkStoreId?: string; status?: string; zone?: string }) {
-  const search = new URLSearchParams();
-  if (params?.darkStoreId) search.set("darkStoreId", params.darkStoreId);
-  if (params?.status) search.set("status", params.status);
-  if (params?.zone) search.set("zone", params.zone);
-  search.set("limit", "2000");
-  const qs = search.toString();
-
   return useQuery({
-    queryKey: ["staging-racks", qs],
+    queryKey: ["staging-racks", params?.darkStoreId ?? "all", params?.status ?? "", params?.zone ?? ""],
     queryFn: async (): Promise<DsRack[]> => {
-      const res = await api.get<unknown>(`/api/v1/admin/staging-racks${qs ? `?${qs}` : ""}`);
-      return extractList(res).map(toRack);
+      const pageSize = 500;
+      const all: StagingRackRecord[] = [];
+      let page = 1;
+      let total = Number.POSITIVE_INFINITY;
+      while (all.length < total && page <= 20) {
+        const search = new URLSearchParams({ limit: String(pageSize), page: String(page) });
+        if (params?.darkStoreId) search.set("darkStoreId", params.darkStoreId);
+        if (params?.status) search.set("status", params.status);
+        if (params?.zone) search.set("zone", params.zone);
+        const res = await api.get<{ data?: StagingRackRecord[]; pagination?: { total?: number } }>(
+          `/api/v1/admin/staging-racks?${search.toString()}`,
+        );
+        const batch = extractList(res);
+        total = res?.pagination?.total ?? batch.length;
+        all.push(...batch);
+        if (batch.length < pageSize) break;
+        page += 1;
+      }
+      return all.map(toRack);
     },
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -120,7 +132,9 @@ export function useStagingRackReport(darkStoreId?: string) {
         ? (res as { data: StagingRackReport }).data
         : (res as StagingRackReport);
     },
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 }
 

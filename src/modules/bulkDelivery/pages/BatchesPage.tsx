@@ -125,7 +125,7 @@ export function BatchesPage() {
       <div className={base.intro}>
         <div>
           <div className={base.title}>Delivery batches</div>
-          <div className={base.sub}>Group queued B2B orders onto one bulk vehicle and operator. Batches lock once the load is confirmed.</div>
+          <div className={base.sub}>Group open orders at a dark store onto one rider. Confirm the load, then send the batch out so the stops can be closed.</div>
         </div>
         {can("bd-batches", "create") ? (
           <Button variant="primary" onClick={() => open("new")}>
@@ -260,7 +260,7 @@ export function BatchesPage() {
           </Field>
           <Field label="Vehicle" error={errors.vehicleId}>
             <Select value={form.vehicleId} onChange={(vehicleId) => setForm({ ...form, vehicleId })} invalid={!!errors.vehicleId}>
-              <option value="">{!form.storeId ? "Choose a store first" : options.isLoading ? "Loading…" : "Select a bulk vehicle"}</option>
+              <option value="">{!form.storeId ? "Choose a store first" : options.isLoading ? "Loading…" : "Select a vehicle"}</option>
               {(options.data?.vehicles ?? []).map((v) => (
                 <option key={v.id} value={v.id} disabled={!!v.busy}>
                   {v.registration} · {v.type}
@@ -270,9 +270,9 @@ export function BatchesPage() {
               ))}
             </Select>
           </Field>
-          <Field label="Operator" error={errors.operatorId}>
+          <Field label="Rider" error={errors.operatorId}>
             <Select value={form.operatorId} onChange={(operatorId) => setForm({ ...form, operatorId })} invalid={!!errors.operatorId}>
-              <option value="">{!form.storeId ? "Choose a store first" : "Select an operator"}</option>
+              <option value="">{!form.storeId ? "Choose a store first" : "Select a rider"}</option>
               {(options.data?.operators ?? []).map((o) => (
                 <option key={o.id} value={o.id} disabled={!!o.unavailable}>
                   {o.name}

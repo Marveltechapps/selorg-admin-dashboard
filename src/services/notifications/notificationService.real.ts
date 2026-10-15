@@ -54,6 +54,7 @@ interface ApiHistory {
   sentAt?: string;
   retryCount?: number;
   failureReason?: string;
+  body?: string;
 }
 
 function asList<T>(res: T[] | { list?: T[] } | null | undefined): T[] {
@@ -156,15 +157,24 @@ function mapHistory(row: ApiHistory | WorkspaceRow): WorkspaceRow {
     : "—";
   return [
     row.templateName || row.title || "Notification",
-    row.userId || "—",
-    row.userName || "—",
+    row.userName || row.userId || "—",
+    row.body || "—",
     titleCase(row.channel || "—"),
     sent,
     String(row.retryCount ?? 0),
-    row.failureReason || titleCase(typeof row.status === "string" ? row.status : "Sent"),
+    row.failureReason
+      ? FAILURE_REASONS[row.failureReason] ?? titleCase(row.failureReason)
+      : titleCase(typeof row.status === "string" ? row.status : "Sent"),
     statusBadge(row.status),
   ];
 }
+
+const FAILURE_REASONS: Record<string, string> = {
+  fcm_not_configured: "Push service not configured on the server",
+  fcm_send_failed: "Push provider rejected the send",
+  no_device_token: "Recipient has no registered device",
+  invalid_token: "Recipient's device token is invalid",
+};
 
 export const realNotificationService: NotificationService = {
   async list(): Promise<NotificationEntry[]> {

@@ -100,7 +100,7 @@ export const api = {
       cache: "no-store",
     });
     const isAuthEndpoint =
-      path.includes("/auth/login") || path.includes("/auth/logout") || path.includes("/auth/otp/");
+      path.includes("/auth/login") || path.includes("/auth/logout");
     return handleResponse<T>(res, isAuthEndpoint);
   },
 

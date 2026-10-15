@@ -1,5 +1,6 @@
 import { useDeferredValue, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -20,7 +21,7 @@ import {
   type PageFilter,
   type Resolution,
 } from "@/modules/bulkDelivery/api";
-import { SearchAndStore, TableRows, TextArea, noteError, useDone } from "@/modules/bulkDelivery/opsParts";
+import { LiveBar, SearchAndStore, TableRows, TextArea, noteError, useDone } from "@/modules/bulkDelivery/opsParts";
 import { Field, Pager, Select, Tabs } from "@/modules/stallNetwork/parts";
 import base from "@/modules/stallManager/stall.module.css";
 import styles from "@/modules/stallNetwork/network.module.css";
@@ -39,9 +40,15 @@ export function ExceptionsPage() {
   const done = useDone();
   const { can } = usePermission();
   const canAct = can("bd-exceptions", "edit");
+  const connected = useOpsConnection();
   const [filter, setFilter] = useState<PageFilter<ExceptionTab>>({ tab: "open", page: 1 });
   const deferred = useDeferredValue(filter);
-  const list = useQuery({ queryKey: [...KEY, "exceptions", deferred], queryFn: () => opsApi.exceptions(deferred), refetchInterval: 30_000 });
+  const list = useQuery({
+    queryKey: [...KEY, "exceptions", deferred],
+    queryFn: () => opsApi.exceptions(deferred),
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
+  });
 
   const [resolving, setResolving] = useState<ExceptionRow | null>(null);
   const [resolution, setResolution] = useState<{ code: Resolution | ""; note: string }>({ code: "", note: "" });
@@ -80,6 +87,11 @@ export function ExceptionsPage() {
           <div className={base.sub}>Failed bulk drops reported by drivers or dispatch. Resolve them, or reschedule the order back into the queue.</div>
         </div>
       </div>
+      <LiveBar
+        connected={connected}
+        updatedAt={list.dataUpdatedAt}
+        hint={connected ? "Updates as soon as a drop is failed, resolved, or rescheduled." : "Socket reconnecting — refreshing on a short timer."}
+      />
 
       <KpiStrip
         moduleId="bd-exceptions"

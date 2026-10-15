@@ -11,20 +11,16 @@ function extract(res: unknown): any[] {
 
 export const realEarningsService: EarningsService = {
   async list(kind: WorkerKind): Promise<WorkforceEarning[]> {
-    try {
-      const path = kind === "rider"
-        ? "/api/v1/admin/riders/earnings"
-        : "/api/v1/admin/picker/earnings";
-      const res = await api.get<unknown>(path);
-      return extract(res) as WorkforceEarning[];
-    } catch {
-      return [];
-    }
+    const path = kind === "rider"
+      ? "/api/v1/admin/riders/earnings"
+      : "/api/v1/admin/picker/earnings";
+    const res = await api.get<unknown>(path);
+    return extract(res) as WorkforceEarning[];
   },
 
   async approve(_kind: WorkerKind, id: string): Promise<WorkforceEarning> {
     // Riders and pickers share one withdrawal-request model, so both approve through it.
-    const res = await api.put<unknown>(`/api/v1/admin/picker/withdrawals/${id}/process`, { action: "approve" });
+    const res = await api.put<unknown>(`/api/v1/admin/picker/withdrawals/${id}/process`, { action: "APPROVED" });
     const r = (res as Record<string, unknown>)["data"] ?? res;
     return r as WorkforceEarning;
   },

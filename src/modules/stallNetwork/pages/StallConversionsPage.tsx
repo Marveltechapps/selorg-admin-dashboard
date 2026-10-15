@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
-import { PHONE_RE, errorText, stallNetworkApi, type ConversionRow, type ConversionTab } from "@/modules/stallNetwork/api";
+import { PHONE_RE, STALL_STATUS, errorText, stallNetworkApi, type ConversionRow, type ConversionTab } from "@/modules/stallNetwork/api";
 import { Field, KEY, Pager, Select, Tabs, useAreaOptions } from "@/modules/stallNetwork/parts";
 import { formatRecordedAt } from "@/modules/stallManager/api";
 import base from "@/modules/stallManager/stall.module.css";
@@ -35,9 +35,10 @@ interface Form {
 }
 const EMPTY: Form = { stallId: "", customerName: "", phone: "", locality: "", appDownloaded: false, registered: false, orderPlaced: false, notes: "" };
 
-function validate(f: Form): Partial<Record<keyof Form, string>> {
+function validate(f: Form, stallStatus?: string): Partial<Record<keyof Form, string>> {
   const e: Partial<Record<keyof Form, string>> = {};
   if (!f.stallId) e.stallId = "Choose the stall";
+  else if (stallStatus && stallStatus !== "active") e.stallId = "Activate this stall in Stall Directory before recording a conversion";
   if (f.customerName.trim().length < 2) e.customerName = "Customer name must be at least 2 characters";
   if (!PHONE_RE.test(f.phone)) e.phone = "Enter a valid 10-digit Indian mobile number";
   if (f.locality.trim().length < 2) e.locality = "Locality is required";
@@ -53,12 +54,13 @@ export function StallConversionsPage() {
   const [tab, setTab] = useState<ConversionTab>("all");
   const [q, setQ] = useState("");
   const [areaId, setAreaId] = useState("");
+  const [stallId, setStallId] = useState("");
   const [page, setPage] = useState(1);
   const deferredQ = useDeferredValue(q);
   const areas = useAreaOptions();
   const list = useQuery({
-    queryKey: [...KEY, "conversions", tab, deferredQ, areaId, page],
-    queryFn: () => stallNetworkApi.conversions({ tab, q: deferredQ, areaId, page }),
+    queryKey: [...KEY, "conversions", tab, deferredQ, areaId, stallId, page],
+    queryFn: () => stallNetworkApi.conversions({ tab, q: deferredQ, areaId, stallId, page }),
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
@@ -68,7 +70,7 @@ export function StallConversionsPage() {
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const stalls = useQuery({ queryKey: [...KEY, "stall-options"], queryFn: () => stallNetworkApi.stallOptions(), enabled: open });
-  const activeStalls = (stalls.data ?? []).filter((s) => s.status === "active");
+  const openStalls = stalls.data ?? [];
 
   const save = useMutation({
     mutationFn: () =>
@@ -92,9 +94,15 @@ export function StallConversionsPage() {
     onError: (err) => setServerError(errorText(err)),
   });
 
-  const errors = touched ? validate(form) : {};
+  const selected = openStalls.find((s) => s.id === form.stallId);
+  const errors = touched ? validate(form, selected?.status) : {};
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
+    setPage(1);
+  };
+  const setArea = (next: string) => {
+    setAreaId(next);
+    setStallId("");
     setPage(1);
   };
   /** Funnel steps imply the earlier ones, so ticking a later step ticks the earlier ones and vice versa. */
@@ -111,12 +119,12 @@ export function StallConversionsPage() {
   const submit = () => {
     setTouched(true);
     setServerError(null);
-    if (Object.keys(validate(form)).length) return;
+    if (Object.keys(validate(form, selected?.status)).length) return;
     save.mutate();
   };
 
   const k = list.data?.kpis;
-  const selected = activeStalls.find((s) => s.id === form.stallId);
+  const stallRows = list.data?.stalls ?? [];
 
   return (
     <div className={base.page}>
@@ -152,12 +160,68 @@ export function StallConversionsPage() {
         ]}
       />
 
+      <div className={base.cardTitle}>Container stalls</div>
+      <div className={base.sub}>Live stalls from the directory. Select one to see only its customers. A stall with no customers yet still appears here.</div>
+      <div className={`${base.tableWrap} ${styles.stallPick}`}>
+        <table className={base.table}>
+          <thead>
+            <tr>
+              <th>Stall</th>
+              <th>Area</th>
+              <th>Employee</th>
+              <th>Status</th>
+              <th>Customers</th>
+              <th>Today</th>
+              <th>First orders</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.isLoading ? (
+              <tr>
+                <td colSpan={7}>
+                  <div className={base.empty}>Loading stalls…</div>
+                </td>
+              </tr>
+            ) : list.isError ? (
+              <tr>
+                <td colSpan={7}>
+                  <div className={base.empty}>{errorText(list.error, "Couldn't load stalls")}</div>
+                </td>
+              </tr>
+            ) : !stallRows.length ? (
+              <tr>
+                <td colSpan={7}>
+                  <div className={base.empty}>{areaId ? "No container stalls in this area." : "No container stalls yet. Create one in Stall Directory."}</div>
+                </td>
+              </tr>
+            ) : (
+              stallRows.map((s) => (
+                <tr key={s.id} data-selected={stallId === s.id || undefined} onClick={() => reset(setStallId)(stallId === s.id ? "" : s.id)}>
+                  <td>
+                    <div>{s.name}</div>
+                    <div className={base.muted}>{s.code}</div>
+                  </td>
+                  <td>{s.areaName || <span className={base.muted}>—</span>}</td>
+                  <td>{s.employeeName || <span className={base.muted}>—</span>}</td>
+                  <td>
+                    <Badge label={STALL_STATUS[s.status]?.label ?? s.status} tone={STALL_STATUS[s.status]?.tone ?? "grey"} />
+                  </td>
+                  <td>{s.customers}</td>
+                  <td>{s.today}</td>
+                  <td>{s.firstOrders}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
       <Tabs tabs={TABS} value={tab} onChange={reset(setTab)} counts={list.data?.tabCounts} />
       <div className={base.filters}>
         <div className={styles.search}>
           <Input value={q} onChange={(e) => reset(setQ)(e.target.value)} placeholder="Search customer, mobile, stall or locality" aria-label="Search" />
         </div>
-        <Select value={areaId} onChange={reset(setAreaId)}>
+        <Select value={areaId} onChange={setArea}>
           <option value="">All areas</option>
           {(areas.data ?? []).map((a) => (
             <option key={a.id} value={a.id}>
@@ -202,7 +266,7 @@ export function StallConversionsPage() {
             ) : !list.data?.rows.length ? (
               <tr>
                 <td colSpan={8}>
-                  <div className={base.empty}>{q || areaId || tab !== "all" ? "No conversions match this view." : "No conversions recorded yet."}</div>
+                  <div className={base.empty}>{q || areaId || stallId || tab !== "all" ? "No conversions match this view." : "No conversions recorded yet."}</div>
                 </td>
               </tr>
             ) : (
@@ -266,14 +330,19 @@ export function StallConversionsPage() {
           <Field
             label="Stall"
             error={errors.stallId}
-            hint={selected ? `Employee: ${selected.employeeName ?? "none assigned"}` : "Only active stalls are listed"}
+            hint={
+              selected
+                ? `Employee: ${selected.employeeName ?? "none assigned"}${selected.status === "active" ? "" : ` · ${STALL_STATUS[selected.status]?.label ?? selected.status}`}`
+                : "Every open stall is listed. Only an active stall can record a conversion."
+            }
             full
           >
-            <Select value={form.stallId} onChange={(stallId) => setForm({ ...form, stallId })} invalid={!!errors.stallId}>
-              <option value="">{stalls.isLoading ? "Loading stalls…" : "Select an active stall"}</option>
-              {activeStalls.map((s) => (
+            <Select value={form.stallId} onChange={(next) => setForm({ ...form, stallId: next })} invalid={!!errors.stallId}>
+              <option value="">{stalls.isLoading ? "Loading stalls…" : "Select a stall"}</option>
+              {openStalls.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({s.code}){s.areaName ? ` · ${s.areaName}` : ""}
+                  {s.status === "active" ? "" : ` · ${STALL_STATUS[s.status]?.label ?? s.status}`}
                 </option>
               ))}
             </Select>

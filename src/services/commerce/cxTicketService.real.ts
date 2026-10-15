@@ -66,7 +66,7 @@ function normalise(raw: any): CxTicket {
     customer:      String(raw.customerName || raw.customerPhone || "Unknown"),
     customerPhone: String(raw.customerPhone ?? ""),
     customerEmail: raw.customerEmail && raw.customerEmail !== PLACEHOLDER_EMAIL ? String(raw.customerEmail) : "",
-    order:         String(raw.orderNumber || "—"),
+    order:         String(raw.order?.orderNumber || raw.orderNumber || "—"),
     issue:         String(raw.subject ?? ""),
     description:   String(raw.description ?? ""),
     channel:       channelLabel(raw.channel),
@@ -76,6 +76,7 @@ function normalise(raw: any): CxTicket {
     priority:      String(raw.priority ?? "medium"),
     category:      String(raw.category ?? ""),
     escalatedTo:   String(raw.escalatedTo ?? ""),
+    escalationReason: String(raw.escalationType ?? ""),
     status,
     thread,
     activity:      notes.filter(isActivity).map(toMessage),
@@ -106,26 +107,68 @@ const BACKEND_STATUS: Record<string, string> = {
   "Closed": "closed",
 };
 
-async function fetchList() {
-  const res = await api.get<any>("/api/v1/admin/support/tickets", { audience: "customer", limit: 200 });
-  return Array.isArray(res) ? (res as any[]) : ((res?.data ?? res?.list ?? []) as any[]);
+interface TicketBoard {
+  tickets: any[];
+  counts: Record<string, number>;
+  meta?: { total?: number };
+}
+
+async function fetchBoard(extra: Record<string, string> = {}): Promise<TicketBoard> {
+  const res = await api.get<any>("/api/v1/admin/support/tickets", {
+    audience: "customer",
+    limit: 200,
+    shape: "wrapped",
+    ...extra,
+  });
+  if (res && Array.isArray(res.tickets)) {
+    return { tickets: res.tickets, counts: res.counts ?? {}, meta: res.meta };
+  }
+  const tickets = Array.isArray(res) ? res : ((res?.data ?? res?.list ?? []) as any[]);
+  return { tickets, counts: {} };
+}
+
+function countsFrom(board: TicketBoard, escalatedTotal: number): CxTicketCounts {
+  const c = board.counts;
+  if (!Object.keys(c).length) {
+    const tickets = board.tickets.map(normalise);
+    const counts: CxTicketCounts = { ...EMPTY_COUNTS, total: tickets.length };
+    for (const t of tickets) {
+      if (t.status.label === "Escalated") counts.escalated += 1;
+      const key = BACKEND_STATUS[t.status.label] as keyof CxTicketCounts | undefined;
+      if (key) counts[key] += 1;
+    }
+    return counts;
+  }
+  return {
+    total: Number(c.total ?? 0),
+    open: Number(c.open ?? 0),
+    in_progress: Number(c.in_progress ?? 0),
+    waiting_for_customer: Number(c.waiting_for_customer ?? 0),
+    resolved: Number(c.resolved ?? 0),
+    closed: Number(c.closed ?? 0),
+    escalated: Number(c.escalated ?? escalatedTotal),
+  };
 }
 
 export const realCxTicketService: CxTicketService = {
   async list() {
-    return (await fetchList()).map(normalise);
+    return (await fetchBoard()).tickets.map(normalise);
   },
 
   async listWithCounts() {
-    const tickets = (await fetchList()).map(normalise);
-    const counts: CxTicketCounts = { ...EMPTY_COUNTS, total: tickets.length };
-    for (const t of tickets) {
-      if (t.escalatedTo && t.status.label === "Escalated") counts.escalated += 1;
-      const key = BACKEND_STATUS[t.status.label] as keyof CxTicketCounts | undefined;
-      if (key) counts[key] += 1;
-      else if (t.status.label === "Escalated") counts.in_progress += 1;
+    const [board, escalated] = await Promise.all([
+      fetchBoard(),
+      fetchBoard({ status: "escalated" }),
+    ]);
+    const byId = new Map<string, any>();
+    for (const raw of [...board.tickets, ...escalated.tickets]) {
+      const id = String(raw?._id ?? raw?.id ?? "");
+      if (id) byId.set(id, raw);
     }
-    return { tickets, counts };
+    return {
+      tickets: [...byId.values()].map(normalise),
+      counts: countsFrom(board, Number(escalated.meta?.total ?? escalated.tickets.length)),
+    };
   },
 
   async get(id) {

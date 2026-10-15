@@ -15,7 +15,6 @@ import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Badge } from "@/components/ui/Badge";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
-import { PurposeBanner } from "@/components/workspace/PurposeBanner";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import { useOrderAction } from "@/modules/orders/hooks/useOrders";
@@ -61,6 +60,18 @@ function statusLabel(s: string): string {
 
 function formatCurrency(v: number): string {
   return `₹${v.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+}
+
+function formatPayment(status?: string | null): string {
+  const map: Record<string, string> = {
+    paid: "Paid",
+    cod_pending: "Cash on delivery",
+    pending: "Payment pending",
+    failed: "Payment failed",
+  };
+  const value = (status || "").trim();
+  if (!value || value === "—") return "";
+  return map[value] || value;
 }
 
 function formatDate(iso: string): string {
@@ -271,8 +282,14 @@ function OrderDetailModal({
               <div className={styles.infoCard}>
                 <SectionTitle>Order Details</SectionTitle>
                 <div className={styles.infoCardGrid}>
+                  <InfoCell label="Customer" value={customerOrder?.customer_name || order.customer_name} />
+                  <InfoCell label="Phone" value={customerOrder?.customer_phone || order.customer_phone} />
+                  <InfoCell label="Order total" value={customerOrder?.totalBill || order.totalBill ? formatCurrency(customerOrder?.totalBill || order.totalBill) : null} />
+                  <InfoCell label="Item total" value={customerOrder?.itemTotal || order.itemTotal ? formatCurrency(customerOrder?.itemTotal || order.itemTotal) : null} />
+                  <InfoCell label="Payment" value={formatPayment(customerOrder?.paymentMethod?.displayLabel || order.paymentStatus)} />
+                  <InfoCell label="Customer status" value={customerOrder?.status} />
                   <InfoCell label="Zone" value={order.zone} />
-                  <InfoCell label="Items" value={order.itemCount} />
+                  <InfoCell label="Items" value={items.length || customerOrder?.items?.length || order.itemCount} />
                   <InfoCell label="Priority" value={order.priority} />
                   <InfoCell label="Bag ID" value={bag?.bagId || order.bagId} mono />
                   <InfoCell label="Bag Size" value={bag?.sizeLabel || bag?.size || hhdOrder?.recommendedBagSize} />
@@ -497,32 +514,45 @@ function OrderDetailModal({
                 )}
               </div>
 
-              {/* ── Items Picked ── */}
-              {items.length > 0 && (
+              {/* ── Items ── pick lines when the handheld has them, otherwise the customer order lines */}
+              {(items.length > 0 || (customerOrder?.items?.length ?? 0) > 0) && (
                 <div className={`${styles.card} ${styles.itemsCard}`}>
-                  <SectionTitle>Items ({items.length})</SectionTitle>
+                  <SectionTitle>Items ({items.length || customerOrder?.items?.length || 0})</SectionTitle>
                   <div className={styles.itemsList}>
-                    {items.map((item) => (
-                      <div key={item._id} className={styles.itemRow}>
-                        <div className={styles.itemLeft}>
-                          <div className={styles.itemName}>{item.name}</div>
-                          <div className={styles.itemMeta}>
-                            {item.itemCode}
-                            {item.category ? ` · ${item.category}` : ""}
-                            {item.location ? ` · Bin ${item.location}` : ""}
+                    {items.length > 0
+                      ? items.map((item) => (
+                          <div key={item._id} className={styles.itemRow}>
+                            <div className={styles.itemLeft}>
+                              <div className={styles.itemName}>{item.name}</div>
+                              <div className={styles.itemMeta}>
+                                {item.itemCode}
+                                {item.category ? ` · ${item.category}` : ""}
+                                {item.location ? ` · Bin ${item.location}` : ""}
+                              </div>
+                            </div>
+                            <div className={styles.itemRight}>
+                              <div className={styles.itemQty}>
+                                {item.scannedQuantity}/{item.quantity}
+                              </div>
+                              <Badge
+                                label={item.status === "picked" ? "Picked" : item.status === "short" ? "Short" : item.status}
+                                tone={item.status === "picked" ? "green" : item.status === "short" ? "amber" : "grey"}
+                              />
+                            </div>
                           </div>
-                        </div>
-                        <div className={styles.itemRight}>
-                          <div className={styles.itemQty}>
-                            {item.scannedQuantity}/{item.quantity}
+                        ))
+                      : (customerOrder?.items ?? []).map((item, index) => (
+                          <div key={`${item.productName}-${index}`} className={styles.itemRow}>
+                            <div className={styles.itemLeft}>
+                              <div className={styles.itemName}>{item.productName || "Item"}</div>
+                              <div className={styles.itemMeta}>{item.variantSize || "Customer order"}</div>
+                            </div>
+                            <div className={styles.itemRight}>
+                              <div className={styles.itemQty}>×{item.quantity ?? 0}</div>
+                              <span className={styles.itemMeta}>{item.price != null ? formatCurrency(item.price) : ""}</span>
+                            </div>
                           </div>
-                          <Badge
-                            label={item.status === "picked" ? "Picked" : item.status === "short" ? "Short" : item.status}
-                            tone={item.status === "picked" ? "green" : item.status === "short" ? "amber" : "grey"}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                        ))}
                   </div>
                 </div>
               )}
@@ -605,6 +635,8 @@ export function DarkStoreOrdersPage() {
   const meta = ordersRes?.meta;
 
   const kpiStats = useMemo((): KpiStat[] => {
+    const loaded = Boolean(kpis);
+    const show = (n: number) => (loaded ? String(n) : "—");
     const b = kpis?.byStatus ?? {};
     const total = kpis?.totalOrders ?? 0;
     const pending = (b["pending"] ?? 0) + (b["received"] ?? 0);
@@ -612,12 +644,12 @@ export function DarkStoreOrdersPage() {
     const racked = (b["photo_verified"] ?? 0) + (b["rack_assigned"] ?? 0);
     const done = (b["handed_off"] ?? 0) + (b["completed"] ?? 0);
     return [
-      { label: "Total orders today", value: total ? String(total) : "—" },
-      { label: "Pending / received", value: pending ? String(pending) : "—", color: "var(--mu)" },
-      { label: "Picking / packing", value: picking ? String(picking) : "—", color: "var(--amber-tx)" },
-      { label: "Racked / awaiting rider", value: racked ? String(racked) : "—", color: "var(--brand)" },
-      { label: "Handed off / done", value: done ? String(done) : "—", color: "var(--green-tx)" },
-      { label: "Completed", value: b["completed"] != null ? String(b["completed"]) : "—" },
+      { label: "Total orders", value: show(total) },
+      { label: "Pending / received", value: show(pending), color: "var(--mu)" },
+      { label: "Picking / packing", value: show(picking), color: "var(--amber-tx)" },
+      { label: "Racked / awaiting rider", value: show(racked), color: "var(--brand)" },
+      { label: "Handed off / done", value: show(done), color: "var(--green-tx)" },
+      { label: "Order value", value: loaded ? formatCurrency(kpis?.totalRevenue ?? 0) : "—" },
     ];
   }, [kpis]);
 
@@ -625,11 +657,6 @@ export function DarkStoreOrdersPage() {
 
   return (
     <div className={styles.page}>
-      <PurposeBanner
-        moduleId="ds-orders"
-        purpose={["Store Orders", "Orders routed to each dark store by geospatial assignment", ""]}
-      />
-
       <div className={styles.toolbar}>
         <select
           className={styles.storeSelect}
@@ -693,6 +720,8 @@ export function DarkStoreOrdersPage() {
               <thead>
                 <tr>
                   <th>Order ID</th>
+                  <th>Customer</th>
+                  <th>Amount</th>
                   <th>Picker</th>
                   <th>Rider</th>
                   <th>Zone</th>
@@ -707,6 +736,18 @@ export function DarkStoreOrdersPage() {
                 {orders.map((o) => (
                   <tr key={o._id} className={`${styles.row} ${styles.rowClickable}`} onClick={() => setSelectedOrder(o)}>
                     <td className={styles.orderNum}>{o.orderNumber || o.orderId || o._id.slice(-8)}</td>
+                    <td>
+                      <div className={styles.customer}>
+                        <span>{o.customer_name || "—"}</span>
+                        {o.customer_phone ? <span className={styles.phone}>{o.customer_phone}</span> : null}
+                      </div>
+                    </td>
+                    <td>
+                      <div className={styles.customer}>
+                        <span>{o.totalBill ? formatCurrency(o.totalBill) : "—"}</span>
+                        {formatPayment(o.paymentStatus) ? <span className={styles.phone}>{formatPayment(o.paymentStatus)}</span> : null}
+                      </div>
+                    </td>
                     <td>
                       <div className={styles.customer}>
                         <span>{o.picker_name && o.picker_name !== "—" ? o.picker_name : "Not assigned"}</span>

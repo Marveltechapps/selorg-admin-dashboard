@@ -244,3 +244,12 @@
   font-weight: 600;
   margin-top: 2px;
 }
+
+.linkBtn {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  cursor: pointer;
+}

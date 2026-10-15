@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { ReportExportButton } from "@/modules/analytics/components/ReportExportButton";
+import { ReportLiveBar } from "@/modules/analytics/components/ReportLiveBar";
 import {
   useRealtimeMetrics,
   useFinancialSummary,
@@ -68,6 +69,8 @@ export function OverallReportPage() {
           </div>
         </div>
       </Card>
+
+      <ReportLiveBar updatedAt={[realtime.dataUpdatedAt, financial.dataUpdatedAt, revenue.dataUpdatedAt]} />
 
       {/* KPI Strip */}
       {realtime.isLoading ? (

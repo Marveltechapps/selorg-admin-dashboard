@@ -6,8 +6,11 @@ import {
   type CreateDarkStoreStaffPayload,
   type DarkStoreRole,
   type DarkStoreShift,
+  type LiveStorePerson,
 } from "@/services/darkStoreUsers/darkStoreUsersService";
-import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
+import { useStoreRecords, type DarkStoreRecord } from "@/modules/darkstore/hooks/useStores";
+import { DARKSTORE_SPACING_KM, STALLS_PER_DARKSTORE } from "@/modules/darkstore/darkstoreNetwork";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { usePermission } from "@/hooks/usePermission";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -37,6 +40,57 @@ const ROLE_TONE: Record<DarkStoreRole, "blue" | "amber" | "grey"> = {
   delivery_boy: "grey",
 };
 
+const SOURCE_LABEL: Record<LiveStorePerson["source"], string> = {
+  login: "Dashboard",
+  store_staff: "Store user",
+  picker_app: "Picker app",
+  handheld: "Handheld",
+};
+
+const LIVE_ROLE: Record<LiveStorePerson["role"], string> = {
+  manager: "Manager",
+  picker: "Picker",
+  rider: "Rider",
+};
+
+function storeDetailLine(store: DarkStoreRecord): string {
+  const address = [store.address?.line1, store.address?.city, store.address?.state, store.address?.pincode].filter(Boolean).join(", ");
+  const stalls = store.containerStalls;
+  const stallLabel = `${stalls?.open ?? 0}/${stalls?.target ?? STALLS_PER_DARKSTORE} container stores`;
+  return [address, `${DARKSTORE_SPACING_KM} km`, store.operatingHours ? `${store.operatingHours.open}–${store.operatingHours.close}` : "", stallLabel]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function StoreDetailCard({ store, staffCount }: { store: DarkStoreRecord; staffCount: number }) {
+  const [lng, lat] = store.location?.coordinates ?? [0, 0];
+  const address = [store.address?.line1, store.address?.line2, store.address?.city, store.address?.state, store.address?.pincode].filter(Boolean).join(", ");
+  const stalls = store.containerStalls;
+  return (
+    <Card className={styles.storeCard}>
+      <div className={styles.storeCardTop}>
+        <div>
+          <div className={styles.storeCardName}>{store.name}</div>
+          <div className={styles.storeCode}>{store.code}{store.address?.city ? ` · ${store.address.city}` : ""}</div>
+        </div>
+        <Badge label={store.isActive ? "Active" : "Inactive"} tone={store.isActive ? "green" : "grey"} />
+      </div>
+      <div className={styles.storeFacts}>
+        <span>{address || "No address"}</span>
+        <span>{Number.isFinite(lat) && Number.isFinite(lng) ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : "No map pin"} · {DARKSTORE_SPACING_KM} km coverage</span>
+        <span>{store.operatingHours?.open ?? "—"} – {store.operatingHours?.close ?? "—"}{store.contactPhone ? ` · ${store.contactPhone}` : ""}</span>
+        <span>{stalls?.open ?? 0} / {stalls?.target ?? STALLS_PER_DARKSTORE} container stores{stalls?.areaCode ? ` · ${stalls.areaCode}` : ""} · {staffCount} staff</span>
+      </div>
+    </Card>
+  );
+}
+
+function presenceLabel(person: { online?: boolean; onBreak?: boolean }): { label: string; tone: "green" | "amber" | "grey" } {
+  if (person.onBreak) return { label: "On break", tone: "amber" };
+  if (person.online) return { label: "Online", tone: "green" };
+  return { label: "Offline", tone: "grey" };
+}
+
 const EMPTY_FORM: CreateDarkStoreStaffPayload = {
   darkStoreId: "",
   name: "",
@@ -59,13 +113,16 @@ export function DarkStoreUsersPage() {
   const [filterStoreId, setFilterStoreId] = useState("");
   const [pendingRemove, setPendingRemove] = useState<{ id: string; name: string } | null>(null);
   const pushToast = useUiStore((s) => s.pushToast);
+  const connected = useOpsConnection();
   const errorText = (err: unknown) => (err instanceof Error ? err.message : "unknown error");
 
-  const { data: storeRecords = [] } = useStoreRecords();
+  const { data: storeRecords = [], isLoading: storesLoading, isError: storesError } = useStoreRecords();
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, dataUpdatedAt } = useQuery({
     queryKey: ["darkstore-users", filterStoreId],
     queryFn: () => darkStoreUsersService.list(filterStoreId || undefined),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 
   // Check if selected store already has a manager
@@ -80,6 +137,7 @@ export function DarkStoreUsersPage() {
     mutationFn: darkStoreUsersService.create,
     onSuccess: (_res, payload) => {
       queryClient.invalidateQueries({ queryKey: ["darkstore-users"] });
+      queryClient.invalidateQueries({ queryKey: ["darkstore-stores"] });
       pushToast(`${payload.name.trim()} added`, "success");
       setShowForm(false);
       setForm(EMPTY_FORM);
@@ -93,6 +151,7 @@ export function DarkStoreUsersPage() {
       darkStoreUsersService.update(id, { isActive }),
     onSuccess: (_res, { name, isActive }) => {
       queryClient.invalidateQueries({ queryKey: ["darkstore-users"] });
+      queryClient.invalidateQueries({ queryKey: ["darkstore-stores"] });
       pushToast(`${name} ${isActive ? "activated" : "deactivated"}`, "success");
     },
     onError: (err) => pushToast(`Couldn't update status: ${errorText(err)}`, "error"),
@@ -102,6 +161,7 @@ export function DarkStoreUsersPage() {
     mutationFn: ({ id }: { id: string; name: string }) => darkStoreUsersService.remove(id),
     onSuccess: (_res, { name }) => {
       queryClient.invalidateQueries({ queryKey: ["darkstore-users"] });
+      queryClient.invalidateQueries({ queryKey: ["darkstore-stores"] });
       pushToast(`${name} removed`, "success");
       setPendingRemove(null);
     },
@@ -132,7 +192,16 @@ export function DarkStoreUsersPage() {
   }
 
   const items = data?.items ?? [];
+  const storeById = new Map(storeRecords.map((store) => [store._id, store]));
+  const visibleStores = filterStoreId ? storeRecords.filter((store) => store._id === filterStoreId) : storeRecords;
   const total = data?.total ?? 0;
+  const live = data?.live ?? [];
+  const onFloor = live.filter((person) => person.active && (person.online || person.onBreak));
+  const onlineCount = onFloor.filter((person) => person.online).length;
+  const breakCount = onFloor.filter((person) => person.onBreak).length;
+  const updatedLabel = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "";
 
   return (
     <div className={styles.wrap}>
@@ -160,7 +229,59 @@ export function DarkStoreUsersPage() {
           ))}
         </select>
         <span className={styles.count}>{total} staff member{total !== 1 ? "s" : ""}</span>
+        <span className={styles.livePill} data-live={connected}>
+          {connected ? "Live" : "Refreshing every 15s"}
+          {updatedLabel ? ` · ${updatedLabel}` : ""}
+        </span>
       </div>
+
+      <Card className={styles.liveCard}>
+        <div className={styles.liveHeader}>
+          <div>
+            <div className={styles.liveTitle}>On the floor now</div>
+            <div className={styles.liveMeta}>
+              {onlineCount} online · {breakCount} on break
+            </div>
+          </div>
+        </div>
+        {onFloor.length === 0 ? (
+          <p className={styles.liveEmpty}>Nobody is online at {filterStoreId ? "this store" : "the dark stores"} right now.</p>
+        ) : (
+          <div className={styles.liveGrid}>
+            {onFloor.map((person) => {
+              const presence = presenceLabel(person);
+              return (
+                <div key={`${person.source}-${person.darkStoreId}-${person.id}`} className={styles.livePerson}>
+                  <div className={styles.livePersonTop}>
+                    <span className={styles.liveName}>{person.name}</span>
+                    <Badge label={presence.label} tone={presence.tone} />
+                  </div>
+                  <div className={styles.livePersonMeta}>
+                    {LIVE_ROLE[person.role]} · {SOURCE_LABEL[person.source]}
+                  </div>
+                  <div className={styles.livePersonMeta}>
+                    {person.darkStoreName}{person.darkStoreCode ? ` · ${person.darkStoreCode}` : ""}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {storesLoading ? (
+        <p className={styles.empty}>Loading dark stores…</p>
+      ) : storesError ? (
+        <p className={styles.error}>Couldn't load dark store details.</p>
+      ) : visibleStores.length === 0 ? (
+        <p className={styles.empty}>No dark stores yet. Add one from Dark Store Network.</p>
+      ) : (
+        <div className={styles.storeGrid}>
+          {visibleStores.map((store) => (
+            <StoreDetailCard key={store._id} store={store} staffCount={items.filter((item) => String(item.darkStoreId) === store._id).length} />
+          ))}
+        </div>
+      )}
 
       <Card className={styles.tableCard}>
         {isLoading ? (
@@ -179,16 +300,23 @@ export function DarkStoreUsersPage() {
                 <th>Phone</th>
                 <th>Role</th>
                 <th>Shift</th>
+                <th>Presence</th>
                 <th>Status</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {items.map((item) => {
+                const presence = presenceLabel(item);
+                const store = storeById.get(String(item.darkStoreId));
+                const storeName = store?.name || item.darkStoreName || "—";
+                const storeCode = store?.code || item.darkStoreCode;
+                return (
                 <tr key={item._id}>
                   <td>
-                    <span className={styles.storeName}>{item.darkStoreName ?? "—"}</span>
-                    {item.darkStoreCode && <span className={styles.storeCode}> · {item.darkStoreCode}</span>}
+                    <span className={styles.storeName}>{storeName}</span>
+                    {storeCode ? <span className={styles.storeCode}> · {storeCode}</span> : null}
+                    {store ? <div className={styles.storeDetail}>{storeDetailLine(store)}</div> : null}
                   </td>
                   <td className={styles.nameCell}>{item.name}</td>
                   <td className={styles.emailCell}>{item.email}</td>
@@ -198,6 +326,13 @@ export function DarkStoreUsersPage() {
                   </td>
                   <td className={styles.shiftCell}>
                     {SHIFTS.find((s) => s.value === item.shift)?.label.split(" ")[0] ?? item.shift}
+                  </td>
+                  <td>
+                    {item.isActive ? (
+                      <Badge label={presence.label} tone={presence.tone} />
+                    ) : (
+                      <span className={styles.phoneCell}>—</span>
+                    )}
                   </td>
                   <td>
                     <button
@@ -223,7 +358,8 @@ export function DarkStoreUsersPage() {
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}

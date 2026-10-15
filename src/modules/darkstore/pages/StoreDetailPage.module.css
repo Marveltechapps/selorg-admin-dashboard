@@ -1,0 +1,159 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.detailStrip {
+  padding: 16px 18px;
+}
+
+.detailHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detailTitle {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.detailMeta {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.detailFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 11px;
+  margin-top: 14px;
+}
+
+.field {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.fieldLabel {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--mu);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  display: block;
+}
+
+.fieldValue {
+  font-size: 13px;
+  font-weight: 800;
+  margin-top: 4px;
+  display: block;
+}
+
+.detailHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.totalStaffBadge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-bg, #eef2ff);
+  border-radius: 20px;
+  padding: 3px 10px;
+}
+
+.staffSection {
+  margin-top: 18px;
+  border-top: 1px solid var(--bd);
+  padding-top: 14px;
+}
+
+.staffSectionTitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.staffList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.staffRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.staffInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.staffMemberName {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tx);
+}
+
+.staffMemberMeta {
+  font-size: 11px;
+  color: var(--mu);
+}
+
+.staffBadges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.shiftTag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mu);
+  background: var(--bd);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.noStaff {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--mu);
+  text-align: center;
+  padding: 8px 0;
+}
+
+@media (max-width: 720px) {
+  .detailHeader,
+  .staffRow {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .staffBadges {
+    justify-content: flex-start;
+  }
+}

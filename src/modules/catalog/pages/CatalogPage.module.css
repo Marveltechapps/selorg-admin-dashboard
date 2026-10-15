@@ -34,21 +34,21 @@
 
 .productGrid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+  gap: 8px;
 }
 
 .productCard {
   min-width: 0;
-  padding: 8px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .barcode {
-  margin-top: 6px;
-  padding: 4px;
+  margin-top: 4px;
+  padding: 2px;
   border-radius: 6px;
   background: #fff;
   border: 1px solid var(--bd);
@@ -69,25 +69,25 @@
 
 .productImage {
   width: 100%;
-  height: 72px;
+  height: 44px;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--soft);
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .productImageFallback {
   width: 100%;
-  height: 72px;
-  border-radius: 8px;
+  height: 44px;
+  border-radius: 6px;
   background: var(--soft);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 900;
   color: var(--mu);
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   letter-spacing: 0.05em;
 }
 
@@ -98,7 +98,15 @@
   gap: 8px;
 }
 
+.cardTop > :last-child {
+  flex-shrink: 0;
+}
+
 .sku {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 10.5px;
   font-weight: 700;
   color: var(--mu);
@@ -108,8 +116,8 @@
 .productName {
   font-size: 12px;
   font-weight: 800;
-  margin-top: 2px;
-  line-height: 1.3;
+  margin-top: 1px;
+  line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -125,16 +133,16 @@
 .priceRow {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 6px;
+  gap: 3px;
+  margin-top: 4px;
 }
 
 .priceCell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 5px 2px;
+  gap: 1px;
+  padding: 3px 2px;
   border-radius: 6px;
   background: var(--soft);
   text-align: center;
@@ -142,6 +150,8 @@
 }
 
 .priceValue {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 11px;
   font-weight: 800;
   font-family: var(--font-mono);
@@ -161,11 +171,19 @@
 }
 
 .actionRow {
-  margin-top: 8px;
+  margin-top: 4px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+
+.actionGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .actionRow button {
@@ -176,13 +194,15 @@
 .searchRow {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 .searchWrap {
   position: relative;
-  flex: 1;
+  flex: 1 1 220px;
   max-width: 420px;
+  min-width: 0;
 }
 
 .searchIcon {
@@ -220,7 +240,9 @@
   color: var(--tx);
   font-size: 13px;
   font-family: inherit;
-  min-width: 160px;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 280px;
   cursor: pointer;
 }
 .warehouseFilter:focus {

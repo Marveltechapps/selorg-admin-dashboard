@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, MapContainer, Marker, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -12,11 +12,21 @@ L.Icon.Default.mergeOptions({
   shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
 });
 
+interface BlockedZone {
+  id: string;
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  label: string;
+}
+
 interface StoreLocationPickerProps {
   latitude: number;
   longitude: number;
   radiusKm: number;
   onChange: (next: { latitude: number; longitude: number }) => void;
+  /** Existing dark stores. Their circles are the 5 km exclusion zones. */
+  blocked?: BlockedZone[];
   height?: number;
 }
 
@@ -25,6 +35,15 @@ function RecenterOnChange({ lat, lng }: { lat: number; lng: number }) {
   useEffect(() => {
     map.setView([lat, lng], map.getZoom());
   }, [lat, lng, map]);
+  return null;
+}
+
+function InvalidateOnMount() {
+  const map = useMap();
+  useEffect(() => {
+    const id = window.setTimeout(() => map.invalidateSize(), 200);
+    return () => window.clearTimeout(id);
+  }, [map]);
   return null;
 }
 
@@ -42,7 +61,8 @@ export function StoreLocationPicker({
   longitude,
   radiusKm,
   onChange,
-  height = 320,
+  blocked = [],
+  height = 280,
 }: StoreLocationPickerProps) {
   const center = useMemo<[number, number]>(() => [latitude, longitude], [latitude, longitude]);
   return (
@@ -67,8 +87,19 @@ export function StoreLocationPicker({
           },
         }}
       />
+      {blocked.map((zone) => (
+        <Circle
+          key={zone.id}
+          center={[zone.latitude, zone.longitude]}
+          radius={zone.radiusKm * 1000}
+          pathOptions={{ color: "#dc2626", weight: 1, fillColor: "#dc2626", fillOpacity: 0.12 }}
+        >
+          <Tooltip>{zone.label}</Tooltip>
+        </Circle>
+      ))}
       <Circle center={center} radius={radiusKm * 1000} pathOptions={{ color: "#3b82f6", weight: 1, fillOpacity: 0.08 }} />
       <ClickHandler onChange={onChange} />
+      <InvalidateOnMount />
       <RecenterOnChange lat={latitude} lng={longitude} />
     </MapContainer>
   );

@@ -19,12 +19,10 @@ const TABS: [LoadTab, string][] = [
 ];
 
 function blocker(b: LoadRow): string | null {
-  if (b.load) return null;
-  if (!b.route) return "Plan a route first";
-  if (b.route.status !== "published") return `Publish route v${b.route.version} first`;
+  if (b.load || b.canConfirm) return null;
+  if (b.notReady.length) return `Not ready: ${b.notReady.map((n) => n.orderNumber).join(", ")}`;
   if (!b.vehicleAvailable) return `${b.vehicle.registration} is not available`;
-  if (b.notReady.length) return `Not packed: ${b.notReady.map((n) => n.orderNumber).join(", ")}`;
-  return null;
+  return "Not ready to load";
 }
 
 export function LoadPlanPage() {
@@ -36,12 +34,21 @@ export function LoadPlanPage() {
   const deferred = useDeferredValue(filter);
   const list = useQuery({ queryKey: [...KEY, "load-plans", deferred], queryFn: () => opsApi.loadPlans(deferred), refetchInterval: 30_000 });
   const [confirming, setConfirming] = useState<LoadRow | null>(null);
+  const [sending, setSending] = useState<LoadRow | null>(null);
 
   const confirm = useMutation({
     mutationFn: () => opsApi.confirmLoad(confirming!.batchId),
     onSuccess: async (b) => {
       setConfirming(null);
-      await done(`${b.batchId} loaded — ${b.load?.bags ?? 0} bags taken out of store stock; the batch is now locked`);
+      await done(`${b.batchId} loaded — open Loaded, awaiting departure and send it out`);
+    },
+    onError: (err) => toast(errorText(err), "error"),
+  });
+  const send = useMutation({
+    mutationFn: () => opsApi.dispatchLoad(sending!.batchId),
+    onSuccess: async (b) => {
+      setSending(null);
+      await done(`${b.batchId} is on the road — its stops are on the run sheet`);
     },
     onError: (err) => toast(errorText(err), "error"),
   });
@@ -54,7 +61,7 @@ export function LoadPlanPage() {
       <div className={base.intro}>
         <div>
           <div className={base.title}>Load planning</div>
-          <div className={base.sub}>Confirm what goes on each vehicle. Confirming takes the reserved units out of store stock and locks the batch.</div>
+          <div className={base.sub}>Confirm the bags on each batch, then send it out. Sending it out puts the stops on the run sheet.</div>
         </div>
       </div>
 
@@ -139,6 +146,11 @@ export function LoadPlanPage() {
                             Confirm load
                           </Button>
                         ) : null}
+                        {canConfirm && b.status.key === "ready" ? (
+                          <Button size="sm" variant="primary" onClick={() => setSending(b)}>
+                            Send out
+                          </Button>
+                        ) : null}
                       </td>
                     </tr>
                   );
@@ -158,6 +170,16 @@ export function LoadPlanPage() {
         confirmLabel="Confirm load"
         isLoading={confirm.isPending}
         onConfirm={() => confirm.mutate()}
+      />
+
+      <ConfirmDialog
+        open={sending !== null}
+        onOpenChange={(o) => !o && setSending(null)}
+        title={`Send ${sending?.batchId ?? "batch"} out?`}
+        description={`${sending?.totals.stops ?? 0} stops on ${sending?.vehicle.registration ?? "the vehicle"} move to the run sheet. ${sending?.operator.name ?? "The rider"} can start the drop.`}
+        confirmLabel="Send out"
+        isLoading={send.isPending}
+        onConfirm={() => send.mutate()}
       />
     </div>
   );

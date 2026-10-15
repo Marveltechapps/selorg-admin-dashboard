@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { useCities, useZones, useCreateZone, useUpdateZone, useDeleteZone, type Zone, type ZoneInput } from "@/modules/masterdata/hooks/useZones";
+import { ZoneMap } from "@/modules/masterdata/components/ZoneMap";
+import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -63,8 +67,11 @@ export function ZonesPage() {
   const [search, setSearch] = useState("");
   const [filterCity, setFilterCity] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
-  const { data: zones, isLoading, isError, refetch } = useZones({ search, cityId: filterCity, status: filterStatus });
+  const { data: zones, isLoading, isError, refetch, dataUpdatedAt } = useZones({ search, cityId: filterCity, status: filterStatus });
   const { data: cities } = useCities();
+  const { data: stores } = useStoreRecords();
+  const connected = useOpsConnection();
+  const [focusId, setFocusId] = useState<string | null>(null);
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
 
@@ -128,6 +135,7 @@ export function ZonesPage() {
   const list = zones ?? [];
   const active = list.filter((z) => z.status.toLowerCase() === "active").length;
   const inactive = list.filter((z) => z.status.toLowerCase() === "inactive").length;
+  const plottedStores = (stores ?? []).filter((s) => s.location?.coordinates?.length === 2).length;
 
   return (
     <div className={styles.wrap}>
@@ -137,8 +145,16 @@ export function ZonesPage() {
           { value: String(list.length), label: "Total zones" },
           { value: String(active), label: "Active" },
           { value: String(inactive), label: "Inactive", color: inactive ? "var(--mu)" : undefined },
+          { value: String(plottedStores), label: "Stores on map" },
         ]}
       />
+      <LiveBar
+        connected={connected}
+        updatedAt={dataUpdatedAt}
+        hint={connected ? "Updates as soon as a zone, city, or dark store location changes." : "Socket reconnecting — refreshing on a short timer."}
+      />
+
+      <ZoneMap zones={list} stores={stores ?? []} focusId={focusId} />
 
       <div className={styles.toolbar}>
         <input
@@ -185,7 +201,7 @@ export function ZonesPage() {
               </thead>
               <tbody>
                 {list.map((z) => (
-                  <tr key={z.id}>
+                  <tr key={z.id} onClick={() => setFocusId(z.id)} data-selected={focusId === z.id ? "true" : undefined}>
                     <td>
                       <span className={styles.colorDot} style={{ background: z.color ?? "#3b82f6" }} />
                       {z.name}
@@ -196,7 +212,7 @@ export function ZonesPage() {
                     <td>{z.areaSqKm != null ? z.areaSqKm : "—"}</td>
                     <td><Badge label={z.status} tone={statusTone(z.status)} /></td>
                     {canEdit ? (
-                      <td className={styles.actions}>
+                      <td className={styles.actions} onClick={(e) => e.stopPropagation()}>
                         <button type="button" className={styles.iconBtn} onClick={() => openEdit(z)} title="Edit">
                           <Pencil size={13} />
                         </button>

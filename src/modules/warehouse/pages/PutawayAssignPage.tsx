@@ -16,7 +16,8 @@ import styles from "./PutawayAssignPage.module.css";
 const PUTAWAY_COLUMNS = ["Task", "GRN", "SKU", "Quantity", "Batch", "Suggested", "Assigned", "Status"];
 
 export function PutawayAssignPage() {
-  const { data: zones = [] } = useWarehouseZones();
+  const { data: floor } = useWarehouseZones();
+  const zones = floor?.zones ?? [];
   const { data: tasks, isLoading, isError, refetch } = usePutawayTasks();
   const confirm = useConfirmPutaway();
   const raiseMismatch = useRaiseMismatch();

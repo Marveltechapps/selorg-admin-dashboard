@@ -1,11 +1,30 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usersService } from "@/services/system";
 import type { AdminUserInput, AdminUserUpdate } from "@/services/system/usersService";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 
 const KEY = ["system-users"];
 
 export function useSystemUsers() {
-  return useQuery({ queryKey: KEY, queryFn: () => usersService.list() });
+  const connected = useOpsConnection();
+  return useQuery({
+    queryKey: KEY,
+    queryFn: () => usersService.list(),
+    staleTime: 0,
+    refetchInterval: connected ? 60_000 : 20_000,
+  });
+}
+
+export function useUserActivity(id: string | undefined) {
+  const connected = useOpsConnection();
+  return useQuery({
+    queryKey: ["user-activity", id ?? ""],
+    queryFn: () => usersService.getActivity(id!, 15),
+    enabled: Boolean(id),
+    staleTime: 0,
+    refetchInterval: connected ? 60_000 : 20_000,
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useSetUserActive() {
@@ -72,7 +91,15 @@ export function useAssignUserRole() {
 }
 
 export function useResetUserPassword() {
-  return useMutation({ mutationFn: (id: string) => usersService.resetPassword(id) });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => usersService.resetPassword(id),
+    onSuccess: (_d, id) => void queryClient.invalidateQueries({ queryKey: ["user-activity", id] }),
+  });
+}
+
+export function useExportUserAccess() {
+  return useMutation({ mutationFn: (id: string) => usersService.getAccessList(id) });
 }
 
 export function useSendUserOtp() {

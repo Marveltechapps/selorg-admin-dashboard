@@ -10,6 +10,10 @@ export interface LiveRider {
   vehicle: string;
   rating: string;
   status: Badge;
+  phone?: string;
+  onBreak?: boolean;
+  lat?: number | null;
+  lng?: number | null;
   /** Rider-app account (not a legacy dispatch rider), so orders can be assigned to it. */
   appRider?: boolean;
   /** Illustrative position on the zone map, percentage of the map container. */

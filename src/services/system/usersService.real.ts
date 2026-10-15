@@ -1,6 +1,6 @@
 import { api } from "@/lib/apiClient";
 import type { Badge } from "@/types/common";
-import type { SystemUser } from "@/types/system";
+import type { SystemUser, UserAccessList, UserActivityEvent } from "@/types/system";
 import type {
   UsersService,
   AdminUserInput,
@@ -12,22 +12,32 @@ import type {
   UserLocationAccessUpdate,
 } from "./usersService";
 
-function isDirectoryShape(raw: Record<string, unknown>): boolean {
-  return raw.accountStatus === "active" || raw.accountStatus === "invited" || raw.accountStatus === "deactivated";
+function fmtDateTime(value: unknown): string {
+  return new Date(String(value)).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 /** Directory records use a string status. The users board expects accountStatus plus a badge. */
 function mapUser(raw: Record<string, unknown>): SystemUser {
-  if (isDirectoryShape(raw) && raw.status && typeof raw.status === "object") {
-    return raw as unknown as SystemUser;
-  }
   const directoryStatus = typeof raw.status === "string" ? raw.status : "active";
   const accountStatus: SystemUser["accountStatus"] =
     directoryStatus === "inactive" || directoryStatus === "suspended" ? "deactivated" : "active";
+  const reviewReason = typeof raw.reviewReason === "string" && raw.reviewReason ? raw.reviewReason : null;
+  const hasLogin = raw.hasLogin !== false;
   const status: Badge =
     accountStatus === "deactivated"
       ? { label: directoryStatus === "suspended" ? "Suspended" : "Deactivated", tone: "grey" }
-      : { label: "Active", tone: "green" };
+      : !hasLogin
+        ? { label: "No login", tone: "red" }
+        : reviewReason
+          ? { label: "Review", tone: "amber" }
+          : { label: "Active", tone: "green" };
   const roleKey =
     (typeof raw.roleName === "string" && raw.roleName) ||
     (typeof raw.role === "string" && raw.role) ||
@@ -40,18 +50,24 @@ function mapUser(raw: Record<string, unknown>): SystemUser {
     name: String(raw.name || "—"),
     role,
     department: typeof raw.department === "string" ? raw.department : "",
-    scope: String(raw.accessLevel || raw.department || "—"),
+    scope: String(raw.scopeLabel || raw.accessLevel || "—"),
     email: String(raw.email || "—"),
-    moduleCount: "—",
-    sensitiveRights: "—",
-    lastLogin: raw.lastLogin
-      ? new Date(String(raw.lastLogin)).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
-      : "Never",
-    twoFactor: raw.twoFactorEnabled ? "On" : "Off",
+    moduleCount:
+      typeof raw.moduleCount === "number" && typeof raw.totalModules === "number"
+        ? `${raw.moduleCount} of ${raw.totalModules}`
+        : "—",
+    sensitiveRights: typeof raw.sensitiveRights === "number" ? String(raw.sensitiveRights) : "—",
+    lastLogin: raw.lastLogin ? fmtDateTime(raw.lastLogin) : "Never",
+    lastLoginAt: raw.lastLogin ? String(raw.lastLogin) : null,
     status,
     accountStatus,
-    flagged: accountStatus === "active" && !raw.twoFactorEnabled,
+    hasLogin,
+    reviewReason,
   };
+}
+
+function unwrap<T>(res: unknown): T {
+  return ((res as { data?: T })?.data ?? res) as T;
 }
 
 function unwrapUsers(res: unknown): SystemUser[] {
@@ -108,6 +124,15 @@ export const realUsersService: UsersService = {
 
   async resetPassword(id: string): Promise<PasswordResetResult> {
     return api.put<PasswordResetResult>(`/api/v1/admin/users/${id}/reset-password`, { sendEmail: true });
+  },
+
+  async getAccessList(id: string): Promise<UserAccessList> {
+    return unwrap<UserAccessList>(await api.get<unknown>(`/api/v1/admin/users/${id}/access`));
+  },
+
+  async getActivity(id: string, limit = 20): Promise<UserActivityEvent[]> {
+    const rows = unwrap<UserActivityEvent[]>(await api.get<unknown>(`/api/v1/admin/users/${id}/activity`, { limit }));
+    return Array.isArray(rows) ? rows : [];
   },
 
   async sendOtp(email: string, name?: string): Promise<OtpSentResult> {

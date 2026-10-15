@@ -40,7 +40,7 @@ export function HomeBuilderComposer({
   const needsImage = IMAGE_COMPONENTS.has(component);
   const needsText = TEXT_COMPONENTS.has(component);
   const needsCollection = component === "Collection";
-  const { data: collections } = useHomeCollections();
+  const { data: collections } = useHomeCollections(open && needsCollection);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [link, setLink] = useState("");

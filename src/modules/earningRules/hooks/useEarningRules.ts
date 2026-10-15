@@ -2,10 +2,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { earningRuleService } from "@/services/earningRules";
 import type { EarningRuleAction, CreateEarningRuleInput, UpdateEarningRuleInput } from "@/services/earningRules/earningRuleService";
 
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
+
 const KEY = ["earning-rules"];
 
 export function useEarningRules() {
-  return useQuery({ queryKey: KEY, queryFn: () => earningRuleService.list() });
+  const connected = useOpsConnection();
+  return useQuery({
+    queryKey: KEY,
+    queryFn: () => earningRuleService.list(),
+    staleTime: 0,
+    refetchInterval: connected ? 30_000 : 10_000,
+  });
 }
 
 export function useCreateEarningRule() {

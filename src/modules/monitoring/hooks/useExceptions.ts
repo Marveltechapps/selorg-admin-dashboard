@@ -1,14 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { exceptionsService } from "@/services/monitoring";
+import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import type { EscalationTarget, ExceptionResolution } from "@/types/monitoring";
 
 const KEY = ["monitoring-exceptions"];
 
 export function useExceptions() {
+  const connected = useOpsConnection();
   return useQuery({
     queryKey: KEY,
     queryFn: () => exceptionsService.list(),
-    refetchInterval: 8_000,
+    staleTime: 0,
+    refetchInterval: connected ? 15_000 : 8_000,
   });
 }
 

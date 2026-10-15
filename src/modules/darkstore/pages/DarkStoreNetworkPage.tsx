@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, MapPin, Clock, Warehouse } from "lucide-react";
 import { useStoreRecords, useCreateStore, useUpdateStore, useDeleteStore } from "@/modules/darkstore/hooks/useStores";
 import type { DarkStoreRecord, DarkStoreInput } from "@/modules/darkstore/hooks/useStores";
+import { StoreLocationPicker } from "@/modules/darkstore/components/StoreLocationPicker";
+import { DARKSTORE_SPACING_KM, STALLS_PER_DARKSTORE, spacingError, type StorePoint } from "@/modules/darkstore/darkstoreNetwork";
 import { api } from "@/lib/apiClient";
 import { usePermission } from "@/hooks/usePermission";
 import { Card } from "@/components/ui/Card";
@@ -22,9 +24,9 @@ const EMPTY_FORM: DarkStoreInput = {
   name: "",
   code: "",
   warehouseId: null,
-  location: { type: "Point", coordinates: [0, 0] },
+  location: { type: "Point", coordinates: [80.2571, 13.0067] },
   address: { line1: "", line2: "", city: "", state: "", pincode: "" },
-  serviceRadius: 5,
+  serviceRadius: DARKSTORE_SPACING_KM,
   isActive: true,
   operatingHours: { open: "06:00", close: "23:00" },
   avgPickPackTime: 5,
@@ -102,22 +104,35 @@ export function DarkStoreNetworkPage() {
     setForm((f) => ({ ...f, address: { ...f.address, [key]: val } }));
   }
 
+  const points: StorePoint[] = useMemo(
+    () =>
+      stores.map((store) => {
+        const [storeLng, storeLat] = store.location?.coordinates ?? [0, 0];
+        return { id: store._id, code: store.code, name: store.name, lat: storeLat, lng: storeLng };
+      }),
+    [stores],
+  );
+  const [formLng, formLat] = form.location.coordinates;
+  const proximity = spacingError(formLat, formLng, points, editTarget?._id);
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.name.trim()) { setFormError("Name is required."); return; }
     if (!form.code.trim()) { setFormError("Code is required."); return; }
     if (!form.address.city.trim()) { setFormError("City is required."); return; }
     const [lng, lat] = form.location.coordinates;
-    if (!lat || !lng) { setFormError("Latitude and longitude are required."); return; }
+    const tooClose = spacingError(lat, lng, points, editTarget?._id);
+    if (tooClose) { setFormError(tooClose); return; }
     setFormError(null);
+    const payload = { ...form, serviceRadius: DARKSTORE_SPACING_KM };
 
     if (editTarget) {
       updateStore.mutate(
-        { id: editTarget._id, patch: form },
+        { id: editTarget._id, patch: payload },
         { onSuccess: closeForm, onError: (err: Error) => setFormError(err.message) },
       );
     } else {
-      createStore.mutate(form, {
+      createStore.mutate(payload, {
         onSuccess: closeForm,
         onError: (err: Error) => setFormError(err.message),
       });
@@ -132,7 +147,9 @@ export function DarkStoreNetworkPage() {
       <div className={styles.header}>
         <div>
           <h2 className={styles.title}>Dark Store Network</h2>
-          <p className={styles.subtitle}>Manage dark store locations and their assigned warehouses.</p>
+          <p className={styles.subtitle}>
+            One main dark store every {DARKSTORE_SPACING_KM} km, with {STALLS_PER_DARKSTORE} container stores under it.
+          </p>
         </div>
         {canCreate && (
           <Button size="sm" variant="primary" onClick={openCreate}>
@@ -161,6 +178,8 @@ export function DarkStoreNetworkPage() {
           {stores.map((ds) => {
             const wh = ds.warehouseId ? warehouseMap[ds.warehouseId] : null;
             const [lng, lat] = ds.location?.coordinates ?? [0, 0];
+            const stallTarget = ds.containerStalls?.target ?? STALLS_PER_DARKSTORE;
+            const stallOpen = ds.containerStalls?.open ?? 0;
             return (
               <Card key={ds._id} className={styles.card}>
                 <div className={styles.cardTop}>
@@ -187,11 +206,26 @@ export function DarkStoreNetworkPage() {
                   </span>
                   <span className={styles.metaRow}>
                     <MapPin size={12} />
-                    {lat.toFixed(5)}, {lng.toFixed(5)} · Radius {ds.serviceRadius} km
+                    {lat.toFixed(5)}, {lng.toFixed(5)} · {DARKSTORE_SPACING_KM} km coverage
+                  </span>
+                  <span className={styles.metaRow}>
+                    {stallOpen} / {stallTarget} container stores
+                    {ds.containerStalls?.areaCode ? ` · ${ds.containerStalls.areaCode}` : ""}
+                    <span className={styles.stallTrack} aria-hidden="true">
+                      {Array.from({ length: stallTarget }, (_, i) => (
+                        <span key={i} className={styles.stallDot} data-filled={i < stallOpen} />
+                      ))}
+                    </span>
                   </span>
                   <span className={styles.metaRow}>
                     <Clock size={12} />
                     {ds.operatingHours.open} – {ds.operatingHours.close} · Avg pick {ds.avgPickPackTime} min
+                  </span>
+                  <span className={styles.metaRow}>
+                    {ds.liveStats?.activeOrders ?? 0} active · {ds.liveStats?.picking ?? 0} picking · {ds.liveStats?.packing ?? 0} packing · {ds.liveStats?.delivering ?? 0} on the way
+                    {" · "}
+                    {ds.liveStats?.inventory ?? "No stock"}
+                    {ds.liveStats?.capacityPct != null ? ` · racks ${ds.liveStats.capacityPct}% full` : ""}
                   </span>
                 </div>
 
@@ -222,7 +256,7 @@ export function DarkStoreNetworkPage() {
         open={showForm}
         onOpenChange={(open) => { if (!open) closeForm(); }}
         title={editTarget ? `Edit — ${editTarget.name}` : "Add Dark Store"}
-        description="All fields marked * are required."
+        description={`Place it at least ${DARKSTORE_SPACING_KM} km from every other dark store. It plans ${STALLS_PER_DARKSTORE} container stores.`}
       >
         <form className={styles.form} onSubmit={handleSubmit}>
           <div className={styles.formGrid}>
@@ -261,8 +295,8 @@ export function DarkStoreNetworkPage() {
               </select>
             </label>
             <label className={styles.label}>
-              Service Radius (km) *
-              <input className={styles.input} type="number" min={1} max={50} value={form.serviceRadius} onChange={(e) => setForm((f) => ({ ...f, serviceRadius: Number(e.target.value) }))} required />
+              Coverage
+              <input className={styles.input} value={`${DARKSTORE_SPACING_KM} km · ${STALLS_PER_DARKSTORE} container stores`} readOnly />
             </label>
 
             <label className={`${styles.label} ${styles.fullWidth}`}>
@@ -288,6 +322,29 @@ export function DarkStoreNetworkPage() {
               <input className={styles.input} value={form.contactPhone} onChange={(e) => setForm((f) => ({ ...f, contactPhone: e.target.value }))} placeholder="+91 98765 43210" />
             </label>
 
+            <div className={`${styles.label} ${styles.fullWidth}`}>
+              Location — red circles are existing dark stores
+              <div className={styles.mapWrap}>
+                <StoreLocationPicker
+                  latitude={formLat}
+                  longitude={formLng}
+                  radiusKm={DARKSTORE_SPACING_KM}
+                  blocked={points
+                    .filter((store) => store.id !== editTarget?._id && Number.isFinite(store.lat) && Number.isFinite(store.lng) && !(store.lat === 0 && store.lng === 0))
+                    .map((store) => ({
+                      id: store.id,
+                      latitude: store.lat,
+                      longitude: store.lng,
+                      radiusKm: DARKSTORE_SPACING_KM,
+                      label: `${store.code} · keep ${DARKSTORE_SPACING_KM} km clear`,
+                    }))}
+                  onChange={({ latitude, longitude }) =>
+                    setForm((f) => ({ ...f, location: { type: "Point", coordinates: [longitude, latitude] } }))
+                  }
+                />
+              </div>
+            </div>
+
             <label className={styles.label}>
               Latitude *
               <input className={styles.input} type="number" step="any" value={form.location.coordinates[1] || ""} onChange={(e) => setForm((f) => ({ ...f, location: { ...f.location, coordinates: [f.location.coordinates[0], parseFloat(e.target.value) || 0] } }))} placeholder="12.97194" required />
@@ -312,11 +369,15 @@ export function DarkStoreNetworkPage() {
             </label>
           </div>
 
+          <p className={proximity ? styles.error : styles.ruleNote}>
+            {proximity ?? `This pin is at least ${DARKSTORE_SPACING_KM} km from every other dark store. Saving creates the area for ${STALLS_PER_DARKSTORE} container stores.`}
+          </p>
+
           {formError && <p className={styles.error}>{formError}</p>}
 
           <div className={styles.formActions}>
             <Button type="button" variant="secondary" size="sm" onClick={closeForm}>Cancel</Button>
-            <Button type="submit" variant="primary" size="sm" disabled={isPending}>
+            <Button type="submit" variant="primary" size="sm" disabled={isPending || Boolean(proximity)}>
               {isPending ? "Saving…" : editTarget ? "Save Changes" : "Create Dark Store"}
             </Button>
           </div>

@@ -17,18 +17,19 @@ let socket: Socket | null = null;
  */
 export function getSocket(): Socket | null {
   const token = getToken();
-  if (!token) return null;
+  const auth = token ? { token } : {};
   if (socket && socket.connected) return socket;
   if (socket && !socket.connected) {
-    socket.auth = { token };
+    socket.auth = auth;
     socket.connect();
     return socket;
   }
   socket = io(SOCKET_URL, {
-    auth: { token },
+    auth,
+    withCredentials: true,
     autoConnect: true,
     reconnection: true,
-    reconnectionAttempts: 10,
+    reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,
     transports: ["websocket", "polling"],
   });

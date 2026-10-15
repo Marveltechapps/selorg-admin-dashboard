@@ -32,6 +32,7 @@ interface Refund {
   status: string;
   channel: string;
   refundMethod?: string;
+  paymentMethod?: string;
   bankDetails?: BankDetails | null;
   provider?: string;
   providerReference?: string;
@@ -44,7 +45,18 @@ interface Refund {
 
 type PendingAction = { kind: "approve" | "initiate" | "complete" | "reject"; refund: Refund };
 
-interface RefundSummary { total: number; pending: number; approved: number; completed: number; rejected: number; }
+interface RefundSummary {
+  total: number;
+  pending: number;
+  approved: number;
+  completed: number;
+  rejected: number;
+  escalated?: number;
+  pendingAmount?: number;
+  approvedAmount?: number;
+  completedAmount?: number;
+  rejectedAmount?: number;
+}
 
 const STATUS_BADGE: Record<string, { label: string; tone: Tone }> = {
   pending:   { label: "Pending",   tone: "amber" },
@@ -60,6 +72,14 @@ const METHOD_LABEL: Record<string, string> = {
   bank_transfer: "Bank transfer",
   original_payment: "Original payment",
   manual: "Manual",
+};
+
+const PAYMENT_LABEL: Record<string, string> = {
+  upi: "UPI",
+  card: "Card",
+  cash: "COD",
+  wallet: "Wallet",
+  digital: "Online",
 };
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -82,7 +102,7 @@ function useRefunds() {
   return useQuery({
     queryKey: ["finance-refunds"],
     queryFn: async () => {
-      const res = await api.get<{ items?: Refund[] } | Refund[]>("/api/v1/admin/finance/refunds/queue?status=all&limit=100");
+      const res = await api.get<{ items?: Refund[] } | Refund[]>("/api/v1/admin/finance/refunds/queue?status=all&limit=500");
       const items: Refund[] = Array.isArray(res) ? res : (res as { items?: Refund[] }).items ?? [];
       return items.map(r => ({ ...r, id: r.id || String(r._id) }));
     },
@@ -152,14 +172,25 @@ export function ReturnsPage() {
   const count = (s: string) => all.filter((r) => r.status === s).length;
   const sum = (s: string) => all.filter((r) => r.status === s).reduce((acc, r) => acc + (r.amount || 0), 0);
 
+  const statusCount = (status: string) => {
+    if (summary) {
+      if (status === "pending") return summary.pending;
+      if (status === "approved") return summary.approved;
+      if (status === "completed") return summary.completed;
+      if (status === "rejected") return summary.rejected;
+    }
+    return count(status);
+  };
+
   const kpis = [
     { label: "Total refunds", value: String(summary?.total ?? all.length) },
     { label: "Pending",       value: String(summary?.pending ?? count("pending")), color: "var(--amber-tx)" },
     { label: "Approved",      value: String(summary?.approved ?? count("approved")) },
     { label: "Refunded",      value: String(summary?.completed ?? count("completed")), color: "var(--brand)" },
     { label: "Rejected",      value: String(summary?.rejected ?? count("rejected")), color: "var(--red-tx)" },
-    { label: "Pending value", value: rupees(sum("pending")) },
-    { label: "Refunded amount", value: rupees(sum("completed")), color: "var(--brand)" },
+    { label: "Pending value", value: rupees(summary?.pendingAmount ?? sum("pending")) },
+    { label: "Refunded amount", value: rupees(summary?.completedAmount ?? sum("completed")), color: "var(--brand)" },
+    { label: "Rejected amount", value: rupees(summary?.rejectedAmount ?? sum("rejected")), color: "var(--red-tx)" },
   ];
 
   const confirmCopy = pending && pending.kind !== "reject" && pending.kind !== "complete"
@@ -178,7 +209,7 @@ export function ReturnsPage() {
         {TABS.map((t) => (
           <button key={t} type="button" className={styles.tabChip} data-active={t === tab} onClick={() => setTab(t)}>
             {t}
-            {TAB_STATUS[t] && <span className={styles.tabCount}>{count(TAB_STATUS[t]!)}</span>}
+            {TAB_STATUS[t] && <span className={styles.tabCount}>{statusCount(TAB_STATUS[t]!)}</span>}
           </button>
         ))}
       </div>
@@ -205,7 +236,7 @@ export function ReturnsPage() {
                   <div className={styles.queueCustomer}>{r.customerName}</div>
                   <div className={styles.queueReason}>{r.reason}</div>
                   <div className={styles.queueMeta}>
-                    ₹{r.amount?.toLocaleString("en-IN")} · {METHOD_LABEL[r.refundMethod || ""] ?? CHANNEL_LABEL[r.channel] ?? r.channel} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-IN") : "—"}
+                    ₹{r.amount?.toLocaleString("en-IN")} · {METHOD_LABEL[r.refundMethod || ""] ?? CHANNEL_LABEL[r.channel] ?? r.channel}{PAYMENT_LABEL[r.paymentMethod || ""] ? ` · Paid ${PAYMENT_LABEL[r.paymentMethod || ""]}` : ""} · {r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-IN") : "—"}
                   </div>
                 </button>
               );
@@ -225,10 +256,11 @@ export function ReturnsPage() {
               <div className={styles.fields}>
                 {[
                   ["Customer",  selected.customerName],
-                  ["Email",     selected.customerEmail],
+                  ["Email",     selected.customerEmail || "—"],
                   ["Phone",     selected.customerPhone || "—"],
                   ["Order",     selected.orderNumber || "—"],
                   ["Amount",    `₹${selected.amount?.toLocaleString("en-IN")}`],
+                  ["Paid with", PAYMENT_LABEL[selected.paymentMethod || ""] ?? "—"],
                   ["Refund to", METHOD_LABEL[selected.refundMethod || ""] ?? "—"],
                   ["Bank provider", selected.provider === "worldline" ? "Worldline" : selected.provider || "—"],
                   ["Transaction reference", selected.transactionReference || "—"],

@@ -187,6 +187,39 @@
   border-color: var(--accent);
 }
 
+.ruleNote {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--accent-bg, #eef2ff);
+  color: var(--tx);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.mapWrap {
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.stallTrack {
+  display: flex;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.stallDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--bd);
+}
+
+.stallDot[data-filled="true"] {
+  background: var(--accent, #3b82f6);
+}
+
 .formActions {
   display: flex;
   justify-content: flex-end;

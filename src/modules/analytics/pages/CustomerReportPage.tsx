@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { ReportExportButton } from "@/modules/analytics/components/ReportExportButton";
+import { ReportLiveBar } from "@/modules/analytics/components/ReportLiveBar";
 import {
   useCustomerMetrics,
   usePaymentMethods,
@@ -68,6 +69,11 @@ export function CustomerReportPage() {
           </div>
         </div>
       </Card>
+
+      <ReportLiveBar
+        updatedAt={[customers.dataUpdatedAt, payments.dataUpdatedAt, regional.dataUpdatedAt]}
+        hint="Customers, payments and regions recalculate as orders come in"
+      />
 
       {/* KPI Strip */}
       {customers.isLoading ? (
@@ -199,6 +205,12 @@ export function CustomerReportPage() {
                 <div className={styles.metricLabel}>Churn Rate</div>
                 <div className={styles.metricValue}>{customers.data.churnRate.toFixed(1)}%</div>
               </div>
+              {customers.data.signups != null && (
+                <div className={styles.metricCard}>
+                  <div className={styles.metricLabel}>New Sign-ups</div>
+                  <div className={styles.metricValue}>{customers.data.signups.toLocaleString()}</div>
+                </div>
+              )}
             </div>
           )}
         </div>
