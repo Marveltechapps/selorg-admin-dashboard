@@ -31,7 +31,7 @@ const PLAY_LABEL: Record<VideoPlayMode, string> = {
   hover: "Hover to play",
 };
 const PLAY_HELP: Record<VideoPlayMode, string> = {
-  autoplay: "Starts as soon as the video is on screen. Sound stays off so browsers allow it.",
+  autoplay: "Starts as soon as the video is on screen. Mute it so every browser can start it, or leave the sound on.",
   click: "Shows the opening frame until someone presses play.",
   hover: "Plays while the pointer is over the video, then returns to the opening frame.",
 };
@@ -78,8 +78,7 @@ function PlaybackFields({
         <label className={styles.check}>
           <input
             type="checkbox"
-            checked={value.mode === "autoplay" ? true : value.muted}
-            disabled={value.mode === "autoplay"}
+            checked={value.muted}
             onChange={(event) => onChange({ ...value, muted: event.target.checked })}
           />
           Muted
@@ -115,13 +114,25 @@ function PlaybackFields({
 
 function VideoPreview({ src, playback }: { src: string; playback: VideoPlayback }) {
   const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || playback.mode !== "autoplay") return;
+    video.muted = playback.muted;
+    void video.play().catch(() => {
+      if (playback.muted) return;
+      video.muted = true;
+      void video.play().catch(() => undefined);
+    });
+  }, [src, playback.mode, playback.muted]);
+
   return (
     <video
       key={`${src}-${playback.mode}-${playback.loop}-${playback.controls}-${playback.muted}`}
       ref={ref}
       className={styles.preview}
       src={src}
-      muted={playback.muted || playback.mode === "autoplay"}
+      muted={playback.muted}
       loop={playback.loop}
       controls={playback.controls}
       autoPlay={playback.mode === "autoplay"}
