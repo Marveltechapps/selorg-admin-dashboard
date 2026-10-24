@@ -43,8 +43,9 @@ ${rows.map((row) => `<Row>${cells(columns.map((_, i) => row[i] ?? ""))}</Row>`).
 </Table></Worksheet></Workbook>`;
 }
 
-/** OWASP CSV injection: a leading formula character must not stay executable in Excel. */
-function neutralizeFormula(value: string) {
+/** OWASP CSV injection: a leading formula character must not stay executable in Excel. Plain numbers, including negatives, stay numeric so Excel can sum them. */
+export function neutralizeFormula(value: string) {
+  if (/^-?\d+(\.\d+)?$/.test(value)) return value;
   return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 

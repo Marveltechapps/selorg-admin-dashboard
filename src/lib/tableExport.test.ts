@@ -22,12 +22,21 @@ describe("buildTableFile", () => {
   });
 
   it("neutralises formula cells so Excel does not execute them", () => {
-    const file = buildTableFile("csv", "People", ["Name"], [['=HYPERLINK("http://evil","Click")'], ["+cmd"], ["-1"], ["@sum"]]);
+    const file = buildTableFile("csv", "People", ["Name"], [['=HYPERLINK("http://evil","Click")'], ["+cmd"], ["-cmd"], ["@sum"]]);
     const csv = String(file.payload);
     expect(csv).toContain(`"'=HYPERLINK`);
     expect(csv).toContain(`"'+cmd"`);
-    expect(csv).toContain(`"'-1"`);
+    expect(csv).toContain(`"'-cmd"`);
     expect(csv).toContain(`"'@sum"`);
+  });
+
+  it("leaves plain negative numbers summable", () => {
+    const file = buildTableFile("csv", "Adjustments", ["Amount"], [["-120"], ["-1.5"], ["120"]]);
+    const csv = String(file.payload);
+    expect(csv).toContain(`"-120"`);
+    expect(csv).not.toContain(`"'-120"`);
+    expect(csv).toContain(`"-1.5"`);
+    expect(csv).toContain(`"120"`);
   });
 
   it("writes a PDF and a JSON file", () => {

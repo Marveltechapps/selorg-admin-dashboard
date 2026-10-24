@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Download, Plus } from "lucide-react";
+import { api } from "@/lib/apiClient";
+import { neutralizeFormula } from "@/lib/tableExport";
 import { useOrder, useOrders, useOrderLog, useAdvanceStage, useOrderAction, usePlaceOrder } from "@/modules/orders/hooks/useOrders";
 import { PlaceOrderModal } from "@/modules/orders/components/PlaceOrderModal";
 import type { PlaceOrderInput } from "@/services/orders/orderService";
@@ -45,9 +47,90 @@ const CSV_COLUMNS = [
 
 /** Spreadsheet apps execute cells starting with = + - @ as formulas. */
 function csvCell(value: string | number): string {
-  const text = String(value);
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return `"${neutralizeFormula(String(value)).replace(/"/g, '""')}"`;
+}
+
+type DeliveryReview = {
+  id: string;
+  orderNumber: string;
+  riderName: string;
+  hubKey: string;
+  deliveredAt: string | null;
+  reason: string;
+  payout: number;
+  address: string;
+};
+
+function DeliveryReviewQueue() {
+  const { can } = usePermission();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const [items, setItems] = useState<DeliveryReview[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const canEdit = can("orders", "edit");
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<DeliveryReview[]>("/api/v1/admin/orders/delivery-reviews")
+      .then((rows) => {
+        if (!cancelled) setItems(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (!cancelled) setItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!items.length) return null;
+
+  async function decide(id: string, decision: "approve" | "reject") {
+    setBusyId(id);
+    try {
+      await api.post(`/api/v1/admin/orders/${id}/delivery-review`, { decision });
+      setItems((current) => current.filter((item) => item.id !== id));
+      pushToast(
+        decision === "approve" ? "Delivery approved and payout released" : "Delivery rejected and payout reversed",
+        "success",
+      );
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Couldn't update the review", "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className={styles.reviewCard} aria-label="Deliveries waiting for review">
+      <div className={styles.reviewTitle}>Deliveries waiting for review</div>
+      <p className={styles.reviewMeta}>
+        These drops were outside 200 m, or had no map pin. The payout stays on hold until you approve or reject it.
+      </p>
+      {items.map((item) => (
+        <div key={item.id} className={styles.reviewRow}>
+          <div className={styles.reviewMain}>
+            <strong>{item.orderNumber}</strong>
+            {" · "}
+            {item.riderName}
+            {item.hubKey ? ` · ${item.hubKey}` : ""}
+            {item.payout ? ` · ₹${item.payout}` : ""}
+            <div className={styles.reviewMeta}>{item.reason}</div>
+          </div>
+          {canEdit ? (
+            <>
+              <Button size="sm" variant="primary" disabled={busyId === item.id} onClick={() => void decide(item.id, "approve")}>
+                Approve
+              </Button>
+              <Button size="sm" variant="danger" disabled={busyId === item.id} onClick={() => void decide(item.id, "reject")}>
+                Reject
+              </Button>
+            </>
+          ) : null}
+        </div>
+      ))}
+    </section>
+  );
 }
 
 function ordersCsv(orders: Order[]): string {
@@ -193,6 +276,8 @@ export function OrdersWorkspacePage() {
           </Button>
         ) : null}
       </div>
+
+      <DeliveryReviewQueue />
 
       {filtered.length === 0 ? (
         <EmptyState title="No orders match this filter" description="Try a different status or clear the search." />

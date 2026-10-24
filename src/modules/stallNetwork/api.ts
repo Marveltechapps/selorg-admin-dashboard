@@ -1,4 +1,5 @@
 import { api } from "@/lib/apiClient";
+import { neutralizeFormula } from "@/lib/tableExport";
 import type { Tone } from "@/types/common";
 
 const BASE = "/api/v1/admin/stall-network";
@@ -556,11 +557,7 @@ export const monthLabel = (period: string) =>
   new Date(`${period}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** Spreadsheet apps execute cells starting with = + - @ as formulas. */
-const csvCell = (v: string | number) => {
-  const s = String(v);
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${safe.replace(/"/g, '""')}"`;
-};
+const csvCell = (v: string | number) => `"${neutralizeFormula(String(v)).replace(/"/g, '""')}"`;
 export function earningsCsv(rows: EarningRow[]): string {
   const head = ["Earning", "Month", "Employee code", "Employee", "Area", "Stall", "Days worked", "Fixed salary", "Incentive", "Deduction", "Total payable", "Status", "Paid on", "Payment ref"];
   const body = rows.map((r) => [
