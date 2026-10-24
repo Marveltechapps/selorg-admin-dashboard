@@ -413,7 +413,7 @@ export function PickerDetailPage() {
                   <table className={styles.table}>
                     <thead>
                       <tr>
-                        <th>Date</th><th>Shift</th><th>Check-in</th><th>Check-out</th><th>Worked</th>
+                        <th>Date</th><th>Shift</th><th>Check-in</th><th>Location</th><th>Check-out</th><th>Worked</th>
                         <th>Breaks</th><th>Break overrun</th><th>OT</th><th>Late</th><th>Orders</th>
                       </tr>
                     </thead>
@@ -423,6 +423,16 @@ export function PickerDetailPage() {
                           <td>{dayTitle(s.date)}</td>
                           <td>{s.shiftWindow ?? "—"}</td>
                           <td>{time(s.punchIn)}</td>
+                          <td>
+                            {s.locationReviewStatus === "pending_review" ? (
+                              <Badge
+                                label={s.locationSource === "recent_fix" ? "Saved location" : "Needs review"}
+                                tone="amber"
+                              />
+                            ) : (
+                              "On site"
+                            )}
+                          </td>
                           <td>
                             {s.punchOut ? time(s.punchOut) : <Badge label="On duty" tone="blue" />}
                             {s.checkoutType === "auto_shift_end" ? <div className={styles.sub}>Auto checkout</div> : null}

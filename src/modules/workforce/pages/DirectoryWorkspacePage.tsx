@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/apiClient";
 import { useNavigate } from "react-router-dom";
 import { UserX, UserCheck, Clock } from "lucide-react";
 import { useDirectory, useSetPersonStatus } from "@/modules/workforce/hooks/useDirectory";
@@ -20,6 +21,60 @@ import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./DirectoryWorkspacePage.module.css";
 
 const MODULE_BY_KIND: Record<WorkerKind, ModuleId> = { rider: "rider-dir", picker: "picker-dir" };
+
+type LocationReview = {
+  id: string;
+  pickerId: string;
+  name: string;
+  uniqueId: string;
+  punchIn: string | null;
+  warehouseKey: string;
+  locationSource: string;
+};
+
+function LocationReviewQueue({ kind }: { kind: WorkerKind }) {
+  const navigate = useNavigate();
+  const [items, setItems] = useState<LocationReview[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<LocationReview[]>("/api/v1/admin/picker/location-reviews", { role: kind })
+      .then((rows) => {
+        if (!cancelled) setItems(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (!cancelled) setItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind]);
+
+  if (!items.length) return null;
+
+  return (
+    <Card className={styles.flowCard}>
+      <div className={styles.name}>Location review</div>
+      <div className={styles.locationLine}>
+        These clock-ins reused a location the phone saved earlier, including at hub login. Confirm the worker was on site before payroll.
+      </div>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={styles.tabChip}
+          onClick={() => navigate(`/${MODULE_BY_KIND[kind]}/${item.pickerId}`)}
+        >
+          {item.name}
+          {item.uniqueId ? ` · ${item.uniqueId}` : ""}
+          {item.warehouseKey ? ` · ${item.warehouseKey}` : ""}
+          {item.locationSource === "recent_fix" ? " · saved location" : ""}
+        </button>
+      ))}
+    </Card>
+  );
+}
 const REACTIVATE_TAB: Record<WorkerKind, string> = { rider: "Available", picker: "Available" };
 
 function normStatus(s: string): string {
@@ -181,6 +236,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
   return (
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId={moduleId} />
+      <LocationReviewQueue kind={kind} />
       <LiveBar
         connected={connected}
         updatedAt={dataUpdatedAt}

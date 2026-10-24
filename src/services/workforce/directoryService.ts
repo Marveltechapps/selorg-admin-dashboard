@@ -97,6 +97,8 @@ export interface PickerSession {
   lateByMinutes: number;
   ordersCompleted: number;
   checkoutType: "manual" | "auto_shift_end" | null;
+  locationReviewStatus?: "clear" | "pending_review" | null;
+  locationSource?: string | null;
   status: string;
   breaks: PickerSessionBreak[];
 }

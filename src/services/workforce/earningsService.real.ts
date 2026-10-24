@@ -2,11 +2,11 @@ import { api } from "@/lib/apiClient";
 import type { WorkforceEarning, WorkerKind } from "@/types/workforce";
 import type { EarningsService } from "./earningsService";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function extract(res: unknown): any[] {
+function extract(res: unknown): unknown[] {
   if (Array.isArray(res)) return res;
   const r = res as Record<string, unknown>;
-  return (r["data"] ?? r["list"] ?? []) as any[];
+  const inner = r["data"] ?? r["list"] ?? [];
+  return Array.isArray(inner) ? inner : [];
 }
 
 export const realEarningsService: EarningsService = {

@@ -1,26 +1,23 @@
-const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
-const TOKEN_KEY = "selorg-admin-token";
+/**
+ * API origin. Production builds fail in Vite when this is missing (see vite.config.ts).
+ * The session cookie is SameSite=Strict, so the dashboard and API must share a site.
+ */
+export function apiOrigin(): string {
+  const configured =
+    (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ||
+    (import.meta.env["VITE_API_URL"] as string | undefined);
+  if (configured) return configured.replace(/\/$/, "");
+  if (import.meta.env.DEV) return "http://localhost:3333";
+  throw new Error("VITE_API_URL is required in production.");
+}
+
+const API_BASE = apiOrigin();
 const SESSION_KEY = "selorg-admin-session";
 /** Why the last session ended (role changed, account deactivated, expired), shown once on the login page. */
 export const AUTH_NOTICE_KEY = "selorg-auth-notice";
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
-export function removeToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
-}
-
 function authHeaders(): Record<string, string> {
-  const token = getToken();
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  return headers;
+  return { "Content-Type": "application/json" };
 }
 
 async function handleResponse<T>(res: Response, isAuthEndpoint = false): Promise<T> {
@@ -29,8 +26,7 @@ async function handleResponse<T>(res: Response, isAuthEndpoint = false): Promise
     // On the login endpoint itself, always surface the real server message so the
     // UI can show "Invalid credentials" rather than a generic redirect message.
     if (res.status === 401 && !isAuthEndpoint) {
-      removeToken();
-      // Expired or revoked token: drop the persisted session too, or the console would boot
+      // Expired or revoked token: drop the persisted session, or the console would boot
       // back into the previous user's role and permissions after the redirect.
       localStorage.removeItem(SESSION_KEY);
       const reason = (data as { error?: { message?: unknown } })?.error?.message;

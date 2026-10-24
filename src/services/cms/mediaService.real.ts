@@ -1,9 +1,9 @@
-import { api, getToken } from "@/lib/apiClient";
+import { api, apiOrigin } from "@/lib/apiClient";
 import type { MediaAsset } from "@/types/mediaAsset";
 import type { MediaEditInput, MediaReplaceInput, MediaService, MediaUploadInput } from "./mediaService";
 
 function apiBase(): string {
-  return import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
+  return apiOrigin();
 }
 
 async function postMediaFile(
@@ -15,10 +15,8 @@ async function postMediaFile(
   if (input.title?.trim()) formData.append("title", input.title.trim());
   if (input.playback) formData.append("playback", JSON.stringify(input.playback));
   if (input.storeOnly) formData.append("storeOnly", "1");
-  const token = getToken();
   const res = await fetch(`${apiBase()}/api/v1/customer/admin/cms/media`, {
     method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
     credentials: "include",
     body: formData,
   });

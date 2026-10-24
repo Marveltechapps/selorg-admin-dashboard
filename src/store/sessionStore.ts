@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { AdminScope, AdminUser, Role } from "@/types/auth";
-import { api, removeToken } from "@/lib/apiClient";
+import { api } from "@/lib/apiClient";
+import { closeSocket } from "@/lib/socket";
 import { queryClient } from "@/lib/queryClient";
 import { authService } from "@/services/auth";
 
@@ -65,8 +66,7 @@ export const useSessionStore = create<SessionState>()(
       setRole: (role) =>
         set((s) => (s.user ? { role, user: { ...s.user, role } } : { role })),
       logout: () => {
-        // Clear legacy localStorage token and tell backend to revoke cookie
-        removeToken();
+        closeSocket();
         api.post("/api/v1/admin/auth/logout").catch(() => undefined);
         queryClient.cancelQueries().catch(() => undefined);
         queryClient.clear();

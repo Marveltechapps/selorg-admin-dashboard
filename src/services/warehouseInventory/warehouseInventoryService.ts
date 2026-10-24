@@ -1,6 +1,6 @@
-import { api, getToken } from "@/lib/apiClient";
+import { api, apiOrigin } from "@/lib/apiClient";
 
-const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
+const API_BASE = apiOrigin();
 
 export interface WarehouseInventoryProduct {
   _id: string;
@@ -53,10 +53,8 @@ export const warehouseInventoryService = {
     const form = new FormData();
     form.append("warehouseId", warehouseId);
     form.append("file", file);
-    const token = getToken();
     const res = await fetch(`${API_BASE}${BASE}/mastersheet`, {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
       credentials: "include",
       body: form,
     });

@@ -118,8 +118,9 @@ function useSummary() {
 
 const rupees = (n: number) => `₹${(n || 0).toLocaleString("en-IN")}`;
 
-/** Wallet credits and Worldline bank refunds are paid out by Selorg itself; other methods are settled outside and marked refunded. */
-const isDirectPayout = (r: Refund) => r.refundMethod === "wallet" || r.refundMethod === "bank_transfer";
+/** Wallet credits, bank transfers, and Worldline refunds are sent by Selorg. A captured payment id is not a sent refund. */
+const isDirectPayout = (r: Refund) =>
+  r.refundMethod === "wallet" || r.refundMethod === "bank_transfer" || r.refundMethod === "original_payment";
 
 export function ReturnsPage() {
   const { data: refunds, isLoading, isError, refetch } = useRefunds();

@@ -21,6 +21,15 @@ describe("buildTableFile", () => {
     expect(xml).toContain("Expected stock");
   });
 
+  it("neutralises formula cells so Excel does not execute them", () => {
+    const file = buildTableFile("csv", "People", ["Name"], [['=HYPERLINK("http://evil","Click")'], ["+cmd"], ["-1"], ["@sum"]]);
+    const csv = String(file.payload);
+    expect(csv).toContain(`"'=HYPERLINK`);
+    expect(csv).toContain(`"'+cmd"`);
+    expect(csv).toContain(`"'-1"`);
+    expect(csv).toContain(`"'@sum"`);
+  });
+
   it("writes a PDF and a JSON file", () => {
     const pdf = buildTableFile("pdf", "Expected stock — Today", columns, rows);
     expect(pdf.ext).toBe("pdf");

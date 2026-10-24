@@ -4,7 +4,13 @@ import { fileURLToPath } from "node:url";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const apiTarget = env["VITE_API_URL"] || "http://localhost:3333";
+  const apiUrl = env["VITE_API_URL"] || process.env.VITE_API_URL || env["VITE_API_BASE_URL"] || process.env.VITE_API_BASE_URL || "";
+  if (mode === "production" && !apiUrl) {
+    throw new Error(
+      "VITE_API_URL is required for a production build. The dashboard must be served on the same site as the API (for example admin.selorg.com with api.selorg.com) because the session cookie is SameSite=Strict.",
+    );
+  }
+  const apiTarget = apiUrl || "http://localhost:3333";
 
   return {
     plugins: [react()],

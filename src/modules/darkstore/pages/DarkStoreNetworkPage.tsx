@@ -18,6 +18,7 @@ interface WarehouseOption {
   name: string;
   code: string;
   city: string;
+  type?: string;
 }
 
 const EMPTY_FORM: DarkStoreInput = {
@@ -52,7 +53,7 @@ export function DarkStoreNetworkPage() {
   const rawWarehouses: WarehouseOption[] = Array.isArray(warehouseRes)
     ? warehouseRes
     : ((warehouseRes as { data?: WarehouseOption[] })?.data ?? []);
-  const warehouseOptions = rawWarehouses.filter((w: any) => w.type !== "dark_store");
+  const warehouseOptions = rawWarehouses.filter((w) => w.type !== "dark_store");
 
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState<DarkStoreRecord | null>(null);

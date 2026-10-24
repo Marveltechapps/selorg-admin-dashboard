@@ -1,13 +1,11 @@
+import { apiOrigin } from "@/lib/apiClient";
+
 export async function uploadProductImageToS3(file: File): Promise<string> {
   const formData = new FormData();
   formData.append("image", file);
 
-  const token = localStorage.getItem("selorg-admin-token");
-  const baseUrl = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
-
-  const res = await fetch(`${baseUrl}/api/v1/admin/products/upload-image`, {
+  const res = await fetch(`${apiOrigin()}/api/v1/admin/products/upload-image`, {
     method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
     credentials: "include",
     body: formData,
   });

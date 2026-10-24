@@ -3,10 +3,10 @@ import { Upload, FileSpreadsheet, AlertCircle, CheckCircle, Download, Loader } f
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import type { BulkUploadResult } from "@/services/catalog/catalogService";
-import { getToken } from "@/lib/apiClient";
+import { apiOrigin } from "@/lib/apiClient";
 import styles from "./BulkUploadModal.module.css";
 
-const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
+const API_BASE = apiOrigin();
 const TEMPLATE_URL = `${API_BASE}/api/v1/admin/products/bulk-upload/template`;
 
 interface Props {
@@ -27,9 +27,8 @@ export function BulkUploadModal({ open, onOpenChange, onUpload, isLoading, resul
     if (downloading) return;
     setDownloading(true);
     try {
-      const token = getToken();
       const res = await fetch(TEMPLATE_URL, {
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { "Content-Type": "application/json" },
         credentials: "include",
         cache: "no-store",
       });

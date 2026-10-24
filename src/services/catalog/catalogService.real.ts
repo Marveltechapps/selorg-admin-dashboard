@@ -1,8 +1,8 @@
-import { api, getToken, removeToken } from "@/lib/apiClient";
+import { api, apiOrigin } from "@/lib/apiClient";
 import type { CatalogProduct, AdminProductInput } from "@/types/catalog";
 import type { CatalogService, BulkUploadResult, ProductsPage, FullProduct } from "./catalogService";
 
-const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
+const API_BASE = apiOrigin();
 
 type RawProduct = {
   _id?: string;
@@ -70,20 +70,18 @@ export const realCatalogService: CatalogService = {
   },
 
   async listProductsPaged({ page, limit, q, warehouseId }): Promise<ProductsPage> {
-    const token = getToken();
     const url = new URL(`${API_BASE}/api/v1/admin/products`);
     url.searchParams.set("page", String(page));
     url.searchParams.set("limit", String(limit));
     if (q) url.searchParams.set("q", q);
     if (warehouseId) url.searchParams.set("warehouseId", warehouseId);
     const res = await fetch(url.toString(), {
-      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
       cache: "no-store",
     });
     if (!res.ok) {
       if (res.status === 401) {
-        removeToken();
         if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
           window.location.href = "/login";
         }
@@ -132,10 +130,8 @@ export const realCatalogService: CatalogService = {
   async bulkUpload(file: File): Promise<BulkUploadResult> {
     const form = new FormData();
     form.append("file", file);
-    const token = getToken();
     const res = await fetch(`${API_BASE}/api/v1/admin/products/bulk-upload`, {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
       credentials: "include",
       body: form,
     });
