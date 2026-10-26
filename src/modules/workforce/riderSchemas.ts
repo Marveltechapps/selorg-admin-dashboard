@@ -11,7 +11,7 @@ export const riderProfileSchema = z
   .object({
     name: z.string().trim().min(2, "Name must be at least 2 characters").max(80).regex(NAME, "Use letters, spaces, dots, apostrophes and hyphens only"),
     email: z.string().trim().max(120).email("Enter a valid email address").or(z.literal("")),
-    vehicleType: z.enum(VEHICLE_TYPES, { errorMap: () => ({ message: "Choose a vehicle type" }) }),
+    vehicleType: z.enum(VEHICLE_TYPES, { error: "Choose a vehicle type" }),
     vehicleRegistrationNumber: z
       .string()
       .trim()
