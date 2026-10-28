@@ -1,5 +1,5 @@
 import { api } from "@/lib/apiClient";
-import { shouldFetchNextPage } from "@/lib/pageInfo";
+import { pageInfoFromBody, shouldFetchNextPage } from "@/lib/pageInfo";
 import type { Order, OrderItem, OrderActionId, OrderLogEntry, OrderStatus, PaymentStatus, SlaStatus } from "@/types/order";
 import type { Tone } from "@/types/common";
 import type { OrderService, PlaceOrderInput } from "./orderService";
@@ -289,11 +289,16 @@ export const realOrderService: OrderService = {
     for (;;) {
       const params: Record<string, string | number> = { limit: 100, page };
       if (date) params.date = date;
-      const { data, pagination } = await api.getPaged<RawOrder[] | { data?: RawOrder[]; list?: RawOrder[]; orders?: RawOrder[] }>(
-        "/api/v1/admin/orders",
-        params,
-      );
+      const { data, pagination: topPagination } = await api.getPaged<
+        RawOrder[] | { data?: RawOrder[]; list?: RawOrder[]; orders?: RawOrder[]; pagination?: unknown }
+      >("/api/v1/admin/orders", params);
       const raw = Array.isArray(data) ? data : (data.data ?? data.list ?? data.orders ?? []);
+      const nestedPagination =
+        !Array.isArray(data) && data && typeof data === "object"
+          ? (data as { pagination?: unknown }).pagination
+          : undefined;
+      const pagination =
+        nestedPagination != null ? pageInfoFromBody({ pagination: nestedPagination }) : topPagination;
       collected.push(...raw);
       if (!shouldFetchNextPage(page, raw.length, pagination)) break;
       page += 1;
