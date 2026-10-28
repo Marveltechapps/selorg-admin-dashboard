@@ -1,4 +1,5 @@
 import { api, apiOrigin } from "@/lib/apiClient";
+import { shouldFetchNextPage } from "@/lib/pageInfo";
 import type { CatalogProduct, AdminProductInput } from "@/types/catalog";
 import type { CatalogService, BulkUploadResult, ProductsPage, FullProduct } from "./catalogService";
 
@@ -62,11 +63,26 @@ function normalizeProduct(raw: RawProduct): CatalogProduct {
   };
 }
 
+export function buildProductPublishRequest(productId: string, published: boolean) {
+  return {
+    method: "PUT" as const,
+    path: `/api/v1/admin/products/${productId}`,
+    body: { status: published ? "active" : "draft" },
+  };
+}
+
 export const realCatalogService: CatalogService = {
   async listProducts(): Promise<CatalogProduct[]> {
-    const res = await api.get<{ list?: RawProduct[]; data?: RawProduct[] } | RawProduct[]>("/api/v1/admin/products");
-    const raw = Array.isArray(res) ? res : ((res as { list?: RawProduct[] }).list ?? (res as { data?: RawProduct[] }).data ?? []);
-    return raw.map(normalizeProduct);
+    const all: CatalogProduct[] = [];
+    let page = 1;
+    for (;;) {
+      const { data, pagination } = await api.getPaged<RawProduct[]>("/api/v1/admin/products", { page, limit: 100 });
+      const raw = Array.isArray(data) ? data : [];
+      all.push(...raw.map(normalizeProduct));
+      if (!shouldFetchNextPage(page, raw.length, pagination)) break;
+      page += 1;
+    }
+    return all;
   },
 
   async listProductsPaged({ page, limit, q, warehouseId }): Promise<ProductsPage> {
@@ -105,14 +121,11 @@ export const realCatalogService: CatalogService = {
     return (res as { data: FullProduct }).data ?? (res as FullProduct);
   },
 
-  async setPublished(sku: string, published: boolean): Promise<CatalogProduct> {
-    const products = await api.get<CatalogProduct[]>("/api/v1/admin/products");
-    const arr = Array.isArray(products) ? products : [];
-    const found = arr.find((p) => p.sku === sku);
-    if (!found) throw new Error(`Product ${sku} not found`);
-    return api.put<CatalogProduct>(`/api/v1/admin/products/${(found as { _id?: string; id?: string })._id ?? (found as { id?: string }).id ?? sku}`, {
-      status: published ? "active" : "draft",
-    });
+  async setPublished(productId: string, published: boolean): Promise<CatalogProduct> {
+    const request = buildProductPublishRequest(productId, published);
+    const res = await api.put<RawProduct | { data?: RawProduct }>(request.path, request.body);
+    const raw = (res as { data?: RawProduct }).data ?? (res as RawProduct);
+    return normalizeProduct(raw);
   },
 
   async createProduct(input: AdminProductInput): Promise<CatalogProduct> {

@@ -1,3 +1,5 @@
+import { pageInfoFromBody, type PageInfo } from "@/lib/pageInfo";
+
 /**
  * API origin. Production builds fail in Vite when this is missing (see vite.config.ts).
  * The session cookie is SameSite=Strict, so the dashboard and API must share a site.
@@ -85,6 +87,30 @@ export const api = {
       cache: "no-store",
     });
     return handleResponse<T>(res);
+  },
+
+  async getPaged<T>(
+    path: string,
+    params?: Record<string, string | number | boolean | undefined>,
+  ): Promise<{ data: T; pagination: PageInfo }> {
+    const url = new URL(`${API_BASE}${path}`);
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined) url.searchParams.set(k, String(v));
+      });
+    }
+    const res = await fetch(url.toString(), {
+      method: "GET",
+      headers: authHeaders(),
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      await handleResponse(res);
+    }
+    const body = await res.json().catch(() => ({}));
+    const data = (body && typeof body === "object" && "data" in body ? (body as { data: T }).data : body) as T;
+    return { data, pagination: pageInfoFromBody(body) };
   },
 
   async post<T>(path: string, body?: unknown): Promise<T> {

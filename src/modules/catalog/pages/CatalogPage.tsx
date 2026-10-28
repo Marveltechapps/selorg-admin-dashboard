@@ -163,12 +163,16 @@ export function CatalogPage() {
     }
   }
 
-  function togglePublish(sku: string, currentlyDraft: boolean) {
-    setPendingSku(sku);
+  function togglePublish(productId: string, currentlyDraft: boolean) {
+    if (!productId) {
+      pushToast("This product cannot be published until it has an id", "error");
+      return;
+    }
+    setPendingSku(productId);
     setPublished.mutate(
-      { sku, published: currentlyDraft },
+      { productId, published: currentlyDraft },
       {
-        onSuccess: () => pushToast(`${sku} ${currentlyDraft ? "published" : "unpublished"}`, "success"),
+        onSuccess: () => pushToast(currentlyDraft ? "Product published" : "Product unpublished", "success"),
         onError: () => pushToast("Couldn't update product status", "error"),
         onSettled: () => setPendingSku(undefined),
       }
@@ -294,8 +298,8 @@ export function CatalogPage() {
                         <Button
                           size="sm"
                           variant={isDraft ? "primary" : "secondary"}
-                          isLoading={setPublished.isPending && pendingSku === p.sku}
-                          onClick={() => togglePublish(p.sku, isDraft)}
+                          isLoading={setPublished.isPending && pendingSku === p._id}
+                          onClick={() => togglePublish(p._id, isDraft)}
                         >
                           {isDraft ? <Eye size={13} /> : <EyeOff size={13} />}
                           {isDraft ? "Publish" : "Unpublish"}
