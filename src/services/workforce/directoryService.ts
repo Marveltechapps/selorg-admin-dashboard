@@ -36,6 +36,15 @@ export interface RiderSessionRecord {
   ordersCompleted: number;
 }
 
+export interface HhdOperatorOption {
+  id: string;
+  name: string;
+  mobile: string;
+  role: string;
+  deviceId?: string | null;
+  lastLogin?: string | null;
+}
+
 export interface PickerDetail extends WorkforcePerson {
   faceImageUrl: string | null;
   faceVerificationStatus: string;
@@ -43,6 +52,9 @@ export interface PickerDetail extends WorkforcePerson {
   tracking?: RiderTrackPoint[];
   orders?: RiderOrderRecord[];
   sessions?: RiderSessionRecord[];
+  /** Linked HSD operator id when set. */
+  hhdUserId?: string | null;
+  hhdLink?: { id: string; name: string; mobile: string } | null;
 }
 
 export interface PickerBreakStatus {
@@ -176,6 +188,10 @@ export interface DirectoryService {
   getById(kind: WorkerKind, id: string): Promise<PickerDetail>;
   /** Picker-only month view: attendance calendar, sessions, breaks, OT and HSD pick history. */
   getActivity(id: string, month?: string): Promise<PickerActivity>;
+  /** Active HSD operators that can be linked to this picker. */
+  listHhdOperators?(forPickerId: string, q?: string): Promise<HhdOperatorOption[]>;
+  linkHhd?(pickerId: string, hhdUserId: string): Promise<{ pickerId: string; hhdUserId: string }>;
+  unlinkHhd?(pickerId: string): Promise<{ pickerId: string; hhdUserId: null }>;
   /** `note` is the suspension reason (required by the API when suspending). */
   setStatus(kind: WorkerKind, id: string, status: Badge, tab: string, note?: string): Promise<WorkforcePerson>;
 }

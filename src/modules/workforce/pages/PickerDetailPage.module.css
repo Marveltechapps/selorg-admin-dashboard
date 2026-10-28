@@ -101,6 +101,21 @@
 .docList { display: flex; flex-direction: column; gap: 8px; }
 .docRow { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; background: var(--soft); font-size: 12.5px; }
 
+.linkActions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.linkDialog { display: flex; flex-direction: column; gap: 12px; }
+.linkSearch {
+  width: 100%; border: 1px solid var(--bd); border-radius: 10px; padding: 9px 12px;
+  font-size: 13px; background: var(--card); color: var(--tx);
+}
+.linkList { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow: auto; }
+.linkOption {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  text-align: left; border: 1px solid var(--bd); background: var(--card); color: var(--tx);
+  border-radius: 10px; padding: 10px 12px; cursor: pointer;
+}
+.linkOption[data-selected="true"] { border-color: var(--brand); background: var(--bsoft); }
+.linkDialogActions { display: flex; justify-content: flex-end; gap: 8px; }
+
 @media (max-width: 720px) {
   .calCell { min-height: 64px; }
   .calMeta { display: none; }

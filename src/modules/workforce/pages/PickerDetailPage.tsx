@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Coffee, FileText, MapPin, Phone, UserCheck, UserX } from "lucide-react";
-import { usePickerActivity, usePickerDetail, useSetPersonStatus } from "@/modules/workforce/hooks/useDirectory";
+import {
+  useLinkableHhdOperators,
+  useLinkPickerHhd,
+  usePickerActivity,
+  usePickerDetail,
+  useSetPersonStatus,
+  useUnlinkPickerHhd,
+} from "@/modules/workforce/hooks/useDirectory";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -9,6 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ErrorState, EmptyState } from "@/components/ui/EmptyState";
 import { WorkerStatusDialog } from "@/modules/workforce/components/WorkerStatusDialog";
+import { Dialog } from "@/components/ui/Dialog";
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { KpiStat } from "@/types/common";
@@ -160,11 +168,17 @@ export function PickerDetailPage() {
   const [tab, setTab] = useState<Tab>("calendar");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkQuery, setLinkQuery] = useState("");
+  const [selectedHhdId, setSelectedHhdId] = useState("");
 
   const { data: picker, isLoading, isError, error, refetch } = usePickerDetail("picker", pickerId);
   const activityQuery = usePickerActivity(pickerId, month);
   const activity = activityQuery.data;
   const setStatus = useSetPersonStatus("picker");
+  const operatorsQuery = useLinkableHhdOperators(pickerId, linkQuery, linkOpen);
+  const linkHhd = useLinkPickerHhd(pickerId || "");
+  const unlinkHhd = useUnlinkPickerHhd(pickerId || "");
   const live = useLiveClock(activity);
 
   const sessions = useMemo(() => {
@@ -319,6 +333,46 @@ export function PickerDetailPage() {
               <span className={styles.liveValue}>
                 {activity.operational.device ? activity.operational.device.status : "Not assigned"}
               </span>
+            </div>
+            <div className={styles.liveItem}>
+              <span className={styles.liveLabel}>HSD link</span>
+              <span className={styles.liveValue}>
+                {picker.hhdLink
+                  ? `${picker.hhdLink.name}${picker.hhdLink.mobile ? ` · ${picker.hhdLink.mobile}` : ""}`
+                  : activity.hhdLinked
+                    ? "Linked"
+                    : "Not linked"}
+              </span>
+              {canEdit ? (
+                <div className={styles.linkActions}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setSelectedHhdId(picker.hhdUserId || "");
+                      setLinkQuery("");
+                      setLinkOpen(true);
+                    }}
+                  >
+                    {picker.hhdLink || activity.hhdLinked ? "Change link" : "Link HSD"}
+                  </Button>
+                  {picker.hhdLink || activity.hhdLinked ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={unlinkHhd.isPending}
+                      onClick={() =>
+                        unlinkHhd.mutate(undefined, {
+                          onSuccess: () => pushToast("HSD unlinked", "success"),
+                          onError: (e) => pushToast((e as Error).message || "Couldn't unlink HSD", "error"),
+                        })
+                      }
+                    >
+                      Unlink
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             <div className={styles.liveItem}>
               <span className={styles.liveLabel}>Today&apos;s shift</span>
@@ -477,7 +531,10 @@ export function PickerDetailPage() {
                 </span>
               </div>
               {!activity.hhdLinked ? (
-                <EmptyState title="No handheld linked" description="Link an HSD to this picker to track picked orders." />
+                <EmptyState
+                  title="No handheld linked"
+                  description="Link an HSD operator above to track picked orders for this picker."
+                />
               ) : orders.length === 0 ? <EmptyState title="No orders picked in this period" /> : (
                 <div className={styles.tableWrap}>
                   <table className={styles.table}>
@@ -549,6 +606,64 @@ export function PickerDetailPage() {
         isLoading={setStatus.isPending}
         onConfirm={changeStatus}
       />
+
+      <Dialog
+        open={linkOpen}
+        onOpenChange={setLinkOpen}
+        title={`Link HSD · ${picker.name}`}
+        description="Choose an active HSD operator account. Phone-based auto-link still runs when the handheld heartbeats with a matching mobile."
+      >
+        <div className={styles.linkDialog}>
+          <input
+            className={styles.linkSearch}
+            value={linkQuery}
+            onChange={(e) => setLinkQuery(e.target.value)}
+            placeholder="Search by name or mobile"
+            aria-label="Search HSD operators"
+          />
+          {operatorsQuery.isLoading ? (
+            <p className={styles.muted}>Loading operators…</p>
+          ) : operatorsQuery.isError ? (
+            <p className={styles.muted}>{(operatorsQuery.error as Error).message || "Couldn't load operators"}</p>
+          ) : (operatorsQuery.data?.length ?? 0) === 0 ? (
+            <p className={styles.muted}>No unlinked HSD operators found.</p>
+          ) : (
+            <div className={styles.linkList} role="listbox" aria-label="HSD operators">
+              {operatorsQuery.data!.map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  className={styles.linkOption}
+                  data-selected={selectedHhdId === op.id}
+                  onClick={() => setSelectedHhdId(op.id)}
+                >
+                  <span className={styles.strong}>{op.name}</span>
+                  <span className={styles.muted}>{op.mobile || "No mobile"} · {op.role}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={styles.linkDialogActions}>
+            <Button size="sm" variant="ghost" onClick={() => setLinkOpen(false)}>Cancel</Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!selectedHhdId || linkHhd.isPending}
+              onClick={() =>
+                linkHhd.mutate(selectedHhdId, {
+                  onSuccess: () => {
+                    pushToast("HSD linked", "success");
+                    setLinkOpen(false);
+                  },
+                  onError: (e) => pushToast((e as Error).message || "Couldn't link HSD", "error"),
+                })
+              }
+            >
+              {linkHhd.isPending ? "Linking…" : "Link operator"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }
