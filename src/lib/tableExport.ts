@@ -162,7 +162,8 @@ export function buildTableFile(format: TableFormat, title: string, columns: stri
 
 export function downloadTable(filename: string, format: TableFormat, title: string, columns: string[], rows: string[][]) {
   const file = buildTableFile(format, title, columns, rows);
-  const bytes = file.payload instanceof Uint8Array ? new Uint8Array(file.payload) : file.payload;
+  // Copy into a fresh ArrayBuffer. TextEncoder bytes are Uint8Array<ArrayBufferLike>, which Blob rejects.
+  const bytes = typeof file.payload === "string" ? file.payload : new Uint8Array(file.payload);
   const blob = new Blob([bytes], { type: file.mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
