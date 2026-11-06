@@ -11,6 +11,7 @@ import { BarcodeLabel } from "@/components/barcode/BarcodeLabel";
 import { barcodeService } from "@/services/catalog/barcodeService";
 import { printBarcodeLabels } from "@/lib/printBarcodes";
 import { BulkUploadModal } from "@/modules/catalog/components/BulkUploadModal";
+import { BulkStockLoadButton } from "@/modules/catalog/components/BulkStockLoadModal";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -196,6 +197,13 @@ export function CatalogPage() {
         <Button size="sm" variant="secondary" isLoading={printing} onClick={() => void printMatchingBarcodes()}>
           <Printer size={13} /> Print barcodes
         </Button>
+        {canEdit ? (
+          <BulkStockLoadButton
+            initialQuery={debouncedQ}
+            initialWarehouseId={filterWarehouseId}
+            pageProducts={products.map((product) => ({ id: product._id, name: product.name, sku: product.sku }))}
+          />
+        ) : null}
         {canCreate ? (
           <>
             <Button size="sm" variant="secondary" onClick={() => { setUploadResult(undefined); setUploadModalOpen(true); }}>

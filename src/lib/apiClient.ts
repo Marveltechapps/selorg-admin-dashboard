@@ -2,14 +2,24 @@ import { pageInfoFromBody, type PageInfo } from "@/lib/pageInfo";
 
 /**
  * API origin. Production builds fail in Vite when this is missing (see vite.config.ts).
- * The session cookie is SameSite=Strict, so the dashboard and API must share a site.
+ * The session cookie is SameSite=Strict and host-only, so a page on localhost cannot
+ * call https://api.selorg.com directly: the browser drops the cookie and every
+ * authenticated request returns "Access token required".
+ *
+ * In dev, calls stay on this origin. Vite proxies `/api` and `/socket.io` to
+ * VITE_API_URL, and the browser stores the session cookie for the dashboard.
  */
 export function apiOrigin(): string {
+  if (import.meta.env.DEV) {
+    if (typeof window !== "undefined" && window.location?.origin) {
+      return window.location.origin;
+    }
+    return "http://localhost:5173";
+  }
   const configured =
     (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ||
     (import.meta.env["VITE_API_URL"] as string | undefined);
   if (configured) return configured.replace(/\/$/, "");
-  if (import.meta.env.DEV) return "http://localhost:3333";
   throw new Error("VITE_API_URL is required in production.");
 }
 
