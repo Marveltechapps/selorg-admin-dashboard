@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
-import { useEarnings, useApproveEarning } from "@/modules/workforce/hooks/useEarnings";
+import { useEarnings, useApproveEarning, useRejectEarning, useRecordWithdrawalTransfer } from "@/modules/workforce/hooks/useEarnings";
 import { useEarningRules } from "@/modules/earningRules/hooks/useEarningRules";
 import { WORKFORCE_CONFIGS } from "@/services/workspace/data/workforce";
 import { KpiStrip } from "@/components/ui/KpiStrip";
@@ -16,6 +16,7 @@ import type { KpiStat } from "@/types/common";
 import type { WorkforceEarning, WorkerKind } from "@/types/workforce";
 import type { ModuleId } from "@/constants/nav";
 import { MonthlyPayrollPanel } from "@/modules/workforce/components/MonthlyPayrollPanel";
+import { RiderTipsPayoutPanel } from "./RiderTipsPayoutPanel";
 import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { LiveBar } from "@/modules/bulkDelivery/opsParts";
 import styles from "./EarningsWorkspacePage.module.css";
@@ -75,6 +76,8 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
   const connected = useOpsConnection();
   const { data: rules } = useEarningRules();
   const approve = useApproveEarning(kind);
+  const reject = useRejectEarning(kind);
+  const recordTransfer = useRecordWithdrawalTransfer(kind);
   const { can } = usePermission();
   const pushToast = useUiStore((s) => s.pushToast);
   const navigate = useNavigate();
@@ -92,18 +95,42 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
   const salaryRule = rules?.find((r) => r.appliesTo === "Picker" && r.component === "Fixed salary" && r.status.label === "Active");
   const otRule = rules?.find((r) => r.appliesTo === "Picker" && r.component === "Overtime" && r.status.label === "Active");
 
+  function finish(ok: string, fail: string) {
+    return {
+      onSuccess: () => {
+        pushToast(ok, "success");
+        setApprovingId(undefined);
+      },
+      onError: (err: unknown) => {
+        pushToast(err instanceof Error ? err.message : fail, "error");
+        setApprovingId(undefined);
+      },
+    };
+  }
+
   function handleApprove(id: string) {
     setApprovingId(id);
-    approve.mutate(id, {
-      onSuccess: () => {
-        pushToast("Withdrawal approved — moved to the payout run", "success");
-        setApprovingId(undefined);
-      },
-      onError: (err) => {
-        pushToast(err instanceof Error ? err.message : "Couldn't approve this withdrawal", "error");
-        setApprovingId(undefined);
-      },
-    });
+    approve.mutate(id, finish("Withdrawal approved. It is not paid until a bank reference is recorded.", "Couldn't approve this withdrawal"));
+  }
+
+  function handleReject(id: string) {
+    const reason = window.prompt("Reason for rejecting this withdrawal") || "";
+    if (reason.trim().length < 3) {
+      pushToast("A rejection reason is required", "error");
+      return;
+    }
+    setApprovingId(id);
+    reject.mutate({ id, reason: reason.trim() }, finish("Withdrawal rejected and the balance was returned", "Couldn't reject this withdrawal"));
+  }
+
+  function handleRecordTransfer(id: string) {
+    const reference = (window.prompt("Bank or provider reference for this transfer") || "").trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{3,80}$/.test(reference)) {
+      pushToast("Enter the bank reference before marking this paid", "error");
+      return;
+    }
+    setApprovingId(id);
+    recordTransfer.mutate({ id, paymentReference: reference }, finish(`Withdrawal marked paid. Reference ${reference}.`, "Couldn't record this transfer"));
   }
 
   return (
@@ -116,6 +143,8 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
           ? `Updates as soon as attendance, ${kind === "rider" ? "deliveries, " : ""}withdrawals, payroll or earning rules change.`
           : "Socket reconnecting — refreshing on a short timer."}
       />
+
+      {kind === "rider" ? <RiderTipsPayoutPanel /> : null}
 
       {kind === "picker" ? (
         <Card className={styles.policy}>
@@ -194,6 +223,26 @@ export function EarningsWorkspacePage({ kind }: { kind: WorkerKind }) {
                     onClick={() => handleApprove(earning.id)}
                   >
                     <CheckCircle2 size={13} /> Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isLoading={reject.isPending && approvingId === earning.id}
+                    onClick={() => handleReject(earning.id)}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              ) : null}
+              {canApprove && (earning.status.label === "APPROVED" || earning.status.label === "Approved") ? (
+                <div className={styles.actionsRow}>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    isLoading={recordTransfer.isPending && approvingId === earning.id}
+                    onClick={() => handleRecordTransfer(earning.id)}
+                  >
+                    Record transfer
                   </Button>
                 </div>
               ) : null}

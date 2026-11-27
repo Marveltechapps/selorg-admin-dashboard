@@ -40,6 +40,8 @@ interface RawOrder {
   refundStatus?: string;
   refundAmount?: number;
   cancellationReason?: string;
+  cancellationSource?: string;
+  cancelledAt?: string;
   assignee?: { name?: string };
   pickingData?: { missingItems?: { productId?: string }[]; startTime?: string };
   // shared
@@ -260,7 +262,15 @@ function normalizeOrder(raw: RawOrder): Order {
     refundLine: raw.refundStatus && raw.refundStatus !== "none"
       ? `Refund ₹${raw.refundAmount ?? 0} · ${raw.refundStatus}`
       : undefined,
-    cancelLine: (raw.status ?? "").toLowerCase() === "cancelled" ? (raw.cancellationReason || "No reason recorded") : undefined,
+    cancelLine: (raw.status ?? "").toLowerCase() === "cancelled"
+      ? [
+          raw.cancellationSource ? `Source: ${raw.cancellationSource}` : null,
+          raw.cancelledAt ? `At: ${raw.cancelledAt}` : null,
+          raw.cancellationReason || "No reason recorded",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined,
     items,
     scans: [],
   };

@@ -20,7 +20,7 @@ import { useUiStore } from "@/store/uiStore";
 import { ORDER_STAGES, type Order, type OrderActionId } from "@/types/order";
 import styles from "./OrdersWorkspacePage.module.css";
 
-const FILTERS = ["All", "Picking", "Packing", "Ready", "Out for delivery", "Delivered", "Exception"] as const;
+const FILTERS = ["All", "Picking", "Packing", "Ready", "Out for delivery", "Delivered", "Cancelled", "System auto-cancel", "Exception"] as const;
 
 function todayIso(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -187,7 +187,13 @@ export function OrdersWorkspacePage() {
     if (!orders) return [];
     const q = query.toLowerCase();
     return orders.filter((o) => {
-      if (filter !== "All" && o.status !== filter) return false;
+      if (filter === "System auto-cancel") {
+        const line = String(o.cancelLine || "");
+        if (o.status !== "Cancelled") return false;
+        if (!/SYSTEM|AUTO_CANCELLED_/i.test(line)) return false;
+      } else if (filter !== "All" && o.status !== filter) {
+        return false;
+      }
       if (!q) return true;
       return (o.id + o.customer + o.store + o.rider).toLowerCase().includes(q);
     });
