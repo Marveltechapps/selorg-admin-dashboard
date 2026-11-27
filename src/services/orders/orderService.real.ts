@@ -1,4 +1,5 @@
 import { api } from "@/lib/apiClient";
+import { pageInfoFromBody, shouldFetchNextPage } from "@/lib/pageInfo";
 import type { Order, OrderItem, OrderActionId, OrderLogEntry, OrderStatus, PaymentStatus, SlaStatus } from "@/types/order";
 import type { Tone } from "@/types/common";
 import type { OrderService, PlaceOrderInput } from "./orderService";
@@ -39,6 +40,8 @@ interface RawOrder {
   refundStatus?: string;
   refundAmount?: number;
   cancellationReason?: string;
+  cancellationSource?: string;
+  cancelledAt?: string;
   assignee?: { name?: string };
   pickingData?: { missingItems?: { productId?: string }[]; startTime?: string };
   // shared
@@ -259,7 +262,15 @@ function normalizeOrder(raw: RawOrder): Order {
     refundLine: raw.refundStatus && raw.refundStatus !== "none"
       ? `Refund ₹${raw.refundAmount ?? 0} · ${raw.refundStatus}`
       : undefined,
-    cancelLine: (raw.status ?? "").toLowerCase() === "cancelled" ? (raw.cancellationReason || "No reason recorded") : undefined,
+    cancelLine: (raw.status ?? "").toLowerCase() === "cancelled"
+      ? [
+          raw.cancellationSource ? `Source: ${raw.cancellationSource}` : null,
+          raw.cancelledAt ? `At: ${raw.cancelledAt}` : null,
+          raw.cancellationReason || "No reason recorded",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined,
     items,
     scans: [],
   };
@@ -285,20 +296,23 @@ export const realOrderService: OrderService = {
   async list(date?: string): Promise<Order[]> {
     const collected: RawOrder[] = [];
     let page = 1;
-    let totalPages = 1;
-    do {
-      const params = new URLSearchParams();
-      if (date) params.set("date", date);
-      params.set("limit", "200");
-      params.set("page", String(page));
-      const res = await api.get<{ data?: RawOrder[]; list?: RawOrder[]; orders?: RawOrder[]; pagination?: { totalPages?: number } } | RawOrder[]>(
-        `/api/v1/admin/orders?${params.toString()}`,
-      );
-      const raw = Array.isArray(res) ? res : (res.data ?? res.list ?? res.orders ?? []);
+    for (;;) {
+      const params: Record<string, string | number> = { limit: 100, page };
+      if (date) params.date = date;
+      const { data, pagination: topPagination } = await api.getPaged<
+        RawOrder[] | { data?: RawOrder[]; list?: RawOrder[]; orders?: RawOrder[]; pagination?: unknown }
+      >("/api/v1/admin/orders", params);
+      const raw = Array.isArray(data) ? data : (data.data ?? data.list ?? data.orders ?? []);
+      const nestedPagination =
+        !Array.isArray(data) && data && typeof data === "object"
+          ? (data as { pagination?: unknown }).pagination
+          : undefined;
+      const pagination =
+        nestedPagination != null ? pageInfoFromBody({ pagination: nestedPagination }) : topPagination;
       collected.push(...raw);
-      totalPages = Array.isArray(res) ? 1 : (res.pagination?.totalPages ?? 1);
+      if (!shouldFetchNextPage(page, raw.length, pagination)) break;
       page += 1;
-    } while (page <= totalPages && page <= 10);
+    }
     return collected.map(normalizeOrder);
   },
 

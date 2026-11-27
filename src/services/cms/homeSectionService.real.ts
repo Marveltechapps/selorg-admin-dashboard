@@ -1,4 +1,4 @@
-import { api, getToken } from "@/lib/apiClient";
+import { api, apiOrigin } from "@/lib/apiClient";
 import type { HomeBuilderInput, HomeCollectionOption, HomePublishState, HomeSection } from "@/types/homeSection";
 import type { HomeSectionService } from "./homeSectionService";
 
@@ -51,11 +51,8 @@ export const realHomeSectionService: HomeSectionService = {
   async uploadImage(file: File): Promise<string> {
     const formData = new FormData();
     formData.append("image", file);
-    const token = getToken();
-    const baseUrl = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
-    const res = await fetch(`${baseUrl}${ROOT}/upload-image`, {
+    const res = await fetch(`${apiOrigin()}${ROOT}/upload-image`, {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
       credentials: "include",
       body: formData,
     });

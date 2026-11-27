@@ -2,11 +2,11 @@ import { api } from "@/lib/apiClient";
 import type { WorkforceEarning, WorkerKind } from "@/types/workforce";
 import type { EarningsService } from "./earningsService";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function extract(res: unknown): any[] {
+function extract(res: unknown): unknown[] {
   if (Array.isArray(res)) return res;
   const r = res as Record<string, unknown>;
-  return (r["data"] ?? r["list"] ?? []) as any[];
+  const inner = r["data"] ?? r["list"] ?? [];
+  return Array.isArray(inner) ? inner : [];
 }
 
 export const realEarningsService: EarningsService = {
@@ -19,9 +19,21 @@ export const realEarningsService: EarningsService = {
   },
 
   async approve(_kind: WorkerKind, id: string): Promise<WorkforceEarning> {
-    // Riders and pickers share one withdrawal-request model, so both approve through it.
-    const res = await api.put<unknown>(`/api/v1/admin/picker/withdrawals/${id}/process`, { action: "APPROVED" });
-    const r = (res as Record<string, unknown>)["data"] ?? res;
-    return r as WorkforceEarning;
+    return settleWithdrawal(id, { action: "APPROVED" });
+  },
+
+  async reject(_kind: WorkerKind, id: string, reason: string): Promise<WorkforceEarning> {
+    return settleWithdrawal(id, { action: "REJECTED", rejectionReason: reason });
+  },
+
+  async recordTransfer(_kind: WorkerKind, id: string, paymentReference: string): Promise<WorkforceEarning> {
+    return settleWithdrawal(id, { action: "PAID", paymentReference });
   },
 };
+
+function settleWithdrawal(id: string, body: Record<string, string>): Promise<WorkforceEarning> {
+  return api.put<unknown>(`/api/v1/admin/picker/withdrawals/${id}/process`, body).then((res) => {
+    const r = (res as Record<string, unknown>)["data"] ?? res;
+    return r as WorkforceEarning;
+  });
+}

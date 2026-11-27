@@ -1,6 +1,6 @@
-import { getToken } from "@/lib/apiClient";
+import { apiOrigin } from "@/lib/apiClient";
 
-const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
+const API_BASE = apiOrigin();
 
 export type SheetKey =
   | "sku-master"
@@ -38,8 +38,7 @@ export interface PrepareResult {
 }
 
 function authHeaders(): HeadersInit {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return {};
 }
 
 /** Step 1: Upload file once — returns jobId + detected sheets */

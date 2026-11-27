@@ -1,8 +1,9 @@
-import { api, getToken, removeToken } from "@/lib/apiClient";
+import { api, apiOrigin } from "@/lib/apiClient";
+import { shouldFetchNextPage } from "@/lib/pageInfo";
 import type { CatalogProduct, AdminProductInput } from "@/types/catalog";
 import type { CatalogService, BulkUploadResult, ProductsPage, FullProduct } from "./catalogService";
 
-const API_BASE = import.meta.env["VITE_API_BASE_URL"] || import.meta.env["VITE_API_URL"] || "http://localhost:3333";
+const API_BASE = apiOrigin();
 
 type RawProduct = {
   _id?: string;
@@ -62,28 +63,41 @@ function normalizeProduct(raw: RawProduct): CatalogProduct {
   };
 }
 
+export function buildProductPublishRequest(productId: string, published: boolean) {
+  return {
+    method: "PUT" as const,
+    path: `/api/v1/admin/products/${productId}`,
+    body: { status: published ? "active" : "draft" },
+  };
+}
+
 export const realCatalogService: CatalogService = {
   async listProducts(): Promise<CatalogProduct[]> {
-    const res = await api.get<{ list?: RawProduct[]; data?: RawProduct[] } | RawProduct[]>("/api/v1/admin/products");
-    const raw = Array.isArray(res) ? res : ((res as { list?: RawProduct[] }).list ?? (res as { data?: RawProduct[] }).data ?? []);
-    return raw.map(normalizeProduct);
+    const all: CatalogProduct[] = [];
+    let page = 1;
+    for (;;) {
+      const { data, pagination } = await api.getPaged<RawProduct[]>("/api/v1/admin/products", { page, limit: 100 });
+      const raw = Array.isArray(data) ? data : [];
+      all.push(...raw.map(normalizeProduct));
+      if (!shouldFetchNextPage(page, raw.length, pagination)) break;
+      page += 1;
+    }
+    return all;
   },
 
   async listProductsPaged({ page, limit, q, warehouseId }): Promise<ProductsPage> {
-    const token = getToken();
     const url = new URL(`${API_BASE}/api/v1/admin/products`);
     url.searchParams.set("page", String(page));
     url.searchParams.set("limit", String(limit));
     if (q) url.searchParams.set("q", q);
     if (warehouseId) url.searchParams.set("warehouseId", warehouseId);
     const res = await fetch(url.toString(), {
-      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
       cache: "no-store",
     });
     if (!res.ok) {
       if (res.status === 401) {
-        removeToken();
         if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
           window.location.href = "/login";
         }
@@ -107,14 +121,11 @@ export const realCatalogService: CatalogService = {
     return (res as { data: FullProduct }).data ?? (res as FullProduct);
   },
 
-  async setPublished(sku: string, published: boolean): Promise<CatalogProduct> {
-    const products = await api.get<CatalogProduct[]>("/api/v1/admin/products");
-    const arr = Array.isArray(products) ? products : [];
-    const found = arr.find((p) => p.sku === sku);
-    if (!found) throw new Error(`Product ${sku} not found`);
-    return api.put<CatalogProduct>(`/api/v1/admin/products/${(found as { _id?: string; id?: string })._id ?? (found as { id?: string }).id ?? sku}`, {
-      status: published ? "active" : "draft",
-    });
+  async setPublished(productId: string, published: boolean): Promise<CatalogProduct> {
+    const request = buildProductPublishRequest(productId, published);
+    const res = await api.put<RawProduct | { data?: RawProduct }>(request.path, request.body);
+    const raw = (res as { data?: RawProduct }).data ?? (res as RawProduct);
+    return normalizeProduct(raw);
   },
 
   async createProduct(input: AdminProductInput): Promise<CatalogProduct> {
@@ -132,10 +143,8 @@ export const realCatalogService: CatalogService = {
   async bulkUpload(file: File): Promise<BulkUploadResult> {
     const form = new FormData();
     form.append("file", file);
-    const token = getToken();
     const res = await fetch(`${API_BASE}/api/v1/admin/products/bulk-upload`, {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
       credentials: "include",
       body: form,
     });

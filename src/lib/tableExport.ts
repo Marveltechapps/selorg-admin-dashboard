@@ -43,8 +43,14 @@ ${rows.map((row) => `<Row>${cells(columns.map((_, i) => row[i] ?? ""))}</Row>`).
 </Table></Worksheet></Workbook>`;
 }
 
+/** OWASP CSV injection: a leading formula character must not stay executable in Excel. Plain numbers, including negatives, stay numeric so Excel can sum them. */
+export function neutralizeFormula(value: string) {
+  if (/^-?\d+(\.\d+)?$/.test(value)) return value;
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 function csvText(columns: string[], rows: string[][]) {
-  const esc = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  const esc = (value: string) => `"${neutralizeFormula(value).replace(/"/g, '""')}"`;
   return `\uFEFF${[columns, ...rows].map((row) => row.map((cell) => esc(cell ?? "")).join(",")).join("\r\n")}`;
 }
 
@@ -84,7 +90,7 @@ function pdfBytes(title: string, columns: string[], rows: string[][]): Uint8Arra
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0) || 1;
   const widths = weights.map((weight) => (weight / weightSum) * usable);
   const capacity = Math.max(1, Math.floor((pageH - margin - 48) / rowH));
-  const chunks: string[][] = [];
+  const chunks: string[][][] = [];
   if (rows.length === 0) chunks.push([]);
   for (let i = 0; i < rows.length; i += capacity) chunks.push(rows.slice(i, i + capacity));
 
@@ -156,7 +162,9 @@ export function buildTableFile(format: TableFormat, title: string, columns: stri
 
 export function downloadTable(filename: string, format: TableFormat, title: string, columns: string[], rows: string[][]) {
   const file = buildTableFile(format, title, columns, rows);
-  const blob = file.payload instanceof Uint8Array ? new Blob([file.payload], { type: file.mime }) : new Blob([file.payload], { type: file.mime });
+  // Copy into a fresh ArrayBuffer. TextEncoder bytes are Uint8Array<ArrayBufferLike>, which Blob rejects.
+  const bytes = typeof file.payload === "string" ? file.payload : new Uint8Array(file.payload);
+  const blob = new Blob([bytes], { type: file.mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

@@ -46,6 +46,6 @@ export const realRosterService: RosterService = {
 
   async approveSwap(id: string): Promise<RosterEntry> {
     const res = await api.post<unknown>(`/api/v1/admin/picker/shift-change-requests/${id}/decision`, { decision: "approve" });
-    return ((res as any)["data"] ?? res) as RosterEntry;
+    return ((res as Record<string, unknown>)["data"] ?? res) as RosterEntry;
   },
 };

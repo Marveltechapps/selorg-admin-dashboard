@@ -1,4 +1,4 @@
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useEffect, useMemo } from "react";
@@ -68,7 +68,7 @@ export function OrderActionDialog({ action, onClose, onSubmit, isSubmitting, tit
     reset,
     formState: { errors },
   } = useForm<Record<string, string>>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema) as Resolver<Record<string, string>>,
     defaultValues: Object.fromEntries(fields.map((f) => [f.id, ""])),
   });
 

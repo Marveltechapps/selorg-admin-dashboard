@@ -120,7 +120,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
 
   function handleVerifyOtp(e: React.FormEvent) {
     e.preventDefault();
-    if (!/^\d{6}$/.test(otp)) { setError("Enter the 6-digit code"); return; }
+    if (!/^\d{4}$/.test(otp)) { setError("Enter the 4-digit code"); return; }
     setError("");
     verifyOtp.mutate({ email: email.trim().toLowerCase(), otp, verificationRequestId }, {
       onSuccess: (res) => {
@@ -173,8 +173,8 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
       title={titleByStep[step]}
       description={
         step === "details"
-          ? "A 6-digit code is sent to the new user's email. After they share it and you verify it, their user ID and password are emailed to them."
-          : `Enter the 6-digit code sent to ${sentTo || email || "the new user"}. It expires in 10 minutes.`
+          ? "A 4-digit code is sent to the new user's email. After they share it and you verify it, their user ID and password are emailed to them."
+          : `Enter the 4-digit code sent to ${sentTo || email || "the new user"}. It expires in 10 minutes.`
       }
       footer={footerByStep[step]}
     >
@@ -281,10 +281,10 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
           <ShieldCheck size={32} style={{ color: "var(--blue-tx, #2563eb)", marginTop: 4 }} />
           <input
             value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            placeholder="000000"
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            placeholder="0000"
             inputMode="numeric"
-            maxLength={6}
+            maxLength={4}
             autoFocus
             style={{ width: "100%", padding: "12px 16px", fontSize: "1.5rem", letterSpacing: "0.5em", textAlign: "center", borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--tx)" }}
           />

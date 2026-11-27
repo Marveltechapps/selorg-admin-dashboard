@@ -122,3 +122,36 @@ export function useSetPersonStatus(kind: WorkerKind) {
     },
   });
 }
+
+export function useLinkableHhdOperators(pickerId: string | undefined, q: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["workforce-hhd-operators", pickerId ?? "", q],
+    queryFn: () => directoryService.listHhdOperators!(pickerId!, q || undefined),
+    enabled: Boolean(enabled && pickerId && directoryService.listHhdOperators),
+    staleTime: 15_000,
+  });
+}
+
+export function useLinkPickerHhd(pickerId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (hhdUserId: string) => directoryService.linkHhd!(pickerId, hhdUserId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: detailKey("picker", pickerId) });
+      queryClient.invalidateQueries({ queryKey: ["workforce-picker-activity", pickerId] });
+      queryClient.invalidateQueries({ queryKey: ["workforce-hhd-operators"] });
+    },
+  });
+}
+
+export function useUnlinkPickerHhd(pickerId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => directoryService.unlinkHhd!(pickerId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: detailKey("picker", pickerId) });
+      queryClient.invalidateQueries({ queryKey: ["workforce-picker-activity", pickerId] });
+      queryClient.invalidateQueries({ queryKey: ["workforce-hhd-operators"] });
+    },
+  });
+}

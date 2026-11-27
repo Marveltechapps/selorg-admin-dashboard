@@ -11,6 +11,7 @@ import { BarcodeLabel } from "@/components/barcode/BarcodeLabel";
 import { barcodeService } from "@/services/catalog/barcodeService";
 import { printBarcodeLabels } from "@/lib/printBarcodes";
 import { BulkUploadModal } from "@/modules/catalog/components/BulkUploadModal";
+import { BulkStockLoadButton } from "@/modules/catalog/components/BulkStockLoadModal";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -163,12 +164,16 @@ export function CatalogPage() {
     }
   }
 
-  function togglePublish(sku: string, currentlyDraft: boolean) {
-    setPendingSku(sku);
+  function togglePublish(productId: string, currentlyDraft: boolean) {
+    if (!productId) {
+      pushToast("This product cannot be published until it has an id", "error");
+      return;
+    }
+    setPendingSku(productId);
     setPublished.mutate(
-      { sku, published: currentlyDraft },
+      { productId, published: currentlyDraft },
       {
-        onSuccess: () => pushToast(`${sku} ${currentlyDraft ? "published" : "unpublished"}`, "success"),
+        onSuccess: () => pushToast(currentlyDraft ? "Product published" : "Product unpublished", "success"),
         onError: () => pushToast("Couldn't update product status", "error"),
         onSettled: () => setPendingSku(undefined),
       }
@@ -192,6 +197,13 @@ export function CatalogPage() {
         <Button size="sm" variant="secondary" isLoading={printing} onClick={() => void printMatchingBarcodes()}>
           <Printer size={13} /> Print barcodes
         </Button>
+        {canEdit ? (
+          <BulkStockLoadButton
+            initialQuery={debouncedQ}
+            initialWarehouseId={filterWarehouseId}
+            pageProducts={products.map((product) => ({ id: product._id, name: product.name, sku: product.sku }))}
+          />
+        ) : null}
         {canCreate ? (
           <>
             <Button size="sm" variant="secondary" onClick={() => { setUploadResult(undefined); setUploadModalOpen(true); }}>
@@ -294,8 +306,8 @@ export function CatalogPage() {
                         <Button
                           size="sm"
                           variant={isDraft ? "primary" : "secondary"}
-                          isLoading={setPublished.isPending && pendingSku === p.sku}
-                          onClick={() => togglePublish(p.sku, isDraft)}
+                          isLoading={setPublished.isPending && pendingSku === p._id}
+                          onClick={() => togglePublish(p._id, isDraft)}
                         >
                           {isDraft ? <Eye size={13} /> : <EyeOff size={13} />}
                           {isDraft ? "Publish" : "Unpublish"}

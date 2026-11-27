@@ -1,31 +1,27 @@
 import { io, Socket } from "socket.io-client";
-import { getToken } from "./apiClient";
+import { apiOrigin } from "./apiClient";
 
 const SOCKET_URL =
   (import.meta.env["VITE_SOCKET_URL"] as string | undefined) ||
-  (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ||
-  (import.meta.env["VITE_API_URL"] as string | undefined) ||
-  "http://localhost:3333";
+  apiOrigin();
 
 let socket: Socket | null = null;
 
 /**
- * Lazily open a Socket.IO connection using the current admin JWT. Callers
- * are expected to be inside a React tree — pair with `useEffect` cleanup
- * that just removes their listeners (do NOT disconnect here since the
+ * Lazily open a Socket.IO connection. The session is the httpOnly
+ * `selorg_admin_token` cookie (`withCredentials`), not a localStorage token.
+ * Callers are expected to be inside a React tree — pair with `useEffect`
+ * cleanup that just removes their listeners (do NOT disconnect here since the
  * singleton is shared across pages).
  */
 export function getSocket(): Socket | null {
-  const token = getToken();
-  const auth = token ? { token } : {};
   if (socket && socket.connected) return socket;
   if (socket && !socket.connected) {
-    socket.auth = auth;
+    socket.auth = {};
     socket.connect();
     return socket;
   }
   socket = io(SOCKET_URL, {
-    auth,
     withCredentials: true,
     autoConnect: true,
     reconnection: true,

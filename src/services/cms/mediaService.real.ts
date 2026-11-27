@@ -1,12 +1,53 @@
-import { api } from "@/lib/apiClient";
+import { api, apiOrigin } from "@/lib/apiClient";
 import type { MediaAsset } from "@/types/mediaAsset";
-import type { MediaEditInput, MediaReplaceInput, MediaService } from "./mediaService";
+import type { MediaEditInput, MediaReplaceInput, MediaService, MediaUploadInput } from "./mediaService";
+
+function apiBase(): string {
+  return apiOrigin();
+}
+
+async function postMediaFile(
+  file: File,
+  input: { title?: string; playback?: MediaUploadInput["playback"]; storeOnly?: boolean },
+): Promise<MediaAsset> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (input.title?.trim()) formData.append("title", input.title.trim());
+  if (input.playback) formData.append("playback", JSON.stringify(input.playback));
+  if (input.storeOnly) formData.append("storeOnly", "1");
+  const res = await fetch(`${apiBase()}/api/v1/customer/admin/cms/media`, {
+    method: "POST",
+    credentials: "include",
+    body: formData,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const body = data as { message?: string; error?: string | { message?: string } };
+    const message = body.message
+      || (typeof body.error === "string" ? body.error : body.error?.message)
+      || "Upload failed";
+    throw new Error(message);
+  }
+  const asset = (data as { data?: MediaAsset }).data;
+  if (!asset) throw new Error("No asset returned from upload");
+  return asset;
+}
 
 export const realMediaService: MediaService = {
   async list(): Promise<MediaAsset[]> {
     const res = await api.get<{ list?: MediaAsset[] } | MediaAsset[]>("/api/v1/customer/admin/cms/media");
     if (Array.isArray(res)) return res;
     return (res as { list?: MediaAsset[] }).list ?? [];
+  },
+
+  async store(file: File): Promise<string> {
+    const asset = await postMediaFile(file, { storeOnly: true });
+    if (!asset.imageUrl) throw new Error("No URL returned from upload");
+    return asset.imageUrl;
+  },
+
+  async upload(input: MediaUploadInput): Promise<MediaAsset> {
+    return postMediaFile(input.file, { title: input.title, playback: input.playback });
   },
 
   async archive(id: string): Promise<MediaAsset> {

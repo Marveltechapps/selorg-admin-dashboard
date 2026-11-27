@@ -99,7 +99,7 @@ export interface CatalogService {
   listProducts(): Promise<CatalogProduct[]>;
   listProductsPaged(params: { page: number; limit: number; q?: string; warehouseId?: string }): Promise<ProductsPage>;
   getProduct(id: string): Promise<FullProduct>;
-  setPublished(sku: string, published: boolean): Promise<CatalogProduct>;
+  setPublished(productId: string, published: boolean): Promise<CatalogProduct>;
   createProduct(input: AdminProductInput): Promise<CatalogProduct>;
   updateProduct(id: string, input: Partial<AdminProductInput>): Promise<CatalogProduct>;
   deleteProduct(id: string): Promise<void>;

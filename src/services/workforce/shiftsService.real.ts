@@ -2,13 +2,14 @@ import { api } from "@/lib/apiClient";
 import type { ShiftTemplate } from "@/types/workforce";
 import type { ShiftsService, ShiftTemplateImpact, ShiftTemplatePatch } from "./shiftsService";
 
-function extract(res: unknown): any[] {
+function extract(res: unknown): unknown[] {
   if (Array.isArray(res)) return res;
   const r = res as Record<string, unknown>;
-  return (r["data"] ?? r["list"] ?? []) as any[];
+  const inner = r["data"] ?? r["list"] ?? [];
+  return Array.isArray(inner) ? inner : [];
 }
 
-function extractOne(res: unknown): any {
+function extractOne(res: unknown): unknown {
   const r = res as Record<string, unknown>;
   return r["data"] ?? res;
 }
