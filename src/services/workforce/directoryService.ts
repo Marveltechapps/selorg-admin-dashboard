@@ -194,4 +194,7 @@ export interface DirectoryService {
   unlinkHhd?(pickerId: string): Promise<{ pickerId: string; hhdUserId: null }>;
   /** `note` is the suspension reason (required by the API when suspending). */
   setStatus(kind: WorkerKind, id: string, status: Badge, tab: string, note?: string): Promise<WorkforcePerson>;
+  listHubs(): Promise<Array<{ id: string; name: string; address: string | null }>>;
+  setHub(kind: WorkerKind, id: string, hubId: string): Promise<void>;
+  decideHubChange(kind: WorkerKind, id: string, decision: "approve" | "reject", note?: string): Promise<void>;
 }

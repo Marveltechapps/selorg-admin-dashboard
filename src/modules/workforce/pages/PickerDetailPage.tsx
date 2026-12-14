@@ -21,6 +21,7 @@ import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { KpiStat } from "@/types/common";
 import type { PickerActivity, PickerCalendarDay, PickerCalendarStatus } from "@/services/workforce/directoryService";
+import { HubChangeBanner, HubChangeDialog } from "@/modules/workforce/components/HubChangeDialog";
 import styles from "./PickerDetailPage.module.css";
 
 type Tab = "calendar" | "attendance" | "orders" | "documents";
@@ -169,6 +170,7 @@ export function PickerDetailPage() {
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [hubOpen, setHubOpen] = useState(false);
   const [linkQuery, setLinkQuery] = useState("");
   const [selectedHhdId, setSelectedHhdId] = useState("");
 
@@ -270,12 +272,18 @@ export function PickerDetailPage() {
           <div className={styles.headerRight}>
             <Badge label={picker.status.label} tone={picker.status.tone} />
             {canEdit ? (
+              <Button size="sm" onClick={() => setHubOpen(true)}>
+                <MapPin size={13} /> Change hub
+              </Button>
+            ) : null}
+            {canEdit ? (
               <Button size="sm" variant={suspended ? "primary" : "danger"} onClick={() => setStatusOpen(true)}>
                 {suspended ? <><UserCheck size={13} /> Reactivate</> : <><UserX size={13} /> Suspend</>}
               </Button>
             ) : null}
           </div>
         </div>
+        <HubChangeBanner hubChange={picker.hubChange} />
 
         <div
           className={styles.liveRow}
@@ -597,6 +605,15 @@ export function PickerDetailPage() {
         </>
       )}
 
+      <HubChangeDialog
+        open={hubOpen}
+        onOpenChange={setHubOpen}
+        kind="picker"
+        personId={picker.id}
+        personName={picker.name}
+        currentHub={picker.location}
+        hubChange={picker.hubChange}
+      />
       <WorkerStatusDialog
         open={statusOpen}
         onOpenChange={setStatusOpen}

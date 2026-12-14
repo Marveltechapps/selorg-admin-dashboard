@@ -1,9 +1,17 @@
 import { api } from "@/lib/apiClient";
-import type { WorkforcePerson, WorkerKind } from "@/types/workforce";
+import type { WorkforcePerson, WorkerHubChange, WorkerKind } from "@/types/workforce";
 import type { DocItem } from "@/types/approval";
 import type {
   DirectoryService, HhdOperatorOption, PickerActivity, PickerDetail, RiderOrderRecord, RiderSessionRecord, RiderTrackPoint,
 } from "./directoryService";
+
+function readHubChange(p: Record<string, unknown>): WorkerHubChange | null {
+  const raw = p["hubChange"];
+  if (!raw || typeof raw !== "object") return null;
+  const hub = raw as WorkerHubChange;
+  if (!hub.request && !hub.notice) return null;
+  return hub;
+}
 
 function pathForKind(kind: WorkerKind): string {
   return kind === "rider" ? "/api/v1/admin/riders" : "/api/v1/admin/picker/pickers";
@@ -42,6 +50,7 @@ function mapPerson(p: any, kind: WorkerKind): WorkforcePerson {
       breakStartedAt: typeof p.breakStartedAt === "string" ? p.breakStartedAt : null,
       breakSecondsClosed: Number(p.breakSecondsClosed) || 0,
       breakAllowanceSeconds: Number(p.breakAllowanceSeconds) || 0,
+      hubChange: readHubChange(p),
     };
   }
 
@@ -149,6 +158,25 @@ export const realDirectoryService: DirectoryService = {
 
   async linkHhd(pickerId: string, hhdUserId: string): Promise<{ pickerId: string; hhdUserId: string }> {
     return api.post(`/api/v1/admin/picker/pickers/${encodeURIComponent(pickerId)}/link-hhd`, { hhdUserId });
+  },
+
+  async listHubs() {
+    const rows = await api.get<Array<{ id: string; name: string; address: string | null }>>("/api/v1/admin/picker/hubs");
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async setHub(kind: WorkerKind, id: string, hubId: string): Promise<void> {
+    const path = kind === "rider"
+      ? `/api/v1/admin/riders/${encodeURIComponent(id)}/hub`
+      : `/api/v1/admin/picker/pickers/${encodeURIComponent(id)}/hub`;
+    await api.patch(path, { hubId });
+  },
+
+  async decideHubChange(kind: WorkerKind, id: string, decision: "approve" | "reject", note?: string): Promise<void> {
+    const path = kind === "rider"
+      ? `/api/v1/admin/riders/${encodeURIComponent(id)}/hub-change`
+      : `/api/v1/admin/picker/pickers/${encodeURIComponent(id)}/hub-change`;
+    await api.post(path, { decision, note });
   },
 
   async unlinkHhd(pickerId: string): Promise<{ pickerId: string; hhdUserId: null }> {

@@ -110,6 +110,42 @@ export function useAddRiderNote(id: string) {
   });
 }
 
+export function useWorkforceHubs(enabled: boolean) {
+  return useQuery({
+    queryKey: ["workforce-hubs"],
+    queryFn: () => directoryService.listHubs(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+function useHubInvalidate(kind: WorkerKind, id: string) {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: key(kind) });
+    queryClient.invalidateQueries({ queryKey: detailKey(kind, id) });
+    queryClient.invalidateQueries({ queryKey: riderHistoryKey(id) });
+    queryClient.invalidateQueries({ queryKey: ["workforce-picker-activity", id] });
+  };
+}
+
+export function useSetWorkerHub(kind: WorkerKind, id: string) {
+  const invalidate = useHubInvalidate(kind, id);
+  return useMutation({
+    mutationFn: (hubId: string) => directoryService.setHub(kind, id, hubId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDecideHubChange(kind: WorkerKind, id: string) {
+  const invalidate = useHubInvalidate(kind, id);
+  return useMutation({
+    mutationFn: ({ decision, note }: { decision: "approve" | "reject"; note?: string }) =>
+      directoryService.decideHubChange(kind, id, decision, note),
+    onSuccess: invalidate,
+  });
+}
+
 export function useSetPersonStatus(kind: WorkerKind) {
   const queryClient = useQueryClient();
   return useMutation({

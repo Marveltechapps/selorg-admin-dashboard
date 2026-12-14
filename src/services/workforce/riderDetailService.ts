@@ -166,6 +166,7 @@ export interface RiderHistory {
     deletionRequestedAt: string | null;
     deletionReason: string | null;
     hub: { key: string | null; name: string | null; address: string | null };
+    hubChange?: import("@/types/workforce").WorkerHubChange | null;
     vehicle: { type: string | null; registration: string | null; deliveryMode: string };
     language: string;
     preferences: Record<string, unknown>;

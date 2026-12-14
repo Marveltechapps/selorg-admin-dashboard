@@ -18,6 +18,7 @@ import type { WorkforcePerson, WorkerKind } from "@/types/workforce";
 import type { ModuleId } from "@/constants/nav";
 import { useOpsConnection } from "@/modules/monitoring/hooks/useOpsRealtime";
 import { LiveBar } from "@/modules/bulkDelivery/opsParts";
+import { HubChangeMarks, HubChangeQueue } from "@/modules/workforce/components/HubChangeDialog";
 import styles from "./DirectoryWorkspacePage.module.css";
 
 const MODULE_BY_KIND: Record<WorkerKind, ModuleId> = { rider: "rider-dir", picker: "picker-dir" };
@@ -237,6 +238,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
     <div className={styles.wrap}>
       <KpiStrip kpis={liveKpis} moduleId={moduleId} />
       <LocationReviewQueue kind={kind} />
+      <HubChangeQueue kind={kind} people={people} />
       <LiveBar
         connected={connected}
         updatedAt={dataUpdatedAt}
@@ -273,6 +275,7 @@ export function DirectoryWorkspacePage({ kind }: { kind: WorkerKind }) {
                   <div className={styles.locationLine}>
                     {person.locationLabel} · {person.location}
                   </div>
+                  <HubChangeMarks hubChange={person.hubChange} />
                   {person.contact && person.contact !== "—" ? (
                     <div className={styles.contactLine}>
                       {person.contactLabel} · {person.contact}

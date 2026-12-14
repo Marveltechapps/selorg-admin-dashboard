@@ -35,6 +35,31 @@ export interface WorkforcePerson {
   breakSecondsClosed?: number;
   /** Session break allowance; break time beyond it is overrun. */
   breakAllowanceSeconds?: number;
+  /** Pending hub move, and the latest change while it should stay marked. */
+  hubChange?: WorkerHubChange | null;
+}
+
+export interface WorkerHubChangeRequest {
+  toHubKey: string;
+  toHubName: string;
+  fromHubName: string | null;
+  reason: string;
+  requestedAt: string;
+}
+
+export interface WorkerHubChangeNotice {
+  fromHubName: string | null;
+  toHubName: string;
+  changedAt: string;
+  source: "request" | "admin";
+  acknowledged: boolean;
+  denoted: boolean;
+}
+
+export interface WorkerHubChange {
+  pending: boolean;
+  request: WorkerHubChangeRequest | null;
+  notice: WorkerHubChangeNotice | null;
 }
 
 /** One earning-ledger row (rider-earn / picker-earn). `tab` is the ledger view it belongs to —
