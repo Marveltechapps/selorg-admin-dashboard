@@ -436,7 +436,7 @@ export function ShiftsPage() {
           </div>
           <div>
             <FieldLabel>Scope</FieldLabel>
-            <Input value={newTemplate.scope} maxLength={200} onChange={(e) => setNewTemplate((d) => ({ ...d, scope: e.target.value }))} placeholder="All dark stores, or hub codes like DS-01, DS-02" />
+            <Input value={newTemplate.scope} maxLength={200} onChange={(e) => setNewTemplate((d) => ({ ...d, scope: e.target.value }))} placeholder="All dark stores, or hub codes like DS-Adyar-01, DS-09" />
           </div>
           <p className={styles.hint}>New templates start as Draft. Activate one to publish its slots to the picker app.</p>
           <FormProblem message={showProblems ? createProblem : null} />

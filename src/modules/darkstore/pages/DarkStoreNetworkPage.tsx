@@ -263,11 +263,11 @@ export function DarkStoreNetworkPage() {
           <div className={styles.formGrid}>
             <label className={styles.label}>
               Name *
-              <input className={styles.input} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="DS-01 Indiranagar" required />
+              <input className={styles.input} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Adyar Store -1" required />
             </label>
             <label className={styles.label}>
               Code *
-              <input className={styles.input} value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="DS-01" required />
+              <input className={styles.input} value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="DS-Adyar-01" required />
             </label>
 
             {/* Warehouse selector */}
@@ -307,16 +307,16 @@ export function DarkStoreNetworkPage() {
 
             <label className={styles.label}>
               City *
-              <input className={styles.input} value={form.address.city} onChange={(e) => setAddr("city", e.target.value)} placeholder="Bangalore" required />
+              <input className={styles.input} value={form.address.city} onChange={(e) => setAddr("city", e.target.value)} placeholder="Chennai" required />
             </label>
             <label className={styles.label}>
               State *
-              <input className={styles.input} value={form.address.state} onChange={(e) => setAddr("state", e.target.value)} placeholder="Karnataka" required />
+              <input className={styles.input} value={form.address.state} onChange={(e) => setAddr("state", e.target.value)} placeholder="Tamil Nadu" required />
             </label>
 
             <label className={styles.label}>
               Pincode
-              <input className={styles.input} value={form.address.pincode} onChange={(e) => setAddr("pincode", e.target.value)} placeholder="560038" />
+              <input className={styles.input} value={form.address.pincode} onChange={(e) => setAddr("pincode", e.target.value)} placeholder="600020" />
             </label>
             <label className={styles.label}>
               Contact Phone
@@ -348,11 +348,11 @@ export function DarkStoreNetworkPage() {
 
             <label className={styles.label}>
               Latitude *
-              <input className={styles.input} type="number" step="any" value={form.location.coordinates[1] || ""} onChange={(e) => setForm((f) => ({ ...f, location: { ...f.location, coordinates: [f.location.coordinates[0], parseFloat(e.target.value) || 0] } }))} placeholder="12.97194" required />
+              <input className={styles.input} type="number" step="any" value={form.location.coordinates[1] || ""} onChange={(e) => setForm((f) => ({ ...f, location: { ...f.location, coordinates: [f.location.coordinates[0], parseFloat(e.target.value) || 0] } }))} placeholder="13.0067" required />
             </label>
             <label className={styles.label}>
               Longitude *
-              <input className={styles.input} type="number" step="any" value={form.location.coordinates[0] || ""} onChange={(e) => setForm((f) => ({ ...f, location: { ...f.location, coordinates: [parseFloat(e.target.value) || 0, f.location.coordinates[1]] } }))} placeholder="77.64115" required />
+              <input className={styles.input} type="number" step="any" value={form.location.coordinates[0] || ""} onChange={(e) => setForm((f) => ({ ...f, location: { ...f.location, coordinates: [parseFloat(e.target.value) || 0, f.location.coordinates[1]] } }))} placeholder="80.2570" required />
             </label>
 
             <label className={styles.label}>

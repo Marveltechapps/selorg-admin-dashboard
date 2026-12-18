@@ -2030,7 +2030,7 @@ export const GENERATED_SCREENS = {
         ],
         [
           "Start location",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "—",
           "—",
           "—",
@@ -3081,7 +3081,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-01 MH 4412 · Mahindra Treo",
           "E-auto · bulk",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "52 orders",
           "Kiran D.",
           "2",
@@ -3094,7 +3094,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-05 AB 8890 · Piaggio Ape E-City",
           "E-auto · bulk",
-          "DS-02 Koramangala",
+          "DS-09",
           "48 orders",
           "Anil V.",
           "2",
@@ -3107,7 +3107,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-01 EF 7710 · Euler HiLoad",
           "E-auto · bulk",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "64 orders",
           "—",
           "1",
@@ -3120,7 +3120,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-05 MN 3310 · Mahindra Treo",
           "E-auto · bulk",
-          "DS-02 Koramangala",
+          "DS-09",
           "52 orders",
           "—",
           "0",
@@ -3133,7 +3133,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-01 EF 7712 · Honda Activa",
           "Bike · single",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "3 orders",
           "Vikram J.",
           "14",
@@ -3146,7 +3146,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-05 JJ 4410 · TVS Jupiter",
           "Bike · single",
-          "DS-03 HSR Layout",
+          "DS-10",
           "3 orders",
           "Imran A.",
           "11",
@@ -3159,7 +3159,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-51 AA 2280 · Ather 450X",
           "Bike · single · electric",
-          "DS-04 Whitefield",
+          "DS-Adyar-01",
           "3 orders",
           "Naveen R.",
           "16",
@@ -3172,7 +3172,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-03 LM 7714",
           "Bike · single",
-          "DS-02 Koramangala",
+          "DS-09",
           "3 orders",
           "Sameer Q.",
           "9",
@@ -3185,7 +3185,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-014 · Hero Lectro",
           "Cycle · single · e-cycle",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "2 orders",
           "Deepak T.",
           "8",
@@ -3198,7 +3198,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-019 · Firefox",
           "Cycle · single",
-          "DS-03 HSR Layout",
+          "DS-10",
           "1 order",
           "Rohit V.",
           "6",
@@ -3211,7 +3211,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-022 · Hero Lectro",
           "Cycle · single · e-cycle",
-          "DS-05 Jayanagar",
+          "DS-09",
           "2 orders",
           "—",
           "0",
@@ -3226,7 +3226,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-01 MH 4412 · Mahindra Treo",
           "E-auto · bulk",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "52 orders",
           "Kiran D.",
           "2",
@@ -3239,7 +3239,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-05 AB 8890 · Piaggio Ape E-City",
           "E-auto · bulk",
-          "DS-02 Koramangala",
+          "DS-09",
           "48 orders",
           "Anil V.",
           "2",
@@ -3252,7 +3252,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-03 KL 6620 · Mahindra Treo",
           "E-auto · bulk",
-          "DS-03 HSR Layout",
+          "DS-10",
           "52 orders",
           "Vinod P.",
           "2",
@@ -3265,7 +3265,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-51 CD 1120 · Mahindra Treo",
           "E-auto · bulk",
-          "DS-03 HSR Layout",
+          "DS-10",
           "52 orders",
           "Suresh N.",
           "1",
@@ -3278,7 +3278,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-01 EF 7710 · Euler HiLoad",
           "E-auto · bulk",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "64 orders",
           "—",
           "1",
@@ -3293,7 +3293,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-51 AA 2280 · Ather 450X",
           "Bike · single · electric",
-          "DS-04 Whitefield",
+          "DS-Adyar-01",
           "3 orders",
           "Naveen R.",
           "16",
@@ -3306,7 +3306,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-01 EF 7712 · Honda Activa",
           "Bike · single",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "3 orders",
           "Vikram J.",
           "14",
@@ -3319,7 +3319,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-05 JJ 4410 · TVS Jupiter",
           "Bike · single",
-          "DS-03 HSR Layout",
+          "DS-10",
           "3 orders",
           "Imran A.",
           "11",
@@ -3332,7 +3332,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-03 LM 7714",
           "Bike · single",
-          "DS-02 Koramangala",
+          "DS-09",
           "3 orders",
           "Sameer Q.",
           "9",
@@ -3347,7 +3347,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-014 · Hero Lectro",
           "Cycle · single · e-cycle",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "2 orders",
           "Deepak T.",
           "8",
@@ -3360,7 +3360,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-019 · Firefox",
           "Cycle · single",
-          "DS-03 HSR Layout",
+          "DS-10",
           "1 order",
           "Rohit V.",
           "6",
@@ -3373,7 +3373,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-022 · Hero Lectro",
           "Cycle · single · e-cycle",
-          "DS-05 Jayanagar",
+          "DS-09",
           "2 orders",
           "—",
           "0",
@@ -3386,7 +3386,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-027 · Firefox",
           "Cycle · single",
-          "DS-02 Koramangala",
+          "DS-09",
           "1 order",
           "—",
           "0",
@@ -3401,7 +3401,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-05 MN 3310 · Mahindra Treo",
           "E-auto · bulk",
-          "DS-02 Koramangala",
+          "DS-09",
           "52 orders",
           "—",
           "0",
@@ -3414,7 +3414,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-022 · Hero Lectro",
           "Cycle · single · e-cycle",
-          "DS-05 Jayanagar",
+          "DS-09",
           "2 orders",
           "—",
           "0",
@@ -3427,7 +3427,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-07 OP 9900 · Piaggio Ape E-City",
           "E-auto · bulk",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "48 orders",
           "—",
           "0",
@@ -3440,7 +3440,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-02 RS 3310 · Honda Activa",
           "Bike · single",
-          "DS-02 Koramangala",
+          "DS-09",
           "3 orders",
           "—",
           "0",
@@ -3455,7 +3455,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-01 MH 4412 · Mahindra Treo",
           "E-auto · bulk",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "Insurance to 12 Mar 27",
           "Kiran D.",
           "—",
@@ -3468,7 +3468,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-01 EF 7712 · Honda Activa",
           "Bike · single",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "Insurance to 04 Jan 27",
           "Vikram J.",
           "—",
@@ -3481,7 +3481,7 @@ export const GENERATED_SCREENS = {
         [
           "KA-05 JJ 4410 · TVS Jupiter",
           "Bike · single",
-          "DS-03 HSR Layout",
+          "DS-10",
           "Fitness expires 08 Sep 26",
           "Imran A.",
           "—",
@@ -3494,7 +3494,7 @@ export const GENERATED_SCREENS = {
         [
           "CYC-014 · Hero Lectro",
           "Cycle · single · e-cycle",
-          "DS-01 Indiranagar",
+          "DS-Adyar-01",
           "No registration required",
           "Deepak T.",
           "—",

@@ -43,7 +43,7 @@ export const CATALOG_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
         ["SEL-4410", "Basmati Rice 5kg", "Staples", "5 kg", "₹720", "₹640", "Uniform", b("Active", "green")],
       ] as Row[],
       Availability: [
-        ["SEL-4415", "Ghee 500ml", "Staples", "500 ml", "₹460", "₹410", "DS-01, 02, 03", b("Unavailable DS-04", "amber")],
+        ["SEL-4415", "Ghee 500ml", "Staples", "500 ml", "₹460", "₹410", "DS-Adyar-01, DS-09, DS-10", b("Unavailable DS-10", "amber")],
         ["SEL-6600", "Cold Brew 200ml", "Beverages", "200 ml", "₹120", "₹110", "—", b("Not launched", "grey")],
       ] as Row[],
     },

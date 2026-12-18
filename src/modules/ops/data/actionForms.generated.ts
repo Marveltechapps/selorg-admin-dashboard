@@ -646,11 +646,9 @@ export const GENERATED_ACTION_FORMS: Record<string, OpsActionForm> = {
         "label": "Dark store",
         "kind": "select",
         "options": [
-          "DS-01 Indiranagar",
-          "DS-02 Koramangala",
-          "DS-03 HSR Layout",
-          "DS-04 Whitefield",
-          "DS-05 Jayanagar"
+          "DS-Adyar-01",
+          "DS-09",
+          "DS-10"
         ],
         "required": true
       },
@@ -1586,11 +1584,9 @@ export const GENERATED_ACTION_FORMS: Record<string, OpsActionForm> = {
         "label": "Dark store",
         "kind": "select",
         "options": [
-          "DS-01 Indiranagar",
-          "DS-02 Koramangala",
-          "DS-03 HSR Layout",
-          "DS-04 Whitefield",
-          "DS-05 Jayanagar"
+          "DS-Adyar-01",
+          "DS-09",
+          "DS-10"
         ],
         "required": true
       },
@@ -1629,11 +1625,9 @@ export const GENERATED_ACTION_FORMS: Record<string, OpsActionForm> = {
         "label": "Return to store",
         "kind": "select",
         "options": [
-          "DS-01 Indiranagar",
-          "DS-02 Koramangala",
-          "DS-03 HSR Layout",
-          "DS-04 Whitefield",
-          "DS-05 Jayanagar"
+          "DS-Adyar-01",
+          "DS-09",
+          "DS-10"
         ],
         "required": true
       },

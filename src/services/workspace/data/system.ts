@@ -21,30 +21,30 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     columns: ["Exception", "Order", "Store", "Type", "Raised", "Owner", "Age", "Status"],
     rows: {
       "All open": [
-        ["EXC-3312", "SEL-104821", "DS-02 Koramangala", "Payment failure", "18:59", "Finance · Latha", "41 min", b("SLA breached", "red")],
-        ["EXC-3311", "SEL-104799", "DS-03 HSR Layout", "Delivery failed", "18:20", "Delivery · Arjun", "1 h 20 m", b("SLA breached", "red")],
-        ["EXC-3310", "SEL-104815", "DS-04 Whitefield", "Missing item", "18:47", "Store · Sanjay", "38 min", b("In progress", "amber")],
-        ["EXC-3309", "SEL-104824", "DS-02 Koramangala", "Order stuck", "18:52", "Ops · Nisha", "33 min", b("In progress", "amber")],
-        ["EXC-3308", "SEL-104808", "DS-01 Indiranagar", "Rider unavailable", "18:34", "Delivery · Arjun", "51 min", b("Waiting", "blue")],
-        ["EXC-3307", "SEL-104805", "DS-03 HSR Layout", "Picking failure", "18:12", "Store · Divya", "1 h 13 m", b("Waiting", "blue")],
-        ["EXC-3306", "SEL-104802", "DS-05 Jayanagar", "Payment failure", "17:58", "Finance · Latha", "1 h 27 m", b("In progress", "amber")],
+        ["EXC-3312", "SEL-104821", "DS-09", "Payment failure", "18:59", "Finance · Latha", "41 min", b("SLA breached", "red")],
+        ["EXC-3311", "SEL-104799", "DS-10", "Delivery failed", "18:20", "Delivery · Arjun", "1 h 20 m", b("SLA breached", "red")],
+        ["EXC-3310", "SEL-104815", "DS-Adyar-01", "Missing item", "18:47", "Store · Sanjay", "38 min", b("In progress", "amber")],
+        ["EXC-3309", "SEL-104824", "DS-09", "Order stuck", "18:52", "Ops · Nisha", "33 min", b("In progress", "amber")],
+        ["EXC-3308", "SEL-104808", "DS-Adyar-01", "Rider unavailable", "18:34", "Delivery · Arjun", "51 min", b("Waiting", "blue")],
+        ["EXC-3307", "SEL-104805", "DS-10", "Picking failure", "18:12", "Store · Divya", "1 h 13 m", b("Waiting", "blue")],
+        ["EXC-3306", "SEL-104802", "DS-09", "Payment failure", "17:58", "Finance · Latha", "1 h 27 m", b("In progress", "amber")],
       ] as Row[],
-      "Order stuck": [["EXC-3309", "SEL-104824", "DS-02 Koramangala", "No picker for 12 min", "18:52", "Ops · Nisha", "33 min", b("In progress", "amber")]] as Row[],
+      "Order stuck": [["EXC-3309", "SEL-104824", "DS-09", "No picker for 12 min", "18:52", "Ops · Nisha", "33 min", b("In progress", "amber")]] as Row[],
       Payment: [
-        ["EXC-3312", "SEL-104821", "DS-02 Koramangala", "Card declined", "18:59", "Finance · Latha", "41 min", b("SLA breached", "red")],
-        ["EXC-3306", "SEL-104802", "DS-05 Jayanagar", "UPI timeout", "17:58", "Finance · Latha", "1 h 27 m", b("In progress", "amber")],
+        ["EXC-3312", "SEL-104821", "DS-09", "Card declined", "18:59", "Finance · Latha", "41 min", b("SLA breached", "red")],
+        ["EXC-3306", "SEL-104802", "DS-09", "UPI timeout", "17:58", "Finance · Latha", "1 h 27 m", b("In progress", "amber")],
       ] as Row[],
       "Picking / packing": [
-        ["EXC-3310", "SEL-104815", "DS-04 Whitefield", "Ghee 500ml not found", "18:47", "Store · Sanjay", "38 min", b("Substitute offered", "amber")],
-        ["EXC-3307", "SEL-104805", "DS-03 HSR Layout", "Scan mismatch on pack", "18:12", "Store · Divya", "1 h 13 m", b("Waiting", "blue")],
+        ["EXC-3310", "SEL-104815", "DS-Adyar-01", "Ghee 500ml not found", "18:47", "Store · Sanjay", "38 min", b("Substitute offered", "amber")],
+        ["EXC-3307", "SEL-104805", "DS-10", "Scan mismatch on pack", "18:12", "Store · Divya", "1 h 13 m", b("Waiting", "blue")],
       ] as Row[],
       Delivery: [
-        ["EXC-3311", "SEL-104799", "DS-03 HSR Layout", "Customer unavailable", "18:20", "Delivery · Arjun", "1 h 20 m", b("Reattempt", "red")],
-        ["EXC-3308", "SEL-104808", "DS-01 Indiranagar", "No rider in zone", "18:34", "Delivery · Arjun", "51 min", b("Waiting", "blue")],
+        ["EXC-3311", "SEL-104799", "DS-10", "Customer unavailable", "18:20", "Delivery · Arjun", "1 h 20 m", b("Reattempt", "red")],
+        ["EXC-3308", "SEL-104808", "DS-Adyar-01", "No rider in zone", "18:34", "Delivery · Arjun", "51 min", b("Waiting", "blue")],
       ] as Row[],
       Resolved: [
-        ["EXC-3305", "SEL-104790", "DS-01 Indiranagar", "Missing item", "17:22", "Store · Nisha", "14 min", b("Refunded", "green")],
-        ["EXC-3304", "SEL-104781", "DS-02 Koramangala", "Payment failure", "16:58", "Finance · Latha", "9 min", b("Retried", "green")],
+        ["EXC-3305", "SEL-104790", "DS-Adyar-01", "Missing item", "17:22", "Store · Nisha", "14 min", b("Refunded", "green")],
+        ["EXC-3304", "SEL-104781", "DS-09", "Payment failure", "16:58", "Finance · Latha", "9 min", b("Retried", "green")],
       ] as Row[],
     },
   },
@@ -114,7 +114,7 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     rows: {
       "Admin users": [
         ["Arun K. · Super Admin", "All", "arun@selorg.in", "26", "Approve, Refund, Export", "Today 18:40", "On", b("Active", "green")],
-        ["Nisha R. · Dark Store Manager", "DS-01", "nisha@selorg.in", "9", "Assign", "Today 18:12", "On", b("Active", "green")],
+        ["Nisha R. · Dark Store Manager", "DS-Adyar-01", "nisha@selorg.in", "9", "Assign", "Today 18:12", "On", b("Active", "green")],
         ["Mahesh B. · Warehouse Manager", "WH-01", "mahesh@selorg.in", "8", "Approve", "Today 17:55", "On", b("Active", "green")],
         ["Latha S. · Finance Admin", "All", "latha@selorg.in", "6", "Refund, Export", "Today 18:31", "On", b("Active", "green")],
         ["Arjun P. · Rider Manager", "All hubs", "arjun@selorg.in", "5", "Assign", "Today 19:01", "Off", b("Review 2FA", "amber")],
@@ -122,7 +122,7 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
       ] as Row[],
       Invites: [
         ["Pooja V. · Customer Support", "Global", "pooja@selorg.in", "6", "Refund (≤ ₹500)", "—", "Pending", b("Invited", "amber")],
-        ["Ravi T. · Dark Store Manager", "DS-06", "ravi@selorg.in", "9", "Assign", "—", "Pending", b("Invited", "amber")],
+        ["Ravi T. · Dark Store Manager", "DS-10", "ravi@selorg.in", "9", "Assign", "—", "Pending", b("Invited", "amber")],
         ["Sunil M. · Warehouse Manager", "WH-02", "sunil@selorg.in", "8", "Approve", "—", "Pending", b("Expiring", "red")],
       ] as Row[],
       "Access review": [
@@ -131,7 +131,7 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
         ["Latha S. · Finance Admin", "All", "latha@selorg.in", "6", "Refund, Export", "Today 18:31", "On", b("Due review", "amber")],
       ] as Row[],
       Deactivated: [
-        ["Vinay S. · Dark Store Manager", "DS-02", "vinay@selorg.in", "0", "—", "14 Aug", "—", b("Deactivated", "grey")],
+        ["Vinay S. · Dark Store Manager", "DS-09", "vinay@selorg.in", "0", "—", "14 Aug", "—", b("Deactivated", "grey")],
         ["Neha B. · Customer Support", "Global", "neha@selorg.in", "0", "—", "02 Aug", "—", b("Deactivated", "grey")],
       ] as Row[],
     },
@@ -178,7 +178,7 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
         ["User invited", "Arun K.", "Admin", "pooja@selorg.in", "—", "Support role", "10.2.0.02", "16:40"],
       ] as Row[],
       Config: [
-        ["SLA target changed", "Arun K.", "Settings", "DS-02", "12 min", "11 min", "10.2.0.02", "16:12"],
+        ["SLA target changed", "Arun K.", "Settings", "DS-09", "12 min", "11 min", "10.2.0.02", "16:12"],
         ["Receiving rule changed", "Mahesh B.", "Settings", "WH-01", "Tolerance 2%", "Tolerance 1%", "10.2.1.09", "15:48"],
       ] as Row[],
     },
@@ -205,7 +205,7 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
         ["Operating hours", "Global", "07:00 – 23:00", "Stores", "Ops", "20 Aug", "Kiran D.", b("Published", "green")],
       ] as Row[],
       Warehouse: [
-        ["Locations", "WH-01", "Bommasandra, Bengaluru", "Receiving", "Warehouse", "10 Aug", "Mahesh B.", b("Published", "green")],
+        ["Locations", "WH-01", "Chennai", "Receiving", "Warehouse", "10 Aug", "Mahesh B.", b("Published", "green")],
         ["Zone / rack / bin", "WH-01", "4 zones · 108 racks · 1,296 bins", "Putaway", "Warehouse", "15 Aug", "Mahesh B.", b("Published", "green")],
         ["Receiving tolerance", "WH-01", "1% quantity variance", "Receiving", "Warehouse", "Today", "Mahesh B.", b("Published", "green")],
         ["Capacity", "WH-01", "180,000 units", "Inbound", "Warehouse", "10 Aug", "Mahesh B.", b("Published", "green")],
@@ -213,7 +213,7 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
       "Dark store": [
         ["Store timings", "All stores", "07:00 – 23:00", "Orders", "Ops", "20 Aug", "Kiran D.", b("Published", "green")],
         ["Delivery radius", "Per store", "3.0 – 5.0 km", "Zones", "Ops", "22 Aug", "Kiran D.", b("Published", "green")],
-        ["SLA target", "DS-02", "11 min", "Orders", "Ops", "Today", "Arun K.", b("Published", "green")],
+        ["SLA target", "DS-09", "11 min", "Orders", "Ops", "Today", "Arun K.", b("Published", "green")],
         ["Replenishment rule", "All stores", "Reorder at 30% cover", "Transfers", "Warehouse", "18 Aug", "Mahesh B.", b("Published", "green")],
       ] as Row[],
       "Order rules": [
@@ -288,12 +288,12 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     columns: ["Barcode", "Type", "Assigned to", "Store / Location", "Last scan", "Scans", "Status"],
     rows: {
       "Bag Labels": [
-        ["BAG-00412", "Bag label", "Order SEL-104821", "DS-02 Koramangala", "Today 18:59", "3", b("Active", "green")],
-        ["BAG-00411", "Bag label", "Order SEL-104818", "DS-01 Indiranagar", "Today 19:12", "1", b("Active", "green")],
-        ["BAG-00410", "Bag label", "Order SEL-104815", "DS-04 Whitefield", "Today 18:47", "2", b("Active", "green")],
+        ["BAG-00412", "Bag label", "Order SEL-104821", "DS-09", "Today 18:59", "3", b("Active", "green")],
+        ["BAG-00411", "Bag label", "Order SEL-104818", "DS-Adyar-01", "Today 19:12", "1", b("Active", "green")],
+        ["BAG-00410", "Bag label", "Order SEL-104815", "DS-Adyar-01", "Today 18:47", "2", b("Active", "green")],
         ["BAG-00409", "Bag label", "Unassigned", "—", "—", "0", b("Unassigned", "amber")],
-        ["BAG-00408", "Bag label", "Order SEL-104802", "DS-05 Jayanagar", "Today 17:58", "4", b("Active", "green")],
-        ["BAG-00301", "Bag label", "Order SEL-103981", "DS-03 HSR Layout", "Yesterday", "5", b("Retired", "grey")],
+        ["BAG-00408", "Bag label", "Order SEL-104802", "DS-09", "Today 17:58", "4", b("Active", "green")],
+        ["BAG-00301", "Bag label", "Order SEL-103981", "DS-10", "Yesterday", "5", b("Retired", "grey")],
       ] as Row[],
       "Product Codes": [
         ["SKU-MK-2841", "Product", "Amul Milk 500ml", "Shelf A-3", "Today 19:01", "28", b("Active", "green")],
@@ -302,16 +302,16 @@ export const SYSTEM_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
         ["SKU-RT-9812", "Product", "Discontinued product", "—", "2 weeks ago", "0", b("Retired", "grey")],
       ] as Row[],
       "Shelf Labels": [
-        ["SHF-A1", "Shelf", "Rack Row A · Col 1", "DS-01 Indiranagar", "Today 17:30", "22", b("Active", "green")],
-        ["SHF-B3", "Shelf", "Rack Row B · Col 3", "DS-02 Koramangala", "Today 16:45", "18", b("Active", "green")],
-        ["SHF-C2", "Shelf", "Rack Row C · Col 2", "DS-03 HSR Layout", "Yesterday", "8", b("Active", "green")],
+        ["SHF-A1", "Shelf", "Rack Row A · Col 1", "DS-Adyar-01", "Today 17:30", "22", b("Active", "green")],
+        ["SHF-B3", "Shelf", "Rack Row B · Col 3", "DS-09", "Today 16:45", "18", b("Active", "green")],
+        ["SHF-C2", "Shelf", "Rack Row C · Col 2", "DS-10", "Yesterday", "8", b("Active", "green")],
         ["SHF-D1", "Shelf", "Unassigned", "—", "—", "0", b("Unassigned", "amber")],
       ] as Row[],
       "Scanner Devices": [
-        ["HSD-01", "Scanner", "Picker Ravi Kumar", "DS-01 Indiranagar", "Today 19:13", "412", b("Online", "green")],
-        ["HSD-02", "Scanner", "Picker Meena S.", "DS-01 Indiranagar", "Today 19:10", "388", b("Online", "green")],
-        ["HSD-03", "Scanner", "Picker Suresh N.", "DS-02 Koramangala", "Today 19:14", "519", b("Online", "green")],
-        ["HSD-07", "Scanner", "Unassigned", "DS-03 HSR Layout", "Today 08:12", "0", b("Offline", "red")],
+        ["HSD-01", "Scanner", "Picker Ravi Kumar", "DS-Adyar-01", "Today 19:13", "412", b("Online", "green")],
+        ["HSD-02", "Scanner", "Picker Meena S.", "DS-Adyar-01", "Today 19:10", "388", b("Online", "green")],
+        ["HSD-03", "Scanner", "Picker Suresh N.", "DS-09", "Today 19:14", "519", b("Online", "green")],
+        ["HSD-07", "Scanner", "Unassigned", "DS-10", "Today 08:12", "0", b("Offline", "red")],
       ] as Row[],
     },
   },
