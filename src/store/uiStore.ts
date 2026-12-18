@@ -12,11 +12,9 @@ export interface Toast {
 /** Matches the approved design's topbar store-scope selector (dc.html:8844). */
 export const STORE_SCOPE_OPTIONS = [
   "All dark stores",
-  "DS-01 Indiranagar",
-  "DS-02 Koramangala",
-  "DS-03 HSR Layout",
-  "DS-04 Whitefield",
-  "WH-01 Bommasandra",
+  "DS-Adyar-01",
+  "DS-09",
+  "DS-10",
 ] as const;
 
 interface UiState {

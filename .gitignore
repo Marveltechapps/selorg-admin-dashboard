@@ -7,3 +7,7 @@ dist-ssr
 npm-debug.log*
 .DS_Store
 coverage
+.claude/
+design-reference/
+tsc-migrate.txt
+*.tsbuildinfo

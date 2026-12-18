@@ -4,7 +4,7 @@ import { b, kpis, type Row } from "./helpers";
 
 export const WAREHOUSE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
   wh: {
-    hint: "WH-01 Bommasandra · central warehouse supplying 5 dark stores",
+    hint: "WH-01 · central warehouse supplying 3 dark stores",
     flow: [],
     kpis: kpis([
       ["128,410", "Total stock (units)"],
@@ -19,9 +19,9 @@ export const WAREHOUSE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     rows: {
       Activity: [
         ["GRN-8841", "Receiving", "Freshfarm Agro Pvt Ltd", "214 units", "Mahesh B.", b("Discrepancy", "red"), "12 min ago"],
-        ["TR-2291", "Transfer out", "DS-04 Whitefield", "480 units", "Kiran D.", b("In transit", "blue"), "18 min ago"],
+        ["TR-2291", "Transfer out", "DS-Adyar-01", "480 units", "Kiran D.", b("In transit", "blue"), "18 min ago"],
         ["PUT-5510", "Putaway", "Zone A · Rack 12", "96 units", "Ganesh R.", b("Completed", "green"), "31 min ago"],
-        ["TR-2290", "Transfer out", "DS-01 Indiranagar", "512 units", "Kiran D.", b("Received", "green"), "1 h ago"],
+        ["TR-2290", "Transfer out", "DS-Adyar-01", "512 units", "Kiran D.", b("Received", "green"), "1 h ago"],
         ["ADJ-1188", "Adjustment", "Damage write-off", "−24 units", "Mahesh B.", b("Approved", "green"), "2 h ago"],
         ["GRN-8840", "Receiving", "Nandini Dairy", "640 units", "Latha S.", b("Completed", "green"), "3 h ago"],
       ] as Row[],
@@ -31,9 +31,9 @@ export const WAREHOUSE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
         ["PO-4408", "Purchase order", "Sunrise Oils", "900 units", "Procurement", b("QC pending", "amber"), "Yesterday"],
       ] as Row[],
       "Transfers out": [
-        ["TR-2291", "Transfer", "DS-04 Whitefield", "480 units", "Kiran D.", b("Delayed", "red"), "18 min ago"],
-        ["TR-2292", "Transfer", "DS-02 Koramangala", "360 units", "Kiran D.", b("Picking", "amber"), "25 min ago"],
-        ["TR-2293", "Transfer", "DS-03 HSR Layout", "290 units", "Anil V.", b("Approved", "blue"), "40 min ago"],
+        ["TR-2291", "Transfer", "DS-Adyar-01", "480 units", "Kiran D.", b("Delayed", "red"), "18 min ago"],
+        ["TR-2292", "Transfer", "DS-09", "360 units", "Kiran D.", b("Picking", "amber"), "25 min ago"],
+        ["TR-2293", "Transfer", "DS-10", "290 units", "Anil V.", b("Approved", "blue"), "40 min ago"],
       ] as Row[],
       Alerts: [
         ["ALT-771", "Low stock", "SEL-2214 Amul Gold 1L", "118 units", "System", b("Open", "amber"), "9 min ago"],
@@ -208,17 +208,17 @@ export const WAREHOUSE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     columns: ["Request", "Store", "SKU", "Qty", "Value", "Requested by", "Requested at", "Status"],
     rows: {
       Pending: [
-        ["REQ-7710", "DS-02 Koramangala", "SEL-2214 Amul Gold Milk 1L", "480", "₹38,400", "Arjun P.", "12 Sep 08:10", b("Urgent", "red")],
-        ["REQ-7711", "DS-04 Whitefield", "SEL-4415 Ghee 500ml", "240", "₹54,000", "Sanjay L.", "12 Sep 08:45", b("Urgent", "amber")],
-        ["REQ-7712", "DS-01 Indiranagar", "SEL-1102 Organic Tomato 500g", "360", "₹21,600", "Nisha R.", "12 Sep 09:00", b("Normal", "grey")],
-        ["REQ-7713", "DS-03 HSR Layout", "SEL-4410 Basmati Rice 5kg", "120", "₹42,000", "Divya M.", "12 Sep 09:20", b("Low", "grey")],
+        ["REQ-7710", "DS-09", "SEL-2214 Amul Gold Milk 1L", "480", "₹38,400", "Arjun P.", "12 Sep 08:10", b("Urgent", "red")],
+        ["REQ-7711", "DS-Adyar-01", "SEL-4415 Ghee 500ml", "240", "₹54,000", "Sanjay L.", "12 Sep 08:45", b("Urgent", "amber")],
+        ["REQ-7712", "DS-Adyar-01", "SEL-1102 Organic Tomato 500g", "360", "₹21,600", "Nisha R.", "12 Sep 09:00", b("Normal", "grey")],
+        ["REQ-7713", "DS-10", "SEL-4410 Basmati Rice 5kg", "120", "₹42,000", "Divya M.", "12 Sep 09:20", b("Low", "grey")],
       ] as Row[],
       Approved: [
-        ["REQ-7708", "DS-01 Indiranagar", "SEL-1187 Farm Eggs 12pc", "300", "₹15,000", "Nisha R.", "12 Sep 07:30", b("Approved", "green")],
-        ["REQ-7709", "DS-05 Jayanagar", "SEL-2280 Curd 400g", "180", "₹7,200", "Rekha N.", "12 Sep 07:50", b("Approved", "green")],
+        ["REQ-7708", "DS-Adyar-01", "SEL-1187 Farm Eggs 12pc", "300", "₹15,000", "Nisha R.", "12 Sep 07:30", b("Approved", "green")],
+        ["REQ-7709", "DS-09", "SEL-2280 Curd 400g", "180", "₹7,200", "Rekha N.", "12 Sep 07:50", b("Approved", "green")],
       ] as Row[],
       Rejected: [
-        ["REQ-7704", "DS-02 Koramangala", "SEL-4419 Cold Pressed Oil 1L", "200", "₹38,000", "Arjun P.", "11 Sep 16:30", b("Insufficient stock", "red")],
+        ["REQ-7704", "DS-09", "SEL-4419 Cold Pressed Oil 1L", "200", "₹38,000", "Arjun P.", "11 Sep 16:30", b("Insufficient stock", "red")],
       ] as Row[],
     },
   },
@@ -312,7 +312,7 @@ export const WAREHOUSE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
   },
 
   transfers: {
-    hint: "Replenishment from WH-01 Bommasandra to the dark stores",
+    hint: "Replenishment from WH-01 to the dark stores",
     flow: [
       "Requested",
       "Pending approval",
@@ -336,23 +336,23 @@ export const WAREHOUSE_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     columns: ["Transfer", "To dark store", "Priority", "Requested", "Approved", "Dispatched", "Received", "Status"],
     rows: {
       All: [
-        ["TR-2293", "DS-03 HSR Layout", "Normal", "290", "290", "—", "—", b("Approved", "blue")],
-        ["TR-2292", "DS-02 Koramangala", "High", "360", "340", "—", "—", b("Picking", "amber")],
-        ["TR-2291", "DS-04 Whitefield", "High", "480", "480", "480", "—", b("Delayed", "red")],
-        ["TR-2290", "DS-01 Indiranagar", "Normal", "512", "512", "512", "512", b("Completed", "green")],
-        ["TR-2289", "DS-05 Jayanagar", "Low", "180", "180", "180", "168", b("Discrepancy", "red")],
-        ["TR-2288", "DS-02 Koramangala", "Normal", "410", "410", "410", "410", b("Completed", "green")],
+        ["TR-2293", "DS-10", "Normal", "290", "290", "—", "—", b("Approved", "blue")],
+        ["TR-2292", "DS-09", "High", "360", "340", "—", "—", b("Picking", "amber")],
+        ["TR-2291", "DS-Adyar-01", "High", "480", "480", "480", "—", b("Delayed", "red")],
+        ["TR-2290", "DS-Adyar-01", "Normal", "512", "512", "512", "512", b("Completed", "green")],
+        ["TR-2289", "DS-09", "Low", "180", "180", "180", "168", b("Discrepancy", "red")],
+        ["TR-2288", "DS-09", "Normal", "410", "410", "410", "410", b("Completed", "green")],
       ] as Row[],
       "Pending approval": [
-        ["TR-2295", "DS-01 Indiranagar", "High", "620", "—", "—", "—", b("Pending approval", "amber")],
-        ["TR-2294", "DS-05 Jayanagar", "Normal", "240", "—", "—", "—", b("Pending approval", "amber")],
+        ["TR-2295", "DS-Adyar-01", "High", "620", "—", "—", "—", b("Pending approval", "amber")],
+        ["TR-2294", "DS-09", "Normal", "240", "—", "—", "—", b("Pending approval", "amber")],
       ] as Row[],
       "In transit": [
-        ["TR-2291", "DS-04 Whitefield", "High", "480", "480", "480", "—", b("Delayed", "red")],
-        ["TR-2287", "DS-03 HSR Layout", "Normal", "330", "330", "330", "—", b("In transit", "blue")],
+        ["TR-2291", "DS-Adyar-01", "High", "480", "480", "480", "—", b("Delayed", "red")],
+        ["TR-2287", "DS-10", "Normal", "330", "330", "330", "—", b("In transit", "blue")],
       ] as Row[],
-      Receiving: [["TR-2286", "DS-02 Koramangala", "Normal", "300", "300", "300", "220", b("Partially received", "amber")]] as Row[],
-      Discrepancy: [["TR-2289", "DS-05 Jayanagar", "Low", "180", "180", "180", "168", b("12 short", "red")]] as Row[],
+      Receiving: [["TR-2286", "DS-09", "Normal", "300", "300", "300", "220", b("Partially received", "amber")]] as Row[],
+      Discrepancy: [["TR-2289", "DS-09", "Low", "180", "180", "180", "168", b("12 short", "red")]] as Row[],
     },
   },
 };

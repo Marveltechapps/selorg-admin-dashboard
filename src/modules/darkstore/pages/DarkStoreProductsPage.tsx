@@ -1,6 +1,7 @@
 import { useDeferredValue, useRef, useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Search, PackageCheck, AlertTriangle, Upload } from "lucide-react";
+import { BulkStockLoadButton } from "@/modules/catalog/components/BulkStockLoadModal";
 import { darkStoreInventoryService, type AddInventoryPayload } from "@/services/darkStoreInventory/darkStoreInventoryService";
 import { useStoreRecords } from "@/modules/darkstore/hooks/useStores";
 import { api } from "@/lib/apiClient";
@@ -231,14 +232,19 @@ export function DarkStoreProductsPage() {
           <h2 className={styles.title}>Dark Store Products</h2>
           <p className={styles.subtitle}>Manage which products are stocked at each dark store.</p>
         </div>
-        {canCreate && (
+        {(canCreate || canEdit) && (
           <div className={styles.headerActions}>
-            <Button size="sm" variant="secondary" onClick={openUpload}>
-              <Upload size={14} /> Upload master sheet
-            </Button>
-            <Button size="sm" variant="primary" onClick={openForm}>
-              <Plus size={14} /> Add Product
-            </Button>
+            {canEdit ? <BulkStockLoadButton initialStoreId={selectedStoreId} /> : null}
+            {canCreate ? (
+              <>
+                <Button size="sm" variant="secondary" onClick={openUpload}>
+                  <Upload size={14} /> Upload master sheet
+                </Button>
+                <Button size="sm" variant="primary" onClick={openForm}>
+                  <Plus size={14} /> Add Product
+                </Button>
+              </>
+            ) : null}
           </div>
         )}
       </div>

@@ -61,6 +61,40 @@
   outline: none;
 }
 
+.reviewCard {
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reviewTitle {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reviewRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reviewMain {
+  flex: 1;
+  min-width: 200px;
+  font-size: 13px;
+}
+
+.reviewMeta {
+  color: var(--mu);
+  font-size: 12px;
+  margin: 2px 0 0;
+}
+
 .board {
   display: flex;
   flex-wrap: wrap;

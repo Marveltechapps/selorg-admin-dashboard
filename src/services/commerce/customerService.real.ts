@@ -1,4 +1,5 @@
 import { api } from "@/lib/apiClient";
+import { shouldFetchNextPage } from "@/lib/pageInfo";
 import type { Badge } from "@/types/common";
 import type { Customer } from "@/types/commerce";
 import type { CustomerNote, CustomerProfileInput, CustomerService, CustomerWalletTxn, NewCustomerInput } from "./customerService";
@@ -7,10 +8,19 @@ const base = (id: string) => `/api/v1/admin/customers/${id}`;
 
 export const realCustomerService: CustomerService = {
   async list(): Promise<Customer[]> {
-    const res = await api.get<{ data?: Customer[]; list?: Customer[] } | Customer[]>("/api/v1/admin/customers");
-    if (Array.isArray(res)) return res;
-    const r = res as { data?: Customer[]; list?: Customer[] };
-    return r.data ?? r.list ?? [];
+    const all: Customer[] = [];
+    let page = 1;
+    for (;;) {
+      const { data, pagination } = await api.getPaged<Customer[] | { data?: Customer[]; list?: Customer[] }>(
+        "/api/v1/admin/customers",
+        { page, limit: 100 },
+      );
+      const rows = Array.isArray(data) ? data : (data.data ?? data.list ?? []);
+      all.push(...rows);
+      if (!shouldFetchNextPage(page, rows.length, pagination)) break;
+      page += 1;
+    }
+    return all;
   },
 
   async creditWallet(id: string, amount: number, reason: string): Promise<Customer> {

@@ -19,8 +19,8 @@ export function useCatalogProductsPaged(params: { page: number; limit: number; q
 export function useSetProductPublished() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ sku, published }: { sku: string; published: boolean }) =>
-      catalogService.setPublished(sku, published),
+    mutationFn: ({ productId, published }: { productId: string; published: boolean }) =>
+      catalogService.setPublished(productId, published),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
 }

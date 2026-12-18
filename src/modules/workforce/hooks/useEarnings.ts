@@ -15,13 +15,36 @@ export function useEarnings(kind: WorkerKind) {
   });
 }
 
-export function useApproveEarning(kind: WorkerKind) {
+function useEarningMutation(kind: WorkerKind) {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => earningsService.approve(kind, id),
+  return {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: key(kind) });
       queryClient.invalidateQueries({ queryKey: ["workforce-payroll", kind] });
     },
+  };
+}
+
+export function useApproveEarning(kind: WorkerKind) {
+  const refresh = useEarningMutation(kind);
+  return useMutation({
+    mutationFn: (id: string) => earningsService.approve(kind, id),
+    ...refresh,
+  });
+}
+
+export function useRejectEarning(kind: WorkerKind) {
+  const refresh = useEarningMutation(kind);
+  return useMutation({
+    mutationFn: (input: { id: string; reason: string }) => earningsService.reject(kind, input.id, input.reason),
+    ...refresh,
+  });
+}
+
+export function useRecordWithdrawalTransfer(kind: WorkerKind) {
+  const refresh = useEarningMutation(kind);
+  return useMutation({
+    mutationFn: (input: { id: string; paymentReference: string }) => earningsService.recordTransfer(kind, input.id, input.paymentReference),
+    ...refresh,
   });
 }

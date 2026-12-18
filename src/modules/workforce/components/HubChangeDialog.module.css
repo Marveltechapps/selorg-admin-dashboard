@@ -1,0 +1,83 @@
+.note {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--amber-tx);
+}
+
+.noteChanged {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--brand);
+}
+
+.banner {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--amber-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.banner[data-kind="changed"] {
+  background: var(--bsoft);
+}
+
+.bannerTitle {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.bannerBody {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+}
+
+.queueTitle {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.queueHint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.reason {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 72px;
+  padding: 11px 13px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--tx);
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}

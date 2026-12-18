@@ -279,6 +279,9 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
             <div>
               <FieldLabel>Status</FieldLabel>
               <Select value={form.status ?? "draft"} onValueChange={(v) => set("status", v as AdminProductInput["status"])} options={STATUS_OPTIONS} aria-label="Status" />
+              <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--text-muted, #6b7280)" }}>
+                New products stay Draft until you publish them. Customers cannot see a draft.
+              </p>
             </div>
           </div>
           <div>

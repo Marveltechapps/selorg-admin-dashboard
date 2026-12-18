@@ -1,9 +1,17 @@
 import { api } from "@/lib/apiClient";
-import type { WorkforcePerson, WorkerKind } from "@/types/workforce";
+import type { WorkforcePerson, WorkerHubChange, WorkerKind } from "@/types/workforce";
 import type { DocItem } from "@/types/approval";
 import type {
-  DirectoryService, PickerActivity, PickerDetail, RiderOrderRecord, RiderSessionRecord, RiderTrackPoint,
+  DirectoryService, HhdOperatorOption, PickerActivity, PickerDetail, RiderOrderRecord, RiderSessionRecord, RiderTrackPoint,
 } from "./directoryService";
+
+function readHubChange(p: Record<string, unknown>): WorkerHubChange | null {
+  const raw = p["hubChange"];
+  if (!raw || typeof raw !== "object") return null;
+  const hub = raw as WorkerHubChange;
+  if (!hub.request && !hub.notice) return null;
+  return hub;
+}
 
 function pathForKind(kind: WorkerKind): string {
   return kind === "rider" ? "/api/v1/admin/riders" : "/api/v1/admin/picker/pickers";
@@ -42,6 +50,7 @@ function mapPerson(p: any, kind: WorkerKind): WorkforcePerson {
       breakStartedAt: typeof p.breakStartedAt === "string" ? p.breakStartedAt : null,
       breakSecondsClosed: Number(p.breakSecondsClosed) || 0,
       breakAllowanceSeconds: Number(p.breakAllowanceSeconds) || 0,
+      hubChange: readHubChange(p),
     };
   }
 
@@ -101,11 +110,11 @@ function mapPerson(p: any, kind: WorkerKind): WorkforcePerson {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function extract(res: unknown): any[] {
+function extract(res: unknown): unknown[] {
   if (Array.isArray(res)) return res;
   const r = res as Record<string, unknown>;
-  return (r["data"] ?? r["list"] ?? []) as any[];
+  const inner = r["data"] ?? r["list"] ?? [];
+  return Array.isArray(inner) ? inner : [];
 }
 
 export const realDirectoryService: DirectoryService = {
@@ -130,11 +139,48 @@ export const realDirectoryService: DirectoryService = {
       tracking: Array.isArray(data["tracking"]) ? (data["tracking"] as RiderTrackPoint[]) : [],
       orders: Array.isArray(data["orders"]) ? (data["orders"] as RiderOrderRecord[]) : [],
       sessions: Array.isArray(data["sessions"]) ? (data["sessions"] as RiderSessionRecord[]) : [],
+      hhdUserId: (data["hhdUserId"] as string | null) ?? null,
+      hhdLink: (data["hhdLink"] as PickerDetail["hhdLink"]) ?? null,
     };
   },
 
   async getActivity(id: string, month?: string): Promise<PickerActivity> {
     return api.get<PickerActivity>(`/api/v1/admin/picker/pickers/${id}/activity`, { month });
+  },
+
+  async listHhdOperators(forPickerId: string, q?: string): Promise<HhdOperatorOption[]> {
+    const rows = await api.get<HhdOperatorOption[]>("/api/v1/admin/picker/hhd-operators", {
+      forPickerId,
+      ...(q ? { q } : {}),
+    });
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async linkHhd(pickerId: string, hhdUserId: string): Promise<{ pickerId: string; hhdUserId: string }> {
+    return api.post(`/api/v1/admin/picker/pickers/${encodeURIComponent(pickerId)}/link-hhd`, { hhdUserId });
+  },
+
+  async listHubs() {
+    const rows = await api.get<Array<{ id: string; name: string; address: string | null }>>("/api/v1/admin/picker/hubs");
+    return Array.isArray(rows) ? rows : [];
+  },
+
+  async setHub(kind: WorkerKind, id: string, hubId: string): Promise<void> {
+    const path = kind === "rider"
+      ? `/api/v1/admin/riders/${encodeURIComponent(id)}/hub`
+      : `/api/v1/admin/picker/pickers/${encodeURIComponent(id)}/hub`;
+    await api.patch(path, { hubId });
+  },
+
+  async decideHubChange(kind: WorkerKind, id: string, decision: "approve" | "reject", note?: string): Promise<void> {
+    const path = kind === "rider"
+      ? `/api/v1/admin/riders/${encodeURIComponent(id)}/hub-change`
+      : `/api/v1/admin/picker/pickers/${encodeURIComponent(id)}/hub-change`;
+    await api.post(path, { decision, note });
+  },
+
+  async unlinkHhd(pickerId: string): Promise<{ pickerId: string; hhdUserId: null }> {
+    return api.delete(`/api/v1/admin/picker/pickers/${encodeURIComponent(pickerId)}/link-hhd`);
   },
 
   async setStatus(kind: WorkerKind, id: string, status: { label: string; tone: string }, _tab: string, note?: string): Promise<WorkforcePerson> {

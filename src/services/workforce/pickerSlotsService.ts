@@ -27,9 +27,12 @@ export interface CreatePickerSlotInput {
   isSurge?: boolean;
 }
 
-function extract(res: unknown): any {
+function extract(res: unknown): { shifts?: PickerSlot[] } | PickerSlot[] {
   const r = res as Record<string, unknown>;
-  return r["data"] ?? res;
+  const data = r["data"] ?? res;
+  if (Array.isArray(data)) return data as PickerSlot[];
+  if (data && typeof data === "object") return data as { shifts?: PickerSlot[] };
+  return [];
 }
 
 export const pickerSlotsService = {
@@ -41,7 +44,8 @@ export const pickerSlotsService = {
     try {
       const res = await api.get<unknown>(`/api/v1/admin/picker/shifts${qs ? `?${qs}` : ""}`);
       const d = extract(res);
-      return Array.isArray(d?.shifts) ? d.shifts : Array.isArray(d) ? d : [];
+      if (Array.isArray(d)) return d;
+      return Array.isArray(d.shifts) ? d.shifts : [];
     } catch {
       return [];
     }

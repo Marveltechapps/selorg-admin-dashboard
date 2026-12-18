@@ -1,0 +1,149 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--tx);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--mu);
+}
+
+.help {
+  font-size: 12px;
+  color: var(--mu);
+  line-height: 1.4;
+}
+
+.input,
+.select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--bd);
+  background: var(--card);
+  color: var(--tx);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.chip {
+  border: 1px solid var(--bd);
+  background: var(--soft);
+  color: var(--tx);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.chip[data-on="true"] {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--bsoft);
+}
+
+.list {
+  max-height: 140px;
+  overflow: auto;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.listItem {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+
+.muted {
+  color: var(--mu);
+  font-size: 12px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--soft);
+}
+
+.stat b {
+  display: block;
+  font-size: 16px;
+}
+
+.stat span {
+  color: var(--mu);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--bd);
+  overflow: hidden;
+}
+
+.bar > div {
+  height: 100%;
+  background: var(--brand);
+}
+
+.error {
+  color: var(--danger, #b42318);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.sample {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sample th,
+.sample td {
+  text-align: left;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--bd);
+  vertical-align: top;
+}

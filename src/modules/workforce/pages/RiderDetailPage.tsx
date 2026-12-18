@@ -30,6 +30,7 @@ import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { KpiStat, Tone } from "@/types/common";
 import type { RiderDocumentRecord, RiderHistory } from "@/services/workforce/riderDetailService";
+import { HubChangeBanner, HubChangeDialog } from "@/modules/workforce/components/HubChangeDialog";
 import styles from "./RiderDetailPage.module.css";
 
 type Tab = "overview" | "orders" | "bulk" | "online" | "earnings" | "cash" | "tracking" | "kyc" | "support" | "activity";
@@ -88,6 +89,7 @@ export function RiderDetailPage() {
   const [tab, setTab] = useState<Tab>("overview");
   const [statusOpen, setStatusOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [hubOpen, setHubOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [rejectDoc, setRejectDoc] = useState<RiderDocumentRecord | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -320,6 +322,11 @@ export function RiderDetailPage() {
           {canEdit || canAdjust ? (
             <div className={styles.headerRight}>
               {canEdit ? (
+                <Button size="sm" onClick={() => setHubOpen(true)}>
+                  <MapPin size={13} /> Change hub
+                </Button>
+              ) : null}
+              {canEdit ? (
                 <Button size="sm" onClick={openEdit}>
                   <Pencil size={13} /> Edit profile
                 </Button>
@@ -345,6 +352,7 @@ export function RiderDetailPage() {
         </div>
 
         {suspended && profile.statusReason ? <div className={styles.reason}>Suspension reason: {profile.statusReason}</div> : null}
+        <HubChangeBanner hubChange={profile.hubChange} />
 
         <div className={styles.liveRow} data-state={liveState}>
           <div className={styles.liveItem}>
@@ -442,6 +450,15 @@ export function RiderDetailPage() {
         />
       ) : null}
 
+      <HubChangeDialog
+        open={hubOpen}
+        onOpenChange={setHubOpen}
+        kind="rider"
+        personId={profile.id}
+        personName={profile.name}
+        currentHub={profile.hub.name ?? profile.hub.key ?? "No hub"}
+        hubChange={profile.hubChange}
+      />
       <WorkerStatusDialog
         open={statusOpen}
         onOpenChange={setStatusOpen}

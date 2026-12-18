@@ -38,6 +38,9 @@ interface Refund {
   providerReference?: string;
   providerStatus?: string;
   transactionReference?: string;
+  directRefundError?: string;
+  bankVerified?: boolean;
+  needsBankAccount?: boolean;
   rejectionReason?: string;
   createdAt: string;
   completedAt?: string;
@@ -118,8 +121,9 @@ function useSummary() {
 
 const rupees = (n: number) => `₹${(n || 0).toLocaleString("en-IN")}`;
 
-/** Wallet credits and Worldline bank refunds are paid out by Selorg itself; other methods are settled outside and marked refunded. */
-const isDirectPayout = (r: Refund) => r.refundMethod === "wallet" || r.refundMethod === "bank_transfer";
+/** Wallet credits, bank transfers, and Worldline refunds are sent by Selorg. A captured payment id is not a sent refund. */
+const isDirectPayout = (r: Refund) =>
+  r.refundMethod === "wallet" || r.refundMethod === "bank_transfer" || r.refundMethod === "original_payment";
 
 export function ReturnsPage() {
   const { data: refunds, isLoading, isError, refetch } = useRefunds();
@@ -129,6 +133,10 @@ export function ReturnsPage() {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [reference, setReference] = useState("");
+  const [holder, setHolder] = useState("");
+  const [account, setAccount] = useState("");
+  const [ifsc, setIfsc] = useState("");
+  const [bankName, setBankName] = useState("");
   const pushToast = useUiStore(s => s.pushToast);
   const { can } = usePermission();
   const canRefund = can("returns", "refund") || can("payments", "refund");
@@ -148,7 +156,11 @@ export function ReturnsPage() {
       const label = refund.orderNumber || "Refund";
       const message = {
         approve: `${label} refund approved`,
-        initiate: refund.refundMethod === "wallet" ? `${rupees(refund.amount)} credited to ${refund.customerName}'s Selorg Wallet` : `${label}: Worldline is refunding the customer's bank`,
+        initiate: refund.refundMethod === "wallet"
+          ? `${rupees(refund.amount)} credited to ${refund.customerName}'s Selorg Wallet`
+          : refund.refundMethod === "bank_transfer"
+            ? `${label}: bank transfer queued. Record the UTR after it is sent.`
+            : `${label}: Worldline is refunding the original payment`,
         complete: `${label} marked refunded`,
         reject: `${label} refund rejected`,
       }[kind];
@@ -160,6 +172,24 @@ export function ReturnsPage() {
       setReference("");
     },
     onError: (e: Error) => pushToast(e.message || "Couldn't update the refund", "error"),
+  });
+
+  const verifyBank = useMutation({
+    mutationFn: (refund: Refund) => api.post(`/api/v1/admin/finance/refunds/${refund.id}/bank-account`, {
+      accountHolder: holder.trim(),
+      accountNumber: account.trim(),
+      ifsc: ifsc.trim().toUpperCase(),
+      bankName: bankName.trim(),
+    }),
+    onSuccess: () => {
+      pushToast("Bank account verified. The transfer has not been sent.", "success");
+      setHolder("");
+      setAccount("");
+      setIfsc("");
+      setBankName("");
+      qc.invalidateQueries({ queryKey: ["finance-refunds"] });
+    },
+    onError: (e: Error) => pushToast(e.message || "Couldn't verify the bank account", "error"),
   });
 
   if (isLoading) return <CardSkeleton />;
@@ -198,7 +228,9 @@ export function ReturnsPage() {
       ? { title: `Approve ${rupees(pending.refund.amount)} refund?`, description: `${pending.refund.customerName} is notified that the refund for ${pending.refund.orderNumber} is approved.`, confirm: "Approve" }
       : pending.refund.refundMethod === "wallet"
         ? { title: `Credit ${rupees(pending.refund.amount)} to Selorg Wallet?`, description: `The money is added to ${pending.refund.customerName}'s wallet immediately and they are notified.`, confirm: "Credit wallet" }
-        : { title: `Refund ${rupees(pending.refund.amount)} via Worldline?`, description: `Worldline sends the money back to ${pending.refund.customerName}'s bank account.`, confirm: "Refund" }
+        : pending.refund.refundMethod === "bank_transfer"
+          ? { title: `Queue ${rupees(pending.refund.amount)} bank transfer?`, description: `This does not send money. Finance still records the UTR after the transfer to the verified account.`, confirm: "Queue transfer" }
+          : { title: `Refund ${rupees(pending.refund.amount)} via Worldline?`, description: `Worldline sends the money back to the UPI, card, or net-banking payment ${pending.refund.customerName} used.`, confirm: "Refund" }
     : null;
 
   return (
@@ -264,6 +296,8 @@ export function ReturnsPage() {
                   ["Refund to", METHOD_LABEL[selected.refundMethod || ""] ?? "—"],
                   ["Bank provider", selected.provider === "worldline" ? "Worldline" : selected.provider || "—"],
                   ["Transaction reference", selected.transactionReference || "—"],
+                  ...(selected.directRefundError ? [["Direct refund", selected.directRefundError]] : []),
+                  ["Bank verified", selected.bankVerified ? "Yes" : "No"],
                   ["Channel",   CHANNEL_LABEL[selected.channel] ?? selected.channel],
                   ["Requested", selected.createdAt ? new Date(selected.createdAt).toLocaleString("en-IN") : "—"],
                   ["Refunded", selected.completedAt ? new Date(selected.completedAt).toLocaleString("en-IN") : "—"],
@@ -292,6 +326,26 @@ export function ReturnsPage() {
                 </div>
               ) : null}
 
+              {canRefund && (selected.status === "pending" || selected.status === "approved") && (selected.needsBankAccount || selected.directRefundError || selected.refundMethod === "bank_transfer") && !selected.bankVerified ? (
+                <div className={styles.fields}>
+                  <label className={styles.formLabel}>Account holder
+                    <input className={styles.formInput} value={holder} onChange={(e) => setHolder(e.target.value)} />
+                  </label>
+                  <label className={styles.formLabel}>Account number
+                    <input className={styles.formInput} value={account} onChange={(e) => setAccount(e.target.value)} />
+                  </label>
+                  <label className={styles.formLabel}>IFSC
+                    <input className={styles.formInput} value={ifsc} onChange={(e) => setIfsc(e.target.value.toUpperCase())} />
+                  </label>
+                  <label className={styles.formLabel}>Bank name
+                    <input className={styles.formInput} value={bankName} onChange={(e) => setBankName(e.target.value)} />
+                  </label>
+                  <Button size="sm" disabled={verifyBank.isPending} onClick={() => verifyBank.mutate(selected)}>
+                    Verify bank account
+                  </Button>
+                </div>
+              ) : null}
+
               {(selected.status === "pending" || selected.status === "approved") && (
                 <div className={styles.actions}>
                   {selected.status === "pending" && canApprove ? (
@@ -301,7 +355,7 @@ export function ReturnsPage() {
                   ) : null}
                   {canRefund && isDirectPayout(selected) && !selected.transactionReference ? (
                     <Button size="sm" variant={selected.status === "approved" ? "primary" : "secondary"} disabled={act.isPending} onClick={() => setPending({ kind: "initiate", refund: selected })}>
-                      {selected.refundMethod === "wallet" ? "Process refund to wallet" : "Process refund via Worldline"}
+                      {selected.refundMethod === "wallet" ? "Process refund to wallet" : selected.refundMethod === "bank_transfer" ? "Queue bank transfer" : "Process refund via Worldline"}
                     </Button>
                   ) : null}
                   {canRefund && selected.status === "approved" && (!isDirectPayout(selected) || selected.transactionReference) ? (

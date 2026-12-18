@@ -2,10 +2,11 @@ import { api } from "@/lib/apiClient";
 import type { EarningRule } from "@/types/earningRule";
 import type { EarningRuleService, EarningRuleAction } from "./earningRuleService";
 
-function extract(res: unknown): any[] {
+function extract(res: unknown): unknown[] {
   if (Array.isArray(res)) return res;
   const r = res as Record<string, unknown>;
-  return (r["data"] ?? r["list"] ?? []) as any[];
+  const inner = r["data"] ?? r["list"] ?? [];
+  return Array.isArray(inner) ? inner : [];
 }
 
 export const realEarningRuleService: EarningRuleService = {

@@ -11,19 +11,15 @@ export const REPORTS_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
       legend: ["Today", "Yesterday"],
       unit: "L",
       series: [
-        { label: "DS-01", v1: 2.61, v2: 2.4 },
-        { label: "DS-02", v1: 2.88, v2: 2.71 },
-        { label: "DS-03", v1: 2.02, v2: 1.94 },
-        { label: "DS-04", v1: 1.66, v2: 1.52 },
-        { label: "DS-05", v1: 0.67, v2: 0.53 },
+        { label: "DS-Adyar-01", v1: 2.61, v2: 2.4 },
+        { label: "DS-09", v1: 2.88, v2: 2.71 },
+        { label: "DS-10", v1: 2.02, v2: 1.94 },
       ],
       donutTitle: "Month-to-date contribution",
       donut: [
-        { label: "DS-02 Koramangala", value: 29, color: "#1e8e43" },
-        { label: "DS-01 Indiranagar", value: 27, color: "#3b7fc4" },
-        { label: "DS-03 HSR Layout", value: 21, color: "#8a5cd6" },
-        { label: "DS-04 Whitefield", value: 17, color: "#c78a1e" },
-        { label: "DS-05 Jayanagar", value: 6, color: "#d9534f" },
+        { label: "DS-09", value: 38, color: "#1e8e43" },
+        { label: "DS-Adyar-01", value: 35, color: "#3b7fc4" },
+        { label: "DS-10", value: 27, color: "#8a5cd6" },
       ],
     },
     flow: flowPairs([
@@ -57,11 +53,9 @@ export const REPORTS_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
         ["Cancelled orders", "23", "19", "142", "604", "≤ 500", "+104", b("Behind", "red")],
       ] as Row[],
       "By dark store": [
-        ["DS-01 Indiranagar", "₹2.61L", "₹2.40L", "₹16.8L", "₹64.2L", "₹66L", "−2.7%", b("On track", "green")],
-        ["DS-02 Koramangala", "₹2.88L", "₹2.71L", "₹18.2L", "₹70.1L", "₹68L", "+3.1%", b("Ahead", "green")],
-        ["DS-03 HSR Layout", "₹2.02L", "₹1.94L", "₹12.9L", "₹49.8L", "₹52L", "−4.2%", b("Behind", "amber")],
-        ["DS-04 Whitefield", "₹1.66L", "₹1.52L", "₹10.4L", "₹40.6L", "₹44L", "−7.7%", b("Behind", "red")],
-        ["DS-05 Jayanagar", "₹0.67L", "₹0.53L", "₹4.1L", "₹16.3L", "₹18L", "−9.4%", b("Behind", "red")],
+        ["DS-Adyar-01", "₹2.61L", "₹2.40L", "₹16.8L", "₹64.2L", "₹66L", "−2.7%", b("On track", "green")],
+        ["DS-09", "₹2.88L", "₹2.71L", "₹18.2L", "₹70.1L", "₹68L", "+3.1%", b("Ahead", "green")],
+        ["DS-10", "₹2.02L", "₹1.94L", "₹12.9L", "₹49.8L", "₹52L", "−4.2%", b("Behind", "amber")],
       ] as Row[],
       "Month to date": [
         ["Revenue", "₹2.41 Cr", "—", "—", "₹2.41 Cr", "₹2.60 Cr", "−7.3%", b("Behind", "amber")],
@@ -160,11 +154,11 @@ export const REPORTS_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
       legend: ["Actual %", "Target %"],
       unit: "%",
       series: [
-        { label: "DS-01", v1: 97, v2: 96 },
-        { label: "DS-02", v1: 89, v2: 96 },
-        { label: "DS-03", v1: 95, v2: 96 },
-        { label: "DS-04", v1: 92, v2: 96 },
-        { label: "DS-05", v1: 98, v2: 96 },
+        { label: "DS-Adyar-01", v1: 97, v2: 96 },
+        { label: "DS-09", v1: 89, v2: 96 },
+        { label: "DS-10", v1: 95, v2: 96 },
+        { label: "DS-Adyar-01", v1: 92, v2: 96 },
+        { label: "DS-09", v1: 98, v2: 96 },
       ],
       donutTitle: "Open exceptions by type",
       donut: [
@@ -195,11 +189,9 @@ export const REPORTS_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
     columns: ["Scope", "Orders", "Pick", "Pack", "Dispatch", "Delivery", "SLA", "Status"],
     rows: {
       "By store": [
-        ["DS-01 Indiranagar", "386", "3.9 min", "1.9 min", "1.4 min", "10.8 min", "97%", b("Healthy", "green")],
-        ["DS-02 Koramangala", "421", "6.1 min", "2.8 min", "2.2 min", "13.6 min", "89%", b("Breaching", "red")],
-        ["DS-03 HSR Layout", "298", "4.2 min", "2.0 min", "1.6 min", "11.2 min", "95%", b("Healthy", "green")],
-        ["DS-04 Whitefield", "244", "4.6 min", "2.2 min", "1.8 min", "12.4 min", "92%", b("Watch", "amber")],
-        ["DS-05 Jayanagar", "133", "3.6 min", "1.7 min", "1.2 min", "9.6 min", "98%", b("Healthy", "green")],
+        ["DS-Adyar-01", "386", "3.9 min", "1.9 min", "1.4 min", "10.8 min", "97%", b("Healthy", "green")],
+        ["DS-09", "421", "6.1 min", "2.8 min", "2.2 min", "13.6 min", "89%", b("Breaching", "red")],
+        ["DS-10", "298", "4.2 min", "2.0 min", "1.6 min", "11.2 min", "95%", b("Healthy", "green")],
       ] as Row[],
       "Stage timings": [
         ["Order to picker assigned", "1,482", "0.6 min", "—", "—", "—", "99%", b("Healthy", "green")],
