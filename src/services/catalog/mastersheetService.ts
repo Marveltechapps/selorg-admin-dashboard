@@ -1,4 +1,5 @@
 import { apiOrigin } from "@/lib/apiClient";
+import { brand } from "@/brand";
 
 const API_BASE = apiOrigin();
 
@@ -174,7 +175,7 @@ export async function downloadMastersheetTemplate(): Promise<void> {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "selorg_mastersheet_template.xlsx";
+  a.download = `${brand.filePrefix}_mastersheet_template.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

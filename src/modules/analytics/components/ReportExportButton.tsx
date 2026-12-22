@@ -5,6 +5,7 @@ import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { downloadFile } from "@/lib/apiClient";
 import { useUiStore } from "@/store/uiStore";
 import type { AnalyticsRange } from "@/services/analytics";
+import { brand } from "@/brand";
 
 export type ReportExportKind =
   | "overall"
@@ -45,7 +46,7 @@ export function ReportExportButton({
     try {
       await downloadFile(
         `/api/v1/admin/analytics/export?format=${format}&range=${range}&report=${report}`,
-        `selorg-${report}-${range}.${format}`,
+        `${brand.filePrefix}-${report}-${range}.${format}`,
       );
       pushToast(`${format.toUpperCase()} report downloaded`, "success");
     } catch (err) {

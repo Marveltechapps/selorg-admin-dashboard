@@ -14,6 +14,7 @@ import { useUiStore } from "@/store/uiStore";
 import type { AdminProductInput, WarehouseStockRow } from "@/types/catalog";
 import type { FullProduct } from "@/services/catalog/catalogService";
 import styles from "./ProductFormModal.module.css";
+import { brand } from "@/brand";
 
 interface Props {
   open: boolean;
@@ -318,7 +319,7 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
             </div>
             <div>
               <FieldLabel>Brand Code</FieldLabel>
-              <Input value={form.brandCode ?? ""} onChange={(e) => set("brandCode", e.target.value)} placeholder="e.g. Selorg" />
+              <Input value={form.brandCode ?? ""} onChange={(e) => set("brandCode", e.target.value)} placeholder={`e.g. ${brand.name}`} />
             </div>
             <div>
               <FieldLabel>Mfg SKU Code</FieldLabel>

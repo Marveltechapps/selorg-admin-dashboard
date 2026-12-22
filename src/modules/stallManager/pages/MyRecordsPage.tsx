@@ -9,6 +9,7 @@ import { formatRecordedAt, stallSelfApi, type RecordInput } from "@/modules/stal
 import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import styles from "@/modules/stallManager/stall.module.css";
+import { brand } from "@/brand";
 
 const EMPTY: RecordInput = {
   customerName: "",
@@ -102,7 +103,7 @@ export function MyRecordsPage() {
         <div>
           <div className={styles.title}>My records</div>
           <div className={styles.sub}>
-            Log the customer, whether they downloaded the Selorg app, and whether they placed an order.
+            Log the customer, whether they downloaded the {brand.name} app, and whether they placed an order.
           </div>
         </div>
         {canCreate ? (

@@ -6,6 +6,7 @@ import { visibleNavGroups } from "@/constants/permissions";
 import { useSessionStore } from "@/store/sessionStore";
 import { useUiStore } from "@/store/uiStore";
 import styles from "./Sidebar.module.css";
+import { brand } from "@/brand";
 
 export function Sidebar() {
   const permissions = useSessionStore((s) => s.permissions);
@@ -25,10 +26,10 @@ export function Sidebar() {
       ) : null}
       <aside className={styles.aside} data-expanded={expanded} data-mobile-open={mobileNavOpen}>
       <div className={styles.brandRow}>
-        <img src="/selorg-admin-logo.png" alt="Selorg Admin" className={styles.mark} />
+        <img src={brand.logoUrl} alt={brand.consoleTitle} className={styles.mark} />
         {expanded ? (
           <div className={styles.brandText}>
-            <div className={styles.brandName}>Selorg</div>
+            <div className={styles.brandName}>{brand.name}</div>
             <div className={styles.brandSub}>Admin V1</div>
           </div>
         ) : null}

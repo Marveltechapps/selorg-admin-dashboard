@@ -11,6 +11,7 @@ import { ICONS } from "@/constants/icons";
 import { GlobalSearch } from "./GlobalSearch";
 import { LiveNoticeBell } from "./LiveNoticeBell";
 import styles from "./Topbar.module.css";
+import { brand } from "@/brand";
 
 export function Topbar() {
   const location = useLocation();
@@ -51,7 +52,7 @@ export function Topbar() {
             <span className={styles.crumbActive}>{breadcrumb[1]}</span>
           </>
         ) : (
-          <span className={styles.crumbActive}>Selorg Admin</span>
+          <span className={styles.crumbActive}>{brand.consoleTitle}</span>
         )}
       </div>
 

@@ -1,10 +1,11 @@
 import type { WorkspaceConfig } from "@/types/common";
 import type { ModuleId } from "@/constants/nav";
 import { b, kpis, type Row } from "./helpers";
+import { brand } from "@/brand";
 
 export const CMS_CONFIGS: Partial<Record<ModuleId, WorkspaceConfig>> = {
   cms: {
-    hint: "One content pipeline for all five Selorg surfaces — pick a surface, then move each item Draft → In review → Approved → Scheduled → Published → Archived",
+    hint: `One content pipeline for all five ${brand.name} surfaces — pick a surface, then move each item Draft → In review → Approved → Scheduled → Published → Archived`,
     flow: ["Draft", "In review", "Approved", "Scheduled", "Published", "Live monitored", "Archived"].map((label) => ({
       label,
       actor: "",

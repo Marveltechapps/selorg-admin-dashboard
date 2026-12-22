@@ -1,4 +1,5 @@
 import type { Tone } from "@/types/common";
+import { brand } from "@/brand";
 
 export const ORDER_STAGES = [
   "Placed",
@@ -127,7 +128,7 @@ export const ORDER_ACTION_FORMS: Record<OrderActionId, ActionFieldDef[]> = {
   "Initiate refund": [
     { id: "scope", label: "Refund type", kind: "select", options: ["Full order refund", "Item refund", "Delivery fee refund", "Goodwill credit"], required: true },
     { id: "amount", label: "Amount (₹)", kind: "text", required: true },
-    { id: "method", label: "Refund to", kind: "select", options: ["Original payment method", "Selorg wallet"], required: true },
+    { id: "method", label: "Refund to", kind: "select", options: ["Original payment method", `${brand.name} wallet`], required: true },
     { id: "reason", label: "Reason", kind: "select", options: ["Missing item", "Damaged item", "Quality issue", "Late delivery", "Order cancelled"], required: true },
     { id: "note", label: "Note", kind: "textarea" },
   ],

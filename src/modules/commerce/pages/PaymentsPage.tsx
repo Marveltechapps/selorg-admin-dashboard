@@ -12,6 +12,7 @@ import { useUiStore } from "@/store/uiStore";
 import { usePermission } from "@/hooks/usePermission";
 import type { Tone } from "@/types/common";
 import styles from "./PaymentsPage.module.css";
+import { brand } from "@/brand";
 
 type PaymentTab = "success" | "pending" | "failed";
 
@@ -301,7 +302,7 @@ export function PaymentsPage() {
         title={`Mark ${reconciling?.orderNumber ?? ""} COD reconciled?`}
         description={
           reconciling
-            ? `Confirms ₹${reconciling.amount.toLocaleString("en-IN")} cash from ${reconciling.riderName || "the rider"} has reached Selorg. The amount leaves the rider's cash in hand and the payment moves to COD collected.`
+            ? `Confirms ₹${reconciling.amount.toLocaleString("en-IN")} cash from ${reconciling.riderName || "the rider"} has reached ${brand.name}. The amount leaves the rider's cash in hand and the payment moves to COD collected.`
             : undefined
         }
         confirmLabel="Mark reconciled"

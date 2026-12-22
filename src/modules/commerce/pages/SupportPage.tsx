@@ -27,6 +27,7 @@ import { useUiStore } from "@/store/uiStore";
 import type { CxTicket, CxTicketCreateInput } from "@/types/commerce";
 import type { Tone } from "@/types/common";
 import styles from "./SupportPage.module.css";
+import { brand } from "@/brand";
 
 const TABS = ["Live chat", "Open tickets", "Escalations", "Resolved", "All"] as const;
 type Tab = (typeof TABS)[number];
@@ -662,7 +663,7 @@ export function SupportPage() {
             Refund to
             <select className={styles.faqInput} value={refundMethod} onChange={(e) => setRefundMethod(e.target.value as "original_payment" | "wallet")}>
               <option value="original_payment">Original payment method</option>
-              <option value="wallet">Selorg Wallet</option>
+              <option value="wallet">{brand.walletName}</option>
             </select>
           </label>
           <label className={styles.faqLabel}>

@@ -12,6 +12,7 @@ import { useUiStore } from "@/store/uiStore";
 import { usePermission } from "@/hooks/usePermission";
 import type { Tone } from "@/types/common";
 import styles from "./ReturnsPage.module.css";
+import { brand } from "@/brand";
 
 interface BankDetails {
   accountHolder?: string;
@@ -71,7 +72,7 @@ const STATUS_BADGE: Record<string, { label: string; tone: Tone }> = {
 };
 
 const METHOD_LABEL: Record<string, string> = {
-  wallet: "Selorg Wallet",
+  wallet: brand.walletName,
   bank_transfer: "Bank transfer",
   original_payment: "Original payment",
   manual: "Manual",
@@ -121,7 +122,7 @@ function useSummary() {
 
 const rupees = (n: number) => `₹${(n || 0).toLocaleString("en-IN")}`;
 
-/** Wallet credits, bank transfers, and Worldline refunds are sent by Selorg. A captured payment id is not a sent refund. */
+/** Wallet credits, bank transfers, and Worldline refunds are sent by the platform. A captured payment id is not a sent refund. */
 const isDirectPayout = (r: Refund) =>
   r.refundMethod === "wallet" || r.refundMethod === "bank_transfer" || r.refundMethod === "original_payment";
 
@@ -157,7 +158,7 @@ export function ReturnsPage() {
       const message = {
         approve: `${label} refund approved`,
         initiate: refund.refundMethod === "wallet"
-          ? `${rupees(refund.amount)} credited to ${refund.customerName}'s Selorg Wallet`
+          ? `${rupees(refund.amount)} credited to ${refund.customerName}'s ${brand.walletName}`
           : refund.refundMethod === "bank_transfer"
             ? `${label}: bank transfer queued. Record the UTR after it is sent.`
             : `${label}: Worldline is refunding the original payment`,
@@ -227,7 +228,7 @@ export function ReturnsPage() {
     ? pending.kind === "approve"
       ? { title: `Approve ${rupees(pending.refund.amount)} refund?`, description: `${pending.refund.customerName} is notified that the refund for ${pending.refund.orderNumber} is approved.`, confirm: "Approve" }
       : pending.refund.refundMethod === "wallet"
-        ? { title: `Credit ${rupees(pending.refund.amount)} to Selorg Wallet?`, description: `The money is added to ${pending.refund.customerName}'s wallet immediately and they are notified.`, confirm: "Credit wallet" }
+        ? { title: `Credit ${rupees(pending.refund.amount)} to ${brand.walletName}?`, description: `The money is added to ${pending.refund.customerName}'s wallet immediately and they are notified.`, confirm: "Credit wallet" }
         : pending.refund.refundMethod === "bank_transfer"
           ? { title: `Queue ${rupees(pending.refund.amount)} bank transfer?`, description: `This does not send money. Finance still records the UTR after the transfer to the verified account.`, confirm: "Queue transfer" }
           : { title: `Refund ${rupees(pending.refund.amount)} via Worldline?`, description: `Worldline sends the money back to the UPI, card, or net-banking payment ${pending.refund.customerName} used.`, confirm: "Refund" }

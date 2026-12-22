@@ -17,6 +17,7 @@ import { usePermission } from "@/hooks/usePermission";
 import { useUiStore } from "@/store/uiStore";
 import type { Tone, WorkspaceRow } from "@/types/common";
 import styles from "./ContentPipelinePage.module.css";
+import { brand } from "@/brand";
 
 const SURFACE_INI: Record<ContentSurface, string> = {
   "Customer app": "CA",
@@ -130,7 +131,7 @@ export function ContentPipelinePage() {
     <div className={styles.wrap}>
       <Card className={styles.hintCard}>
         <p className={styles.hint}>
-          One content pipeline for all five Selorg surfaces — pick a surface, then move each item Draft → In review →
+          One content pipeline for all five {brand.name} surfaces — pick a surface, then move each item Draft → In review →
           Approved → Scheduled → Published → Archived.
         </p>
       </Card>

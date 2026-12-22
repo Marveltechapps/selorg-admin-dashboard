@@ -25,6 +25,7 @@ import { useUiStore } from "@/store/uiStore";
 import type { HomeBuilderInput, HomeSection } from "@/types/homeSection";
 import type { WorkspaceRow } from "@/types/common";
 import styles from "./HomeBuilderPage.module.css";
+import { brand } from "@/brand";
 
 const SURFACES: HomeSection["surface"][] = ["Customer app home", "Web app home"];
 
@@ -492,7 +493,7 @@ export function HomeBuilderPage() {
                   <i />
                   <i />
                 </span>
-                <span className={styles.browserUrl}>selorg.in</span>
+                <span className={styles.browserUrl}>{brand.customerDomain}</span>
               </div>
               <div className={styles.webHeader}>
                 <span className={styles.webLogo}>S</span>

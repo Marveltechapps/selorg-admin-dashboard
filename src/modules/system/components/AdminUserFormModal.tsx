@@ -9,6 +9,7 @@ import { useRbacRoles } from "@/modules/roles/hooks/useRoles";
 import { stallAdminApi } from "@/modules/stallManager/api";
 import { warehouseCreateService } from "@/services/warehouseCreate/warehouseCreateService";
 import type { AdminUserInput } from "@/services/system/usersService";
+import { brand } from "@/brand";
 
 interface Props {
   open: boolean;
@@ -192,7 +193,7 @@ export function AdminUserFormModal({ open, onOpenChange, onSubmit, isLoading }: 
           </div>
           <div>
             <FieldLabel>Email *</FieldLabel>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="priya@selorg.com" required />
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={brand.sampleEmails.newAdmin} required />
           </div>
           <div>
             <FieldLabel>Temporary password *</FieldLabel>

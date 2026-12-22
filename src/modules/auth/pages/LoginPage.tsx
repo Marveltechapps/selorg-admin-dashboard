@@ -12,6 +12,7 @@ import type { AdminUser } from "@/types/auth";
 import { Input, FieldLabel } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import styles from "./LoginPage.module.css";
+import { brand } from "@/brand";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -47,9 +48,9 @@ export function LoginPage() {
     <div className={styles.wrap}>
       <div className={styles.brand}>
         <div className={styles.brandTop}>
-          <img src="/selorg-admin-logo.png" alt="Selorg Admin" className={styles.mark} />
+          <img src={brand.logoUrl} alt={brand.consoleTitle} className={styles.mark} />
           <div>
-            <div className={styles.brandName}>Selorg</div>
+            <div className={styles.brandName}>{brand.name}</div>
             <div className={styles.brandSub}>Dark store operations</div>
           </div>
         </div>
@@ -68,13 +69,13 @@ export function LoginPage() {
         <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className={styles.formTitle}>Sign in</div>
           <div className={styles.formSub}>
-            Use your Selorg work account. Access is scoped to your role.
+            Use your {brand.name} work account. Access is scoped to your role.
           </div>
 
           <FieldLabel>Work email</FieldLabel>
           <Input
             type="email"
-            placeholder="arun@selorg.in"
+            placeholder={brand.sampleEmails.signIn}
             autoComplete="username"
             error={errors.email?.message}
             {...register("email")}
