@@ -149,9 +149,9 @@
   opacity: 0.5;
 }
 .actionBtn[data-primary="true"] {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #fff;
+  background: var(--cta);
+  border-color: var(--cta);
+  color: var(--on-cta);
 }
 .actionBtn[data-danger="true"] {
   color: var(--red-tx);

@@ -442,8 +442,8 @@
   flex: 0 0 auto;
   padding: 5px 8px;
   border-radius: 8px;
-  background: var(--brand);
-  color: #fff;
+  background: var(--cta);
+  color: var(--on-cta);
   font-size: 10px;
   font-weight: 800;
 }
@@ -998,9 +998,9 @@
   color: var(--brand);
 }
 .detailActionBtn[data-primary="true"] {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: #fff;
+  background: var(--cta);
+  border-color: var(--cta);
+  color: var(--on-cta);
 }
 
 .slideList {

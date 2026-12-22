@@ -116,7 +116,7 @@
   background: linear-gradient(135deg, #1e2733, #3a4557);
 }
 .swatch[data-format="PNG"] {
-  background: linear-gradient(135deg, #1e8e43, #3b7fc4);
+  background: linear-gradient(135deg, var(--brand), #3b7fc4);
 }
 
 .cardBody {

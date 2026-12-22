@@ -4,7 +4,7 @@ import styles from "./HeroKpis.module.css";
 
 const ICONS = { orders: ShoppingCart, revenue: IndianRupee, active: Clock, sla: Target };
 const DOT_COLORS: Record<HeroKpi["icon"], string> = {
-  orders: "#1e8e43",
+  orders: "var(--brand)",
   revenue: "#3b7fc4",
   active: "#c78a1e",
   sla: "#8a5cd6",

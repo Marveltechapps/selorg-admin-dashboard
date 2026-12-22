@@ -27,12 +27,13 @@
 }
 
 .primary {
-  background: var(--brand);
-  color: #fff;
+  background: var(--cta);
+  color: var(--on-cta);
 }
 .primary:not(:disabled):hover {
+  background: var(--cta-hover);
   transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(30, 142, 67, 0.3);
+  box-shadow: 0 10px 24px var(--brand-glow);
 }
 
 .secondary {

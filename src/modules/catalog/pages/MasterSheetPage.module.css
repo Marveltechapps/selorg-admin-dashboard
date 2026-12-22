@@ -181,8 +181,8 @@
   gap: 7px;
   font-size: 13px;
   font-weight: 700;
-  color: #fff;
-  background: var(--brand);
+  color: var(--on-cta);
+  background: var(--cta);
   border: none;
   border-radius: 8px;
   padding: 10px 18px;
