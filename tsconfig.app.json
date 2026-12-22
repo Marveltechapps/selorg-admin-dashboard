@@ -23,7 +23,8 @@
 
     "paths": {
       "@/*": ["./src/*"],
-      "@active-brand-profile": ["./src/brand/profiles/selorg.ts"]
+      "@active-brand-profile": ["./src/brand/profiles/selorg.ts"],
+      "@active-brand-extensions": ["./src/brand/extensions/selorg.ts"]
     },
 
     "types": ["vitest/globals", "@testing-library/jest-dom"]

@@ -27,6 +27,7 @@ export const BRANDS = {
     aliases: {
       "@active-brand-profile": "./src/brand/profiles/selorg.ts",
       "@active-brand-theme": "./src/brand/theme/selorg.css",
+      "@active-brand-extensions": "./src/brand/extensions/selorg.ts",
     },
   },
   sodakku: {
@@ -36,6 +37,7 @@ export const BRANDS = {
     aliases: {
       "@active-brand-profile": "./src/brand/profiles/sodakku.ts",
       "@active-brand-theme": "./src/brand/theme/sodakku.css",
+      "@active-brand-extensions": "./src/brand/extensions/sodakku.ts",
     },
   },
 };

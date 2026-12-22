@@ -13,6 +13,7 @@ import { usePermission } from "@/hooks/usePermission";
 import type { Tone } from "@/types/common";
 import styles from "./PaymentsPage.module.css";
 import { brand } from "@/brand";
+import { PaymentsExtension } from "@active-brand-extensions";
 
 type PaymentTab = "success" | "pending" | "failed";
 
@@ -309,6 +310,9 @@ export function PaymentsPage() {
         isLoading={reconcile.isPending}
         onConfirm={() => reconciling && reconcile.mutate(reconciling)}
       />
+
+      {/* Brand-only section (Sodakku: profit share payouts). Null for Selorg. */}
+      {PaymentsExtension ? <PaymentsExtension /> : null}
     </div>
   );
 }
