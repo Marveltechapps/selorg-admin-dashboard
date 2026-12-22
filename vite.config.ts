@@ -1,6 +1,7 @@
-import { defineConfig, loadEnv, type ProxyOptions } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
+import { BRANDS, absoluteAliases, prepareBrandEnv, resolveBuildBrand } from "./brand.config.mjs";
 
 /** Dev page is http://localhost. A production Set-Cookie is Secure + host-scoped to the API, which the browser will not store for this origin. */
 function devSessionProxy(target: string, ws = false): ProxyOptions {
@@ -20,8 +21,22 @@ function devSessionProxy(target: string, ws = false): ProxyOptions {
   };
 }
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
+/** Sets the page title of a non-Selorg build. Selorg's index.html is served as it is. */
+function brandTitle(title: string): Plugin {
+  return {
+    name: "brand-title",
+    transformIndexHtml: (html) => html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`),
+  };
+}
+
+export default defineConfig(({ command, mode }) => {
+  const root = fileURLToPath(new URL(".", import.meta.url));
+  const brand = resolveBuildBrand();
+  const brandConfig = BRANDS[brand];
+  // Selorg: null, and Vite loads its .env files exactly as before. Other brands:
+  // values only from their own env file, checked, and no .env file through Vite.
+  const brandEnv = prepareBrandEnv(brand, root, process.env, { release: command === "build" });
+  const env = brandEnv ?? loadEnv(mode, process.cwd(), "");
   const apiUrl = env["VITE_API_URL"] || process.env.VITE_API_URL || env["VITE_API_BASE_URL"] || process.env.VITE_API_BASE_URL || "";
   if (mode === "production" && !apiUrl) {
     throw new Error(
@@ -31,12 +46,14 @@ export default defineConfig(({ mode }) => {
   const apiTarget = apiUrl || "http://localhost:3333";
 
   return {
-    plugins: [react()],
+    plugins: [react(), ...(brandConfig.title ? [brandTitle(brandConfig.title)] : [])],
+    ...(brandEnv ? { envDir: false as const, publicDir: brandConfig.publicDir ?? "public" } : {}),
     optimizeDeps: {
       include: ["jsbarcode"],
     },
     resolve: {
       alias: {
+        ...absoluteAliases(brand, root),
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
     },

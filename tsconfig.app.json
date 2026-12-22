@@ -22,7 +22,8 @@
     "forceConsistentCasingInFileNames": true,
 
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@active-brand-profile": ["./src/brand/profiles/selorg.ts"]
     },
 
     "types": ["vitest/globals", "@testing-library/jest-dom"]
