@@ -12,12 +12,12 @@ export const sodakkuProfile: AdminBrandProfile = {
   logoUrl: "/sodakku-admin-logo.png",
   walletName: "Sodakku Wallet",
   filePrefix: "sodakku",
-  customerDomain: "sodakku-placeholder.invalid",
+  customerDomain: "sodakku.com",
   sampleEmails: { signIn: "name@example.com", newAdmin: "name@example.com" },
   pendingApprovals: [
-    "Admin API URL (VITE_API_URL in .env.sodakku; the build is refused until it is set)",
-    "Admin dashboard domain (must be on the same site as the API: the session cookie is SameSite=Strict)",
-    "Customer web domain (the Home builder preview shows sodakku-placeholder.invalid)",
+    "api.sodakku.com DNS record (VITE_API_URL is https://api.sodakku.com)",
+    "Admin dashboard hosting on admin.sodakku.com (same site as the API: the session cookie is SameSite=Strict)",
+    "Customer web hosting on sodakku.com",
     "Staff email domain (input hints show name@example.com)",
   ],
 };

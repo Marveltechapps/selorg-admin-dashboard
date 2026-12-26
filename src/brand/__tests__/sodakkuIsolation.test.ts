@@ -25,7 +25,7 @@ describe("Sodakku admin profile", () => {
   it("uses the approved name and marks unapproved values", () => {
     expect(sodakkuProfile.name).toBe("Sodakku");
     expect(sodakkuProfile.consoleTitle).toBe("Sodakku Admin");
-    expect(sodakkuProfile.customerDomain).toMatch(/\.invalid$/);
+    expect(sodakkuProfile.customerDomain).toBe("sodakku.com");
     expect(sodakkuProfile.sampleEmails.signIn).toMatch(/@example\.com$/);
     expect(sodakkuProfile.pendingApprovals.length).toBeGreaterThan(0);
   });
@@ -59,14 +59,14 @@ describe("Sodakku theme", () => {
     expect(blocks[0]!.vars.map(([k]) => k).sort()).toEqual(blocks[1]!.vars.map(([k]) => k).sort());
   });
 
-  it("uses the Sodakku blue and yellow", () => {
+  it("uses the Sodakku red and yellow", () => {
     const light = Object.fromEntries(blocks[0]!.vars);
     expect(light).toMatchObject({
-      "--brand": "#0d4d96",
-      "--brand-dark": "#0a3b73",
+      "--brand": "#a12702",
+      "--brand-dark": "#7a1d01",
       "--bsoft": "#fdf7c2",
       "--cta": "#f3e008",
-      "--on-cta": "#0d4d96",
+      "--on-cta": "#a12702",
     });
   });
 

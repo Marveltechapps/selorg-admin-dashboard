@@ -5,6 +5,8 @@ dist-ssr
 .env
 .env.local
 .env.sodakku
+.env.sodakku.*
+!.env.sodakku.example
 npm-debug.log*
 .DS_Store
 coverage

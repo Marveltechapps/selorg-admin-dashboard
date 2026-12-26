@@ -71,15 +71,15 @@ Selorg's existing colours, so Selorg looks the same.
 
 | Variable | Selorg | Sodakku (light / dark) | Used for |
 |---|---|---|---|
-| `--brand` | #1e8e43 / #37b061 | #0D4D96 / #3F7FD6 | links, active chips, chart bars, brand panels (white text on it) |
-| `--bsoft` | #e8f5ec / #14301f | #FDF7C2 / #13243B | active nav item, soft highlights |
-| `--brand-dark` | #166f35 | #0A3B73 / #2F68B8 | link hover |
+| `--brand` | #1e8e43 / #37b061 | #A12702 / #E86B45 | links, active chips, chart bars, brand panels (white text on it) |
+| `--bsoft` | #e8f5ec / #14301f | #FDF7C2 / #3A1610 | active nav item, soft highlights |
+| `--brand-dark` | #166f35 | #7A1D01 / #D44A2C | link hover |
 | `--cta` / `--cta-hover` | = `--brand` | #F3E008 / #E3D000 | main action buttons |
-| `--on-cta` | #fff | #0D4D96 / #0A3B73 | text on main action buttons |
-| `--brand-glow` | rgba(30,142,67,.3) | blue / yellow glow | primary button hover shadow |
+| `--on-cta` | #fff | #A12702 / #A12702 | text on main action buttons |
+| `--brand-glow` | rgba(30,142,67,.3) | red glow | primary button hover shadow |
 
 Use `var(--cta)` with `var(--on-cta)` for a main action button. Yellow needs
-blue text, so don't pair `var(--brand)` with `#fff` for a new button. Status
+red text, so don't pair `var(--brand)` with `#fff` for a new button. Status
 colours (success, warning, danger) are not brand colours and stay as they are.
 
 ## Not renamed (on purpose)

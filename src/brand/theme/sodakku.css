@@ -1,26 +1,26 @@
 /*
  * Sodakku theme, taken from the Sodakku Admin logo and the Sodakku customer app:
- * blue (#0D4D96) for brand fills, links and the active nav; yellow (#F3E008)
- * with blue text for main action buttons; pale yellow (#FDF7C2) as the soft tint.
+ * red (#A12702) for brand fills, links and the active nav; yellow (#F3E008)
+ * with red text for main action buttons; pale yellow (#FDF7C2) as the soft tint.
  * Both blocks set the same variables, so this file (loaded after tokens.css)
  * always wins over the Selorg defaults in light and dark mode.
  */
 :root {
-  --brand: #0d4d96;
-  --brand-dark: #0a3b73;
+  --brand: #a12702;
+  --brand-dark: #7a1d01;
   --bsoft: #fdf7c2;
   --cta: #f3e008;
   --cta-hover: #e3d000;
-  --on-cta: #0d4d96;
-  --brand-glow: rgba(13, 77, 150, 0.28);
+  --on-cta: #a12702;
+  --brand-glow: rgba(161, 39, 2, 0.28);
 }
 
 [data-om-theme="dark"] {
-  --brand: #3f7fd6;
-  --brand-dark: #2f68b8;
-  --bsoft: #13243b;
+  --brand: #e86b45;
+  --brand-dark: #d44a2c;
+  --bsoft: #3a1610;
   --cta: #f3e008;
   --cta-hover: #e3d000;
-  --on-cta: #0a3b73;
-  --brand-glow: rgba(243, 224, 8, 0.22);
+  --on-cta: #a12702;
+  --brand-glow: rgba(232, 107, 69, 0.28);
 }

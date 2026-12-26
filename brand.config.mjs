@@ -158,6 +158,16 @@ export function prepareBrandEnv(brand, root, processEnv = process.env, { release
   }
   const values = parseEnv(fs.readFileSync(full, "utf8"));
   const issues = brandEnvIssues(brand, values, processEnv, selorgEnvValues(root), { release });
+  if (release) {
+    const profile = path.join(root, "src/brand/profiles", `${brand}.ts`);
+    if (fs.existsSync(profile)) {
+      const text = fs.readFileSync(profile, "utf8");
+      const block = text.match(/pendingApprovals:\s*\[([\s\S]*?)\]/);
+      if (block && /['"`]/.test(block[1])) {
+        issues.push(`${brand} still has pending approvals; a production build is refused until they are cleared`);
+      }
+    }
+  }
   if (issues.length) {
     throw new Error(`${file} is not safe to run ${brand}:\n - ${issues.join("\n - ")}`);
   }
