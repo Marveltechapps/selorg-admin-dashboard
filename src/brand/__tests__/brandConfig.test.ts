@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BRANDS,
   absoluteAliases,
@@ -93,5 +93,26 @@ describe("prepareBrandEnv", () => {
     expect(prepareBrandEnv("sodakku", dir, env, { release: true })).toMatchObject({ VITE_API_URL: "https://api.sodakku.example" });
     expect(env).toEqual({ PATH: "p", VITE_API_URL: "https://api.sodakku.example" });
     expect(() => prepareBrandEnv("sodakku", dir, { VITE_USE_MOCKS: "false" }, {})).toThrow(/not safe/);
+  });
+  it("refuses pending approvals in a release, and only warns in a pre-release", () => {
+    const withPending = (api: string) => {
+      const dir = tempRoot({ ".env.sodakku": `VITE_API_URL=${api}\n` });
+      fs.mkdirSync(path.join(dir, "src/brand/profiles"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "src/brand/profiles/sodakku.ts"), 'pendingApprovals: ["hosting"],');
+      return dir;
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const dir = withPending("https://api.sodakku.example");
+      expect(() => prepareBrandEnv("sodakku", dir, {}, { release: true })).toThrow(/pending approvals/);
+      expect(warn).not.toHaveBeenCalled();
+      expect(prepareBrandEnv("sodakku", dir, {}, { release: true, allowPending: true })).toMatchObject({ VITE_API_URL: "https://api.sodakku.example" });
+      expect(warn).toHaveBeenCalledOnce();
+      // The other checks still apply to a pre-release build.
+      const leak = withPending("https://api.selorg.com");
+      expect(() => prepareBrandEnv("sodakku", leak, {}, { release: true, allowPending: true })).toThrow(/Selorg host/);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

@@ -20,9 +20,11 @@ if (!fs.existsSync(envFile)) {
   process.exit(2);
 }
 const vite = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
+const extra = process.argv.slice(2);
+const hasHost = extra.some((arg) => arg === '--host' || arg.startsWith('--host='));
 const child = spawn(
   process.execPath,
-  [path.join(root, 'scripts', 'brand-exec.mjs'), 'sodakku', vite, ...process.argv.slice(2)],
+  [path.join(root, 'scripts', 'brand-exec.mjs'), 'sodakku', vite, ...(hasHost ? extra : ['--host', ...extra])],
   {
     cwd: root,
     stdio: 'inherit',
@@ -39,4 +41,4 @@ child.on('error', (err) => {
   process.exit(1);
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
-console.log('[sodakku-dev] Sodakku admin dev server -> http://127.0.0.1:3334');
+console.log('[sodakku-dev] Sodakku admin API -> http://127.0.0.1:3334 (LAN: open this PC IP on port 5173)');

@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "dev:sodakku": "node scripts/brand-exec.mjs sodakku node_modules/vite/bin/vite.js",
     "build:sodakku": "tsc -b && node scripts/brand-exec.mjs sodakku node_modules/vite/bin/vite.js build",
+    "build:sodakku:preview": "tsc -b && node scripts/brand-exec.mjs sodakku node_modules/vite/bin/vite.js build --mode prerelease",
     "preview:sodakku": "node scripts/brand-exec.mjs sodakku node_modules/vite/bin/vite.js preview",
     "test:sodakku": "node scripts/brand-exec.mjs sodakku node_modules/vitest/vitest.mjs run src/brand"
   },

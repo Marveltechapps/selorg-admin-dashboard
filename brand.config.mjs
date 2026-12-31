@@ -19,6 +19,9 @@ import path from "node:path";
 
 export const DEFAULT_BRAND = "selorg";
 
+/** Vite mode of a pre-release build of a non-Selorg brand (`vite build --mode prerelease`). */
+export const PRERELEASE_MODE = "prerelease";
+
 export const BRANDS = {
   selorg: {
     envFile: null,
@@ -148,8 +151,11 @@ export function brandEnvIssues(brand, values, processEnv, selorgValues, { releas
  * For Selorg returns null and changes nothing. For another brand, checks its
  * env file and copies its VITE_* values into processEnv (Vite reads them from
  * there because envDir is false), then returns those values.
+ *
+ * `allowPending` (pre-release builds only) turns the pendingApprovals refusal
+ * into a warning. Every other check still applies.
  */
-export function prepareBrandEnv(brand, root, processEnv = process.env, { release = false } = {}) {
+export function prepareBrandEnv(brand, root, processEnv = process.env, { release = false, allowPending = false } = {}) {
   const file = BRANDS[brand].envFile;
   if (!file) return null;
   const full = path.join(root, file);
@@ -164,7 +170,11 @@ export function prepareBrandEnv(brand, root, processEnv = process.env, { release
       const text = fs.readFileSync(profile, "utf8");
       const block = text.match(/pendingApprovals:\s*\[([\s\S]*?)\]/);
       if (block && /['"`]/.test(block[1])) {
-        issues.push(`${brand} still has pending approvals; a production build is refused until they are cleared`);
+        if (allowPending) {
+          console.warn(`\n[brand] PRE-RELEASE ${brand} build: pending approvals remain, so do not release it as production.\n`);
+        } else {
+          issues.push(`${brand} still has pending approvals; a production build is refused until they are cleared`);
+        }
       }
     }
   }

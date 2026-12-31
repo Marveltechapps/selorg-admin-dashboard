@@ -15,9 +15,9 @@ export const sodakkuProfile: AdminBrandProfile = {
   customerDomain: "sodakku.com",
   sampleEmails: { signIn: "name@example.com", newAdmin: "name@example.com" },
   pendingApprovals: [
-    "api.sodakku.com DNS record (VITE_API_URL is https://api.sodakku.com)",
-    "Admin dashboard hosting on admin.sodakku.com (same site as the API: the session cookie is SameSite=Strict)",
-    "Customer web hosting on sodakku.com",
+    "trusted HTTPS on api.sodakku.com (VITE_API_URL is https://api.sodakku.com)",
+    "trusted HTTPS certificate and Sodakku admin hosting on admin.sodakku.com (same site as the API: the session cookie is SameSite=Strict)",
+    "trusted HTTPS and Sodakku customer web hosting on sodakku.com",
     "Staff email domain (input hints show name@example.com)",
   ],
 };

@@ -454,7 +454,11 @@ export function MasterSheetPage() {
                   <span className={styles.chip} data-t="updated">{summary.totals?.updated ?? 0} updated</span>
                   <span className={styles.chip} data-t="skipped">{summary.totals?.skipped ?? 0} skipped</span>
                   <span className={styles.chip} data-t="error">{summary.totals?.errors ?? 0} failed</span>
+                  {(summary.removed?.products ?? 0) > 0 && (
+                    <span className={styles.chip} data-t="skipped">{summary.removed?.products} not in sheet, removed</span>
+                  )}
                 </div>
+                {summary.warnings?.map((warning) => <div key={warning} className={styles.errorNote}>{warning}</div>)}
                 {!summary.activated && <div className={styles.errorNote}>{summary.message}</div>}
                 {summary.historyId && (summary.failedRowCount ?? 0) > 0 && (
                   <button

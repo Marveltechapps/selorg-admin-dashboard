@@ -296,7 +296,7 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
             </div>
             <div>
               <FieldLabel>SKU Sub-Classification</FieldLabel>
-              <Input value={form.skuSubClassification ?? ""} onChange={(e) => set("skuSubClassification", e.target.value)} placeholder="e.g. Organic" />
+              <Input value={form.skuSubClassification ?? ""} onChange={(e) => set("skuSubClassification", e.target.value)} placeholder={brand.id === "sodakku" ? "e.g. Regular" : "e.g. Organic"} />
             </div>
             <div>
               <FieldLabel>SKU Source</FieldLabel>
@@ -348,7 +348,7 @@ export function ProductFormModal({ open, onOpenChange, onSubmit, isLoading, edit
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
             <div>
               <FieldLabel>Material</FieldLabel>
-              <Input value={form.material ?? ""} onChange={(e) => set("material", e.target.value)} placeholder="e.g. Organic" />
+              <Input value={form.material ?? ""} onChange={(e) => set("material", e.target.value)} placeholder={brand.id === "sodakku" ? "e.g. Regular" : "e.g. Organic"} />
             </div>
             <div>
               <FieldLabel>Primary UPC / EAN</FieldLabel>

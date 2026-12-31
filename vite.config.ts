@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { BRANDS, absoluteAliases, prepareBrandEnv, resolveBuildBrand } from "./brand.config.mjs";
+import { BRANDS, PRERELEASE_MODE, absoluteAliases, prepareBrandEnv, resolveBuildBrand } from "./brand.config.mjs";
 
 /** Dev page is http://localhost. A production Set-Cookie is Secure + host-scoped to the API, which the browser will not store for this origin. */
 function devSessionProxy(target: string, ws = false): ProxyOptions {
@@ -35,7 +35,8 @@ export default defineConfig(({ command, mode }) => {
   const brandConfig = BRANDS[brand];
   // Selorg: null, and Vite loads its .env files exactly as before. Other brands:
   // values only from their own env file, checked, and no .env file through Vite.
-  const brandEnv = prepareBrandEnv(brand, root, process.env, { release: command === "build" });
+  const prerelease = mode === PRERELEASE_MODE;
+  const brandEnv = prepareBrandEnv(brand, root, process.env, { release: command === "build", allowPending: prerelease });
   const env = brandEnv ?? loadEnv(mode, process.cwd(), "");
   const apiUrl = env["VITE_API_URL"] || process.env.VITE_API_URL || env["VITE_API_BASE_URL"] || process.env.VITE_API_BASE_URL || "";
   if (mode === "production" && !apiUrl) {
@@ -48,6 +49,8 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [react(), ...(brandConfig.title ? [brandTitle(brandConfig.title)] : [])],
     ...(brandEnv ? { envDir: false as const, publicDir: brandConfig.publicDir ?? "public" } : {}),
+    // A pre-release build never overwrites dist/, so it can't be mistaken for a release.
+    ...(brandEnv && prerelease ? { build: { outDir: `dist-${brand}-preview` } } : {}),
     optimizeDeps: {
       include: ["jsbarcode"],
     },
@@ -58,6 +61,9 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     server: {
+      // Bind all interfaces so the dashboard is reachable on the LAN
+      // (http://<this-pc-ip>:5173). Default Vite is localhost-only.
+      host: true,
       port: 5173,
       proxy: {
         // Same-origin in the browser so the SameSite=Strict admin cookie is stored

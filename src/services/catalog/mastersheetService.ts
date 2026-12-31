@@ -117,6 +117,9 @@ export interface FinalizeResult {
   totals?: { created: number; updated: number; skipped: number; errors: number };
   failedRowCount?: number;
   failedSheets?: string[];
+  /** Live items hidden because the sheet no longer lists them. */
+  removed?: { products: number; categories: number };
+  warnings?: string[];
   message: string;
 }
 

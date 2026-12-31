@@ -28,9 +28,16 @@ npm test
 # Sodakku
 npm run dev:sodakku
 npm run build:sodakku
+npm run build:sodakku:preview
 npm run preview:sodakku
 npm run test:sodakku
 ```
+
+`build:sodakku` is refused while `pendingApprovals` has entries.
+`build:sodakku:preview` is for testing and hosting setup before sign-off: it
+skips only that check, prints a warning, and writes to `dist-sodakku-preview/`
+instead of `dist/`. Do not release it as production. To serve it locally, run
+`npm run preview:sodakku -- --outDir dist-sodakku-preview`.
 
 ## Env isolation (`brand.config.mjs` → `prepareBrandEnv`, called from `vite.config.ts`)
 

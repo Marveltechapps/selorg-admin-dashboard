@@ -76,10 +76,8 @@ export function WorkerLiveChat({ kind, canReply }: { kind: SupportWorkerKind; ca
       void queryClient.invalidateQueries({ queryKey: ["worker-chats", kind] });
     };
     socket.on("support:chat", onChat);
-    socket.on("order:chat", onChat);
     return () => {
       socket.off("support:chat", onChat);
-      socket.off("order:chat", onChat);
     };
   }, [kind, queryClient]);
 
@@ -119,10 +117,8 @@ export function WorkerLiveChat({ kind, canReply }: { kind: SupportWorkerKind; ca
 
       {filtered.length === 0 ? (
         <EmptyState
-          title={kind === "rider" ? "No order chats right now" : filter === "Open" ? `No ${label}s are chatting right now` : `No chats in "${filter}"`}
-          description={kind === "rider"
-            ? "Each delivery has its own chat. Messages appear here while the rider is on that order."
-            : `Messages sent from the ${label} app's support chat appear here and refresh every few seconds.`}
+          title={filter === "Open" ? `No ${label}s are chatting right now` : `No chats in "${filter}"`}
+          description={`Messages sent from the ${label} app's support chat appear here and refresh every few seconds.`}
         />
       ) : (
         <div className={base.board}>
@@ -158,7 +154,7 @@ export function WorkerLiveChat({ kind, canReply }: { kind: SupportWorkerKind; ca
                 <div>
                   <div className={base.detailTitle}>{active.name}</div>
                   <div className={base.detailMeta}>
-                    {kind === "rider" ? `Order chat${active.phone ? ` · ${active.phone}` : ""}` : `Picker live chat${active.phone ? ` · ${active.phone}` : ""}`}
+                    {`${kind === "rider" ? "Rider" : "Picker"} live chat${active.phone ? ` · ${active.phone}` : ""}`}
                   </div>
                 </div>
                 <Badge label={active.status === "open" ? "Open" : "Resolved"} tone={active.status === "open" ? "blue" : "green"} />
@@ -202,7 +198,7 @@ export function WorkerLiveChat({ kind, canReply }: { kind: SupportWorkerKind; ca
                 </div>
               ) : null}
 
-              {canReply && kind !== "rider" ? (
+              {canReply ? (
                 <div className={base.actionsRow}>
                   <Button size="sm" onClick={toggleStatus} isLoading={setStatus.isPending}>
                     {active.status === "open" ? "Resolve chat" : "Reopen chat"}
