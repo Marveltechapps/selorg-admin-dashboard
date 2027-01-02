@@ -279,7 +279,9 @@ export function BagsPage() {
       ) : null}
 
       {tab === "Racked" ? (
-        racked.length === 0 ? (
+        racksError ? (
+          <ErrorState message="Couldn't load racks." onRetry={() => refetchRacks()} />
+        ) : racked.length === 0 ? (
           <EmptyState title="No orders awaiting a rider" description="Orders appear here after a picker scans them onto a rack, and leave when the rider collects them." />
         ) : (
           <div className={styles.cardGrid}>
